@@ -1634,6 +1634,8 @@ function renderCopEstado() {
   $$('#pCopiloto [data-tarefa], #fChat textarea, #fChat button[type=submit]').forEach((b) => { b.disabled = !activo || S.aPedir; });
   $('#btParar').hidden = !S.aPedir;
   $('#copCorpo').hidden = !activo;
+  $('#btAssistente').hidden = !activo;
+  if (!activo) fecharAssistente(false);
   if (IA.estado === 'a-ligar') el.textContent = 'A ligar o assistente Beta…';
   else if (activo) {
     el.textContent = IA.provedor === 'artefacto'
@@ -1660,7 +1662,7 @@ function contextoIA() {
     : 'Não há estudos da base do Beta para o tema do resultado actual: não cites estudos.');
   partes.push(IA.ferramentas
     ? 'Tens ferramentas que correm o motor da DK no navegador do utilizador; cada análise aparece no ecrã dele. Usa-as quando precisares de números que não tens. Não repitas análises já feitas.'
-    : 'Não tens ferramentas nesta vista: diz ao utilizador que análise fazer e com que opções, nos passos Descritiva, Inferência, Raiz unitária, Regressão, ARIMA e VAR, onde também pode transformar as variáveis e escolher a amostra.');
+    : 'Não tens ferramentas nesta vista: diz ao utilizador que análise fazer e com que opções, nas secções Análise de dados, Previsão e Modelos econométricos, onde também pode transformar as variáveis e escolher a amostra.');
   return partes.join('\n\n');
 }
 
@@ -1818,7 +1820,7 @@ function actividade(bolha, texto, verAnalise = false) {
     b.type = 'button';
     b.className = 'ligacao';
     b.textContent = 'Ver no painel de análise';
-    b.onclick = () => mostrarVista('analise');
+    b.onclick = () => { fecharAssistente(false); mostrarVista('analise'); $('#resultado').scrollIntoView({ block: 'start' }); };
     li.append(' ', b);
   }
   ul.append(li);
@@ -1880,7 +1882,7 @@ async function pedirCopiloto(tarefa, textoLivre) {
   const rotulo = tarefa === 'chat' ? textoLivre
     : { sugerir: 'Sugerir a próxima análise', interpretar: `Interpretar: ${S.resultado ? S.resultado.titulo : ''}`, redigir: `Redigir para o relatório: ${S.resultado ? S.resultado.titulo : ''}` }[tarefa]
       + (tarefa === 'sugerir' && pergunta ? ` para «${pergunta}»` : '');
-  mostrarVista('copiloto');
+  abrirAssistente();
   adicionarMsg('eu', rotulo);
   const bolha = adicionarMsg('ia', '');
   const permitidos = numerosPermitidos(pedido);
@@ -1907,6 +1909,7 @@ async function pedirCopiloto(tarefa, textoLivre) {
       IA.provedor = null;
       IA.motivo = code === 'not_granted' ? 'O assistente Beta não foi autorizado nesta vista. O motor, as leituras e o relatório continuam a funcionar.'
         : 'O assistente Beta não está disponível nesta conta ou vista. O motor, as leituras e o relatório continuam a funcionar.';
+      aviso(IA.motivo);
     } else {
       if (code === 'tools_unavailable') IA.ferramentas = false;
       const nota = code === 'cancelled' ? 'Pedido interrompido.' : ERROS_IA[code] || 'A ligação ao assistente Beta falhou. Pode repetir o pedido.';
@@ -1921,6 +1924,26 @@ async function pedirCopiloto(tarefa, textoLivre) {
 }
 
 // ------------------------------------------------------------ disposição
+// O assistente abre-se numa gaveta lateral, fechada por omissão; não ocupa espaço no ecrã enquanto não é pedido.
+function abrirAssistente() {
+  if (!IA.provedor) return;
+  const g = $('#pCopiloto');
+  if (g.hidden) {
+    g.hidden = false;
+    $('#btAssistente').setAttribute('aria-expanded', 'true');
+    $('#tCopiloto').focus({ preventScroll: true });
+  }
+}
+
+function fecharAssistente(devolverFoco = true) {
+  const g = $('#pCopiloto');
+  if (g.hidden) return;
+  const tinhaFoco = g.contains(document.activeElement);
+  g.hidden = true;
+  $('#btAssistente').setAttribute('aria-expanded', 'false');
+  if (devolverFoco && tinhaFoco && !$('#btAssistente').hidden) $('#btAssistente').focus();
+}
+
 function mostrarVista(v) {
   document.body.dataset.vista = v;
   $$('#vistas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === v)));
@@ -2297,6 +2320,10 @@ function ligarEventos() {
     $('#conversa').innerHTML = '';
     $('#btLimpar').hidden = true;
   });
+
+  $('#btAssistente').addEventListener('click', () => ($('#pCopiloto').hidden ? abrirAssistente() : fecharAssistente()));
+  $('#btFecharAssistente').addEventListener('click', () => fecharAssistente());
+  $('#pCopiloto').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); fecharAssistente(); } });
 
   $$('#vistas button').forEach((b) => b.addEventListener('click', () => mostrarVista(b.dataset.vista)));
   $$('#modo button').forEach((b) => b.addEventListener('click', () => aplicarModo(b.dataset.modo)));
