@@ -25,7 +25,16 @@
     "cambio",
     "moeda"
    ],
-   "conclusao": "A trajectória da inflação em Angola foi determinada sobretudo pelos movimentos da taxa de câmbio. Os autores defendem que uma maior flexibilidade cambial, com apreciação gradual, ajudaria a moderar os preços, por via do custo das importações e de uma menor injecção de liquidez pelo BNA, e sublinham a importância de acompanhar os agregados monetários e de melhorar a gestão da liquidez."
+   "conclusao": "A trajectória da inflação em Angola foi determinada sobretudo pelos movimentos da taxa de câmbio. Os autores defendem que uma maior flexibilidade cambial, com apreciação gradual, ajudaria a moderar os preços, por via do custo das importações e de uma menor injecção de liquidez pelo BNA, e sublinham a importância de acompanhar os agregados monetários e de melhorar a gestão da liquidez.",
+   "relacoes": [
+    {
+     "de": "cambio",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "a inflação acompanhou sobretudo os movimentos do câmbio"
+    }
+   ]
   },
   {
    "id": "lariau-2016",
@@ -50,7 +59,16 @@
     "inflacao",
     "cambio"
    ],
-   "conclusao": "Em Angola, a transmissão das variações cambiais aos preços no consumidor é elevada no longo prazo, mas enfraqueceu nos anos mais recentes, o que os autores associam à desdolarização da economia. Na Nigéria não há relação estável de longo prazo entre câmbio e preços nem efeito significativo na inflação total, embora o efeito na inflação subjacente seja significativo."
+   "conclusao": "Em Angola, a transmissão das variações cambiais aos preços no consumidor é elevada no longo prazo, mas enfraqueceu nos anos mais recentes, o que os autores associam à desdolarização da economia. Na Nigéria não há relação estável de longo prazo entre câmbio e preços nem efeito significativo na inflação total, embora o efeito na inflação subjacente seja significativo.",
+   "relacoes": [
+    {
+     "de": "cambio",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "longo_prazo",
+     "nota": "transmissão elevada no longo prazo, mais fraca nos anos recentes"
+    }
+   ]
   },
   {
    "id": "maquiadi-2026",
@@ -73,7 +91,16 @@
     "inflacao",
     "cambio"
    ],
-   "conclusao": "Os choques na procura de divisas têm efeitos inflacionistas rápidos, persistentes e estatisticamente significativos, enquanto os choques positivos na oferta de divisas produzem efeitos desinflacionistas mais fracos. O mercado cambial paralelo pesa na formação de preços de alguns sectores; o estudo avalia ainda se o grau de segmentação cambial altera a intensidade da transmissão."
+   "conclusao": "Os choques na procura de divisas têm efeitos inflacionistas rápidos, persistentes e estatisticamente significativos, enquanto os choques positivos na oferta de divisas produzem efeitos desinflacionistas mais fracos. O mercado cambial paralelo pesa na formação de preços de alguns sectores; o estudo avalia ainda se o grau de segmentação cambial altera a intensidade da transmissão.",
+   "relacoes": [
+    {
+     "de": "cambio",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "choques na procura de divisas com efeitos inflacionistas rápidos e persistentes"
+    }
+   ]
   },
   {
    "id": "acuna-2018",
@@ -98,7 +125,30 @@
     "moeda",
     "petroleo"
    ],
-   "conclusao": "A transmissão do câmbio aos preços é completa no longo prazo e a moeda é neutra. Os preços corrigem os desvios dos dois equilíbrios de longo prazo de forma significativa, mas lenta; a taxa de câmbio paralela tem o maior efeito de curto prazo, e o efeito da massa monetária é mais fraco do que o do câmbio. O autor conclui que o câmbio é o instrumento mais eficaz para conter a inflação."
+   "conclusao": "A transmissão do câmbio aos preços é completa no longo prazo e a moeda é neutra. Os preços corrigem os desvios dos dois equilíbrios de longo prazo de forma significativa, mas lenta; a taxa de câmbio paralela tem o maior efeito de curto prazo, e o efeito da massa monetária é mais fraco do que o do câmbio. O autor conclui que o câmbio é o instrumento mais eficaz para conter a inflação.",
+   "relacoes": [
+    {
+     "de": "cambio",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "longo_prazo",
+     "nota": "transmissão completa no longo prazo"
+    },
+    {
+     "de": "moeda",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "efeito mais fraco do que o do câmbio"
+    },
+    {
+     "de": "moeda",
+     "para": "crescimento",
+     "sinal": "0",
+     "tipo": "longo_prazo",
+     "nota": "moeda neutra"
+    }
+   ]
   },
   {
    "id": "dacosta-rodriguez-2020",
@@ -124,7 +174,16 @@
     "petroleo",
     "orcamento"
    ],
-   "conclusao": "A receita e a despesa públicas reagem de forma pró-cíclica aos choques do petróleo, e a receita é mais pró-cíclica nas subidas do preço do que nas descidas. A qualidade das instituições, as entradas líquidas de capitais, a abertura financeira e as regras orçamentais influenciam o grau de pró-ciclicidade."
+   "conclusao": "A receita e a despesa públicas reagem de forma pró-cíclica aos choques do petróleo, e a receita é mais pró-cíclica nas subidas do preço do que nas descidas. A qualidade das instituições, as entradas líquidas de capitais, a abertura financeira e as regras orçamentais influenciam o grau de pró-ciclicidade.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "orcamento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "receita e despesa pró-cíclicas face ao petróleo"
+    }
+   ]
   },
   {
    "id": "biedermann-2023",
@@ -152,7 +211,16 @@
     "cambio",
     "diversificacao"
    ],
-   "conclusao": "O preço do petróleo e a taxa de câmbio efectiva real do kwanza estão cointegrados, o que os autores lêem como um sinal claro de doença holandesa. A relação de longo prazo é simétrica: as subidas e as descidas do petróleo afectam o câmbio com intensidade semelhante, ao contrário da assimetria que esperavam."
+   "conclusao": "O preço do petróleo e a taxa de câmbio efectiva real do kwanza estão cointegrados, o que os autores lêem como um sinal claro de doença holandesa. A relação de longo prazo é simétrica: as subidas e as descidas do petróleo afectam o câmbio com intensidade semelhante, ao contrário da assimetria que esperavam.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "cambio",
+     "sinal": "-",
+     "tipo": "longo_prazo",
+     "nota": "o petróleo aprecia o câmbio efectivo real, sinal de doença holandesa"
+    }
+   ]
   },
   {
    "id": "vaz-2019",
@@ -178,7 +246,30 @@
     "inflacao"
    ],
    "conclusao": "Em Angola, o preço do petróleo causa, no sentido de Granger, o PIB, o câmbio real e os preços: um choque positivo aumenta o PIB no curto prazo, aprecia o câmbio real e reduz a inflação com cerca de três trimestres de desfasamento. O petróleo explica perto de 30% da variância do PIB e 40% da do câmbio, e Angola mostra-se mais vulnerável do que a Nigéria.",
-   "nota": "O PIB angolano, publicado com frequência anual, foi convertido em trimestral pelo método de Denton."
+   "nota": "O PIB angolano, publicado com frequência anual, foi convertido em trimestral pelo método de Denton.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "um choque positivo aumenta o PIB no curto prazo"
+    },
+    {
+     "de": "petroleo",
+     "para": "cambio",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "um choque positivo aprecia o câmbio real"
+    },
+    {
+     "de": "petroleo",
+     "para": "inflacao",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "um choque positivo reduz a inflação com cerca de três trimestres de desfasamento"
+    }
+   ]
   },
   {
    "id": "mohammed-2018",
@@ -203,7 +294,23 @@
     "petroleo",
     "crescimento"
    ],
-   "conclusao": "A produção de petróleo e o crescimento económico estão cointegrados, com causalidade de longo prazo da produção petrolífera para o crescimento e sem causalidade no sentido inverso. Para o autor, isto mostra a dependência do crescimento angolano da procura externa de petróleo e reforça a necessidade de diversificar a economia."
+   "conclusao": "A produção de petróleo e o crescimento económico estão cointegrados, com causalidade de longo prazo da produção petrolífera para o crescimento e sem causalidade no sentido inverso. Para o autor, isto mostra a dependência do crescimento angolano da procura externa de petróleo e reforça a necessidade de diversificar a economia.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "longo_prazo",
+     "nota": "causalidade de longo prazo da produção petrolífera para o crescimento"
+    },
+    {
+     "de": "crescimento",
+     "para": "petroleo",
+     "sinal": "0",
+     "tipo": "causalidade",
+     "nota": "sem causalidade do crescimento para a produção petrolífera"
+    }
+   ]
   },
   {
    "id": "reis-serafim-2018",
@@ -228,7 +335,24 @@
     "orcamento",
     "crescimento"
    ],
-   "conclusao": "Os três modelos espaciais estimados com dados das províncias angolanas apontam no mesmo sentido: a despesa pública aumenta o crescimento do PIB, enquanto a dívida o reduz."
+   "conclusao": "Os três modelos espaciais estimados com dados das províncias angolanas apontam no mesmo sentido: a despesa pública aumenta o crescimento do PIB, enquanto a dívida o reduz.",
+   "relacoes": [
+    {
+     "de": "orcamento",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "a despesa pública aumenta o crescimento",
+     "re_de": "despesa|gasto|consumo_publico|consumo público|realgovt|govt|govern"
+    },
+    {
+     "de": "divida",
+     "para": "crescimento",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "a dívida reduz o crescimento"
+    }
+   ]
   },
   {
    "id": "kyle-2007",
@@ -252,7 +376,23 @@
     "diversificacao",
     "cambio"
    ],
-   "conclusao": "A dependência extrema do petróleo produziu em Angola um caso severo de doença holandesa: a tendência de apreciação do kwanza é uma das maiores ameaças à recuperação da economia não petrolífera, devastada pela guerra. O autor quantifica as distorções da estrutura produtiva e discute a gestão da receita petrolífera ao longo do tempo."
+   "conclusao": "A dependência extrema do petróleo produziu em Angola um caso severo de doença holandesa: a tendência de apreciação do kwanza é uma das maiores ameaças à recuperação da economia não petrolífera, devastada pela guerra. O autor quantifica as distorções da estrutura produtiva e discute a gestão da receita petrolífera ao longo do tempo.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "cambio",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "apreciação do kwanza associada à dependência do petróleo"
+    },
+    {
+     "de": "petroleo",
+     "para": "diversificacao",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "doença holandesa severa"
+    }
+   ]
   },
   {
    "id": "cangombe-2025",
@@ -280,7 +420,25 @@
     "crescimento",
     "inflacao"
    ],
-   "conclusao": "O risco de crédito, a eficiência operacional e a liquidez são determinantes críticos da rendibilidade dos bancos angolanos. A concentração bancária tem efeitos mistos, o crescimento económico favorece a rendibilidade e a inflação prejudica-a; a pandemia de COVID-19 degradou a qualidade dos activos e aumentou o crédito malparado e as provisões."
+   "conclusao": "O risco de crédito, a eficiência operacional e a liquidez são determinantes críticos da rendibilidade dos bancos angolanos. A concentração bancária tem efeitos mistos, o crescimento económico favorece a rendibilidade e a inflação prejudica-a; a pandemia de COVID-19 degradou a qualidade dos activos e aumentou o crédito malparado e as provisões.",
+   "relacoes": [
+    {
+     "de": "crescimento",
+     "para": "banca",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o crescimento favorece a rendibilidade dos bancos",
+     "re_para": "rendib|roa|roe|lucr|resultado"
+    },
+    {
+     "de": "inflacao",
+     "para": "banca",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "a inflação prejudica a rendibilidade dos bancos",
+     "re_para": "rendib|roa|roe|lucr|resultado"
+    }
+   ]
   },
   {
    "id": "congo-2019",
@@ -305,7 +463,33 @@
     "inflacao",
     "cambio"
    ],
-   "conclusao": "O rácio de crédito não produtivo diminui com a dimensão do banco, a carteira de crédito, o crescimento do PIB e a inflação, e aumenta com a rendibilidade dos activos e dos capitais próprios e com a taxa de câmbio do kwanza face ao dólar."
+   "conclusao": "O rácio de crédito não produtivo diminui com a dimensão do banco, a carteira de crédito, o crescimento do PIB e a inflação, e aumenta com a rendibilidade dos activos e dos capitais próprios e com a taxa de câmbio do kwanza face ao dólar.",
+   "relacoes": [
+    {
+     "de": "crescimento",
+     "para": "banca",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "o crédito malparado diminui com o crescimento do PIB",
+     "re_para": "malparad|npl|incumpr|n[aã]o.?produtiv|crédito vencido|credito_vencido"
+    },
+    {
+     "de": "inflacao",
+     "para": "banca",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "o crédito malparado diminui com a inflação",
+     "re_para": "malparad|npl|incumpr|n[aã]o.?produtiv|crédito vencido|credito_vencido"
+    },
+    {
+     "de": "cambio",
+     "para": "banca",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o crédito malparado aumenta com a depreciação do kwanza",
+     "re_para": "malparad|npl|incumpr|n[aã]o.?produtiv|crédito vencido|credito_vencido"
+    }
+   ]
   },
   {
    "id": "ben-yedder-2023",
@@ -332,7 +516,23 @@
     "crescimento"
    ],
    "conclusao": "Os coeficientes de longo prazo do investimento interno e das exportações são positivos, mas não significativos, e o termo de correcção do erro também não é; os autores concluem que não há impacto aparente destas variáveis no crescimento sustentado de Angola.",
-   "nota": "Com cerca de vinte observações anuais, os testes têm pouca potência: a ausência de significância não prova a ausência de efeito."
+   "nota": "Com cerca de vinte observações anuais, os testes têm pouca potência: a ausência de significância não prova a ausência de efeito.",
+   "relacoes": [
+    {
+     "de": "investimento",
+     "para": "crescimento",
+     "sinal": "0",
+     "tipo": "longo_prazo",
+     "nota": "coeficiente positivo mas não significativo"
+    },
+    {
+     "de": "comercio",
+     "para": "crescimento",
+     "sinal": "0",
+     "tipo": "longo_prazo",
+     "nota": "exportações sem efeito significativo"
+    }
+   ]
   },
   {
    "id": "miamo-achuo-2022",
@@ -358,7 +558,23 @@
     "petroleo",
     "crescimento"
    ],
-   "conclusao": "No conjunto dos 32 países, o preço do petróleo tem efeito positivo no crescimento no curto e no longo prazo. Nos 10 exportadores líquidos, o efeito é positivo no curto prazo e negativo no longo prazo, o que os autores lêem como confirmação da maldição dos recursos."
+   "conclusao": "No conjunto dos 32 países, o preço do petróleo tem efeito positivo no crescimento no curto e no longo prazo. Nos 10 exportadores líquidos, o efeito é positivo no curto prazo e negativo no longo prazo, o que os autores lêem como confirmação da maldição dos recursos.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "efeito positivo no curto prazo, também nos exportadores líquidos"
+    },
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "-",
+     "tipo": "longo_prazo",
+     "nota": "efeito negativo no longo prazo nos exportadores líquidos"
+    }
+   ]
   },
   {
    "id": "babuga-naseem-2022",
@@ -383,7 +599,16 @@
     "petroleo",
     "crescimento"
    ],
-   "conclusao": "A relação entre o preço do petróleo e o PIB real per capita tem a forma de U invertido: acima de um certo limiar, novas subidas do preço passam a reduzir o PIB. Os autores recomendam diversificar a economia e poupar ou investir as receitas extraordinárias dos períodos de preços altos."
+   "conclusao": "A relação entre o preço do petróleo e o PIB real per capita tem a forma de U invertido: acima de um certo limiar, novas subidas do preço passam a reduzir o PIB. Os autores recomendam diversificar a economia e poupar ou investir as receitas extraordinárias dos períodos de preços altos.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "relação em U invertido: acima de um limiar, o petróleo caro reduz o PIB"
+    }
+   ]
   },
   {
    "id": "razafimahefa-2012",
@@ -406,7 +631,16 @@
     "inflacao",
     "cambio"
    ],
-   "conclusao": "A transmissão do câmbio aos preços internos é incompleta, com elasticidade média de cerca de 0,4, e maior nas depreciações do que nas apreciações. É menor nos países com regimes cambiais mais flexíveis e rendimento mais alto, associa-se a inflação baixa, política monetária prudente e política orçamental sustentável, e diminuiu na região desde meados da década de 1990."
+   "conclusao": "A transmissão do câmbio aos preços internos é incompleta, com elasticidade média de cerca de 0,4, e maior nas depreciações do que nas apreciações. É menor nos países com regimes cambiais mais flexíveis e rendimento mais alto, associa-se a inflação baixa, política monetária prudente e política orçamental sustentável, e diminuiu na região desde meados da década de 1990.",
+   "relacoes": [
+    {
+     "de": "cambio",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "transmissão incompleta, com elasticidade média de cerca de 0,4"
+    }
+   ]
   },
   {
    "id": "iwayemi-fowowe-2011",
@@ -433,7 +667,16 @@
     "crescimento",
     "cambio"
    ],
-   "conclusao": "Os choques do preço do petróleo não têm grande impacto na maioria das variáveis macroeconómicas da Nigéria. Os efeitos são assimétricos: são os choques negativos que causam, de forma significativa, o produto e a taxa de câmbio real."
+   "conclusao": "Os choques do preço do petróleo não têm grande impacto na maioria das variáveis macroeconómicas da Nigéria. Os efeitos são assimétricos: são os choques negativos que causam, de forma significativa, o produto e a taxa de câmbio real.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "0",
+     "tipo": "efeito",
+     "nota": "sem grande impacto, excepto nos choques negativos"
+    }
+   ]
   },
   {
    "id": "farzanegan-markwardt-2009",
@@ -462,7 +705,37 @@
     "cambio",
     "orcamento"
    ],
-   "conclusao": "Os efeitos dos choques do petróleo são assimétricos: tanto as subidas como as descidas do preço aumentam a inflação. As subidas associam-se fortemente ao crescimento da produção industrial, o efeito na despesa pública real é apenas marginal, e a apreciação significativa da taxa de câmbio efectiva real revela sintomas de doença holandesa."
+   "conclusao": "Os efeitos dos choques do petróleo são assimétricos: tanto as subidas como as descidas do preço aumentam a inflação. As subidas associam-se fortemente ao crescimento da produção industrial, o efeito na despesa pública real é apenas marginal, e a apreciação significativa da taxa de câmbio efectiva real revela sintomas de doença holandesa.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "subidas e descidas do petróleo aumentam a inflação"
+    },
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "as subidas associam-se ao crescimento da produção industrial"
+    },
+    {
+     "de": "petroleo",
+     "para": "cambio",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "apreciação significativa do câmbio efectivo real"
+    },
+    {
+     "de": "petroleo",
+     "para": "orcamento",
+     "sinal": "0",
+     "tipo": "efeito",
+     "nota": "efeito apenas marginal na despesa pública real"
+    }
+   ]
   },
   {
    "id": "mehrara-2008",
@@ -513,7 +786,16 @@
     "petroleo",
     "crescimento"
    ],
-   "conclusao": "Existe um limiar a partir do qual o crescimento das receitas petrolíferas passa a prejudicar o produto, de cerca de 18% a 19% ao ano. Uma estimação linear, sem limiar, levaria a concluir erradamente que mais receita petrolífera aumenta sempre o crescimento."
+   "conclusao": "Existe um limiar a partir do qual o crescimento das receitas petrolíferas passa a prejudicar o produto, de cerca de 18% a 19% ao ano. Uma estimação linear, sem limiar, levaria a concluir erradamente que mais receita petrolífera aumenta sempre o crescimento.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "acima de um limiar, o crescimento das receitas petrolíferas prejudica o produto"
+    }
+   ]
   },
   {
    "id": "husain-2008",
@@ -563,7 +845,16 @@
     "petroleo",
     "diversificacao"
    ],
-   "conclusao": "Os aumentos permanentes do preço do petróleo reduzem a produção da indústria transformadora nos países exportadores, como prevê a doença holandesa. Uma indústria mais diversificada em intensidade de capital ajuda a amortecer a volatilidade dos choques petrolíferos."
+   "conclusao": "Os aumentos permanentes do preço do petróleo reduzem a produção da indústria transformadora nos países exportadores, como prevê a doença holandesa. Uma indústria mais diversificada em intensidade de capital ajuda a amortecer a volatilidade dos choques petrolíferos.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "diversificacao",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "subidas permanentes do petróleo reduzem a indústria transformadora"
+    }
+   ]
   },
   {
    "id": "hamilton-1983",
@@ -589,7 +880,16 @@
     "crescimento",
     "emprego"
    ],
-   "conclusao": "Quase todas as recessões norte-americanas do pós-guerra foram precedidas de subidas acentuadas do preço do petróleo, e o preço do petróleo causa, no sentido de Granger, o produto e o desemprego. O autor mostra que a relação não se explica por outras variáveis macroeconómicas habituais."
+   "conclusao": "Quase todas as recessões norte-americanas do pós-guerra foram precedidas de subidas acentuadas do preço do petróleo, e o preço do petróleo causa, no sentido de Granger, o produto e o desemprego. O autor mostra que a relação não se explica por outras variáveis macroeconómicas habituais.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "-",
+     "tipo": "causalidade",
+     "nota": "subidas do petróleo precederam as recessões; causalidade de Granger para o produto"
+    }
+   ]
   },
   {
    "id": "mork-1989",
@@ -614,7 +914,16 @@
     "petroleo",
     "crescimento"
    ],
-   "conclusao": "Alargando a amostra de Hamilton aos anos de queda do preço, o autor mostra que a relação é assimétrica: as subidas do preço do petróleo reduzem o crescimento do produto, mas as descidas não o aumentam de forma significativa."
+   "conclusao": "Alargando a amostra de Hamilton aos anos de queda do preço, o autor mostra que a relação é assimétrica: as subidas do preço do petróleo reduzem o crescimento do produto, mas as descidas não o aumentam de forma significativa.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "as subidas reduzem o crescimento; as descidas não o aumentam"
+    }
+   ]
   },
   {
    "id": "kilian-2009",
@@ -692,7 +1001,16 @@
     "crescimento",
     "diversificacao"
    ],
-   "conclusao": "Os países ricos em recursos naturais tenderam a crescer menos do que os restantes, mesmo controlando a geografia e o clima. Os autores ligam a maldição dos recursos aos preços internos elevados das economias com abundância de recursos, que as afastaram do crescimento puxado pelas exportações."
+   "conclusao": "Os países ricos em recursos naturais tenderam a crescer menos do que os restantes, mesmo controlando a geografia e o clima. Os autores ligam a maldição dos recursos aos preços internos elevados das economias com abundância de recursos, que as afastaram do crescimento puxado pelas exportações.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "países ricos em recursos cresceram menos"
+    }
+   ]
   },
   {
    "id": "mehlum-2006",
@@ -720,7 +1038,16 @@
     "crescimento",
     "diversificacao"
    ],
-   "conclusao": "A maldição dos recursos só se verifica em países com instituições fracas, que favorecem a captura de rendas. Onde as instituições protegem os produtores, a abundância de recursos deixa de prejudicar o crescimento."
+   "conclusao": "A maldição dos recursos só se verifica em países com instituições fracas, que favorecem a captura de rendas. Onde as instituições protegem os produtores, a abundância de recursos deixa de prejudicar o crescimento.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "a maldição dos recursos só aparece com instituições fracas"
+    }
+   ]
   },
   {
    "id": "corden-neary-1982",
@@ -747,7 +1074,23 @@
     "diversificacao",
     "cambio"
    ],
-   "conclusao": "Um boom num sector de recursos gera um efeito de despesa e um efeito de deslocação de recursos que apreciam o câmbio real e contraem o sector transaccionável tradicional, sobretudo a indústria. É o modelo de referência da doença holandesa."
+   "conclusao": "Um boom num sector de recursos gera um efeito de despesa e um efeito de deslocação de recursos que apreciam o câmbio real e contraem o sector transaccionável tradicional, sobretudo a indústria. É o modelo de referência da doença holandesa.",
+   "relacoes": [
+    {
+     "de": "petroleo",
+     "para": "cambio",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "um boom de recursos aprecia o câmbio real"
+    },
+    {
+     "de": "petroleo",
+     "para": "diversificacao",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "contracção do sector transaccionável tradicional"
+    }
+   ]
   },
   {
    "id": "reinhart-rogoff-2010",
@@ -774,7 +1117,16 @@
     "crescimento",
     "inflacao"
    ],
-   "conclusao": "Acima de cerca de 90% do PIB, a dívida pública associa-se a um crescimento mediano cerca de um ponto percentual mais baixo; abaixo desse limiar a relação é fraca. Nas economias emergentes, o limiar para a dívida externa é mais baixo, perto de 60% do PIB."
+   "conclusao": "Acima de cerca de 90% do PIB, a dívida pública associa-se a um crescimento mediano cerca de um ponto percentual mais baixo; abaixo desse limiar a relação é fraca. Nas economias emergentes, o limiar para a dívida externa é mais baixo, perto de 60% do PIB.",
+   "relacoes": [
+    {
+     "de": "divida",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "crescimento mais baixo acima de cerca de 90% do PIB; relação fraca abaixo"
+    }
+   ]
   },
   {
    "id": "herndon-2014",
@@ -801,7 +1153,16 @@
     "divida",
     "crescimento"
    ],
-   "conclusao": "A replicação encontrou erros de cálculo, exclusões selectivas de dados e uma ponderação pouco convencional. Corrigidos, os dados mostram um crescimento médio de 2,2% nos países com dívida acima de 90% do PIB, e não uma contracção, e a relação entre dívida e crescimento varia muito entre países e períodos."
+   "conclusao": "A replicação encontrou erros de cálculo, exclusões selectivas de dados e uma ponderação pouco convencional. Corrigidos, os dados mostram um crescimento médio de 2,2% nos países com dívida acima de 90% do PIB, e não uma contracção, e a relação entre dívida e crescimento varia muito entre países e períodos.",
+   "relacoes": [
+    {
+     "de": "divida",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "relação variável entre países e períodos, sem contracção acima de 90%"
+    }
+   ]
   },
   {
    "id": "checherita-rother-2012",
@@ -828,7 +1189,16 @@
     "poupanca",
     "investimento"
    ],
-   "conclusao": "A dívida pública tem um efeito não linear, em U invertido, no crescimento per capita, com ponto de viragem entre 90% e 100% do PIB; os intervalos de confiança admitem que o efeito negativo comece por volta de 70% a 80%. Os canais incluem a poupança privada, o investimento público, a produtividade total dos factores e as taxas de juro soberanas."
+   "conclusao": "A dívida pública tem um efeito não linear, em U invertido, no crescimento per capita, com ponto de viragem entre 90% e 100% do PIB; os intervalos de confiança admitem que o efeito negativo comece por volta de 70% a 80%. Os canais incluem a poupança privada, o investimento público, a produtividade total dos factores e as taxas de juro soberanas.",
+   "relacoes": [
+    {
+     "de": "divida",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "U invertido, com viragem entre 90% e 100% do PIB"
+    }
+   ]
   },
   {
    "id": "pattillo-2002",
@@ -855,7 +1225,16 @@
     "investimento",
     "externo"
    ],
-   "conclusao": "O efeito da dívida externa no crescimento é não linear. A diferença de crescimento per capita entre países com dívida, em valor actual, abaixo de 100% e acima de 300% das exportações excede 2 pontos percentuais por ano, e a dívida elevada prejudica sobretudo a eficiência do investimento, mais do que o seu volume."
+   "conclusao": "O efeito da dívida externa no crescimento é não linear. A diferença de crescimento per capita entre países com dívida, em valor actual, abaixo de 100% e acima de 300% das exportações excede 2 pontos percentuais por ano, e a dívida elevada prejudica sobretudo a eficiência do investimento, mais do que o seu volume.",
+   "relacoes": [
+    {
+     "de": "divida",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "efeito não linear da dívida externa: a dívida elevada prejudica o crescimento"
+    }
+   ]
   },
   {
    "id": "blanchard-perotti-2002",
@@ -883,7 +1262,33 @@
     "consumo",
     "investimento"
    ],
-   "conclusao": "Os aumentos da despesa pública elevam o produto e o consumo privado, e os aumentos de impostos reduzem o produto. Em ambos os casos, o investimento privado diminui, sinal de efeito de exclusão."
+   "conclusao": "Os aumentos da despesa pública elevam o produto e o consumo privado, e os aumentos de impostos reduzem o produto. Em ambos os casos, o investimento privado diminui, sinal de efeito de exclusão.",
+   "relacoes": [
+    {
+     "de": "orcamento",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "a despesa pública eleva o produto",
+     "re_de": "despesa|gasto|consumo_publico|consumo público|realgovt|govt|govern"
+    },
+    {
+     "de": "orcamento",
+     "para": "consumo",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "a despesa pública eleva o consumo privado",
+     "re_de": "despesa|gasto|consumo_publico|consumo público|realgovt|govt|govern"
+    },
+    {
+     "de": "orcamento",
+     "para": "investimento",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "o investimento privado diminui, por efeito de exclusão",
+     "re_de": "despesa|gasto|consumo_publico|consumo público|realgovt|govt|govern"
+    }
+   ]
   },
   {
    "id": "ilzetzki-2013",
@@ -911,7 +1316,17 @@
     "divida",
     "cambio"
    ],
-   "conclusao": "O multiplicador da despesa pública depende das características do país: é maior nas economias industrializadas do que nas em desenvolvimento, relativamente grande com câmbio fixo e praticamente nulo com câmbio flexível, nulo nas economias muito abertas e negativo nos países com dívida pública elevada."
+   "conclusao": "O multiplicador da despesa pública depende das características do país: é maior nas economias industrializadas do que nas em desenvolvimento, relativamente grande com câmbio fixo e praticamente nulo com câmbio flexível, nulo nas economias muito abertas e negativo nos países com dívida pública elevada.",
+   "relacoes": [
+    {
+     "de": "orcamento",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "multiplicador menor nas economias em desenvolvimento, nulo com câmbio flexível",
+     "re_de": "despesa|gasto|consumo_publico|consumo público|realgovt|govt|govern"
+    }
+   ]
   },
   {
    "id": "devarajan-1996",
@@ -938,7 +1353,17 @@
     "crescimento",
     "investimento"
    ],
-   "conclusao": "Nos países em desenvolvimento, aumentar o peso da despesa corrente teve efeito positivo e significativo no crescimento, enquanto a despesa de capital teve efeito negativo. Os autores sugerem que despesas tidas como produtivas podem tornar-se improdutivas quando usadas em excesso."
+   "conclusao": "Nos países em desenvolvimento, aumentar o peso da despesa corrente teve efeito positivo e significativo no crescimento, enquanto a despesa de capital teve efeito negativo. Os autores sugerem que despesas tidas como produtivas podem tornar-se improdutivas quando usadas em excesso.",
+   "relacoes": [
+    {
+     "de": "orcamento",
+     "para": "crescimento",
+     "sinal": "nl",
+     "tipo": "efeito",
+     "nota": "positivo para a despesa corrente e negativo para a de capital",
+     "re_de": "despesa|gasto|consumo_publico|consumo público|realgovt|govt|govern"
+    }
+   ]
   },
   {
    "id": "barro-1991",
@@ -965,7 +1390,17 @@
     "investimento",
     "populacao"
    ],
-   "conclusao": "Para um dado PIB per capita inicial, o crescimento aumenta com o capital humano inicial e diminui com o peso do consumo público no PIB e com a instabilidade política. Os países pobres tendem a aproximar-se dos ricos quando têm capital humano elevado face ao seu rendimento."
+   "conclusao": "Para um dado PIB per capita inicial, o crescimento aumenta com o capital humano inicial e diminui com o peso do consumo público no PIB e com a instabilidade política. Os países pobres tendem a aproximar-se dos ricos quando têm capital humano elevado face ao seu rendimento.",
+   "relacoes": [
+    {
+     "de": "orcamento",
+     "para": "crescimento",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "o peso do consumo público reduz o crescimento",
+     "re_de": "despesa|gasto|consumo_publico|consumo público|realgovt|govt|govern"
+    }
+   ]
   },
   {
    "id": "dhsy-1978",
@@ -993,7 +1428,23 @@
     "crescimento",
     "inflacao"
    ],
-   "conclusao": "O consumo britânico é bem descrito por um modelo de correcção do erro: no curto prazo acompanha as variações do rendimento e, quando o rácio entre consumo e rendimento se afasta do seu nível de longo prazo, corrige-se. A inflação reduz o consumo, ao erodir o valor real dos activos líquidos das famílias."
+   "conclusao": "O consumo britânico é bem descrito por um modelo de correcção do erro: no curto prazo acompanha as variações do rendimento e, quando o rácio entre consumo e rendimento se afasta do seu nível de longo prazo, corrige-se. A inflação reduz o consumo, ao erodir o valor real dos activos líquidos das famílias.",
+   "relacoes": [
+    {
+     "de": "crescimento",
+     "para": "consumo",
+     "sinal": "+",
+     "tipo": "longo_prazo",
+     "nota": "o consumo acompanha o rendimento e corrige os desvios de longo prazo"
+    },
+    {
+     "de": "inflacao",
+     "para": "consumo",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "a inflação reduz o consumo"
+    }
+   ]
   },
   {
    "id": "hall-1978",
@@ -1018,7 +1469,16 @@
     "consumo",
     "crescimento"
    ],
-   "conclusao": "Se as famílias têm expectativas racionais e seguem a hipótese do rendimento permanente, o consumo segue aproximadamente um passeio aleatório: além do consumo do período anterior, nenhuma informação passada ajuda a prevê-lo. Os dados norte-americanos confirmam-no para o rendimento desfasado, mas não para as cotações das acções."
+   "conclusao": "Se as famílias têm expectativas racionais e seguem a hipótese do rendimento permanente, o consumo segue aproximadamente um passeio aleatório: além do consumo do período anterior, nenhuma informação passada ajuda a prevê-lo. Os dados norte-americanos confirmam-no para o rendimento desfasado, mas não para as cotações das acções.",
+   "relacoes": [
+    {
+     "de": "crescimento",
+     "para": "consumo",
+     "sinal": "0",
+     "tipo": "causalidade",
+     "nota": "o rendimento desfasado não ajuda a prever o consumo"
+    }
+   ]
   },
   {
    "id": "campbell-mankiw-1989",
@@ -1045,7 +1505,23 @@
     "crescimento",
     "juros"
    ],
-   "conclusao": "Cerca de metade do rendimento pertence a famílias que gastam o rendimento corrente, e não o permanente; por isso o consumo reage em excesso às variações previsíveis do rendimento. A taxa de juro real tem pouco efeito no crescimento do consumo."
+   "conclusao": "Cerca de metade do rendimento pertence a famílias que gastam o rendimento corrente, e não o permanente; por isso o consumo reage em excesso às variações previsíveis do rendimento. A taxa de juro real tem pouco efeito no crescimento do consumo.",
+   "relacoes": [
+    {
+     "de": "crescimento",
+     "para": "consumo",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o consumo reage em excesso ao rendimento corrente"
+    },
+    {
+     "de": "juros",
+     "para": "consumo",
+     "sinal": "0",
+     "tipo": "efeito",
+     "nota": "a taxa de juro real tem pouco efeito no consumo"
+    }
+   ]
   },
   {
    "id": "mrw-1992",
@@ -1074,7 +1550,30 @@
     "poupanca",
     "populacao"
    ],
-   "conclusao": "O modelo de Solow aumentado com capital humano explica cerca de 80% da variação internacional do rendimento per capita, com efeito positivo da taxa de investimento e negativo do crescimento populacional. Os países convergem, condicionalmente à poupança e ao crescimento da população, a cerca de 2% ao ano."
+   "conclusao": "O modelo de Solow aumentado com capital humano explica cerca de 80% da variação internacional do rendimento per capita, com efeito positivo da taxa de investimento e negativo do crescimento populacional. Os países convergem, condicionalmente à poupança e ao crescimento da população, a cerca de 2% ao ano.",
+   "relacoes": [
+    {
+     "de": "investimento",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "efeito positivo da taxa de investimento"
+    },
+    {
+     "de": "poupanca",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "efeito positivo da taxa de poupança"
+    },
+    {
+     "de": "populacao",
+     "para": "crescimento",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "efeito negativo do crescimento populacional"
+    }
+   ]
   },
   {
    "id": "levine-renelt-1992",
@@ -1100,7 +1599,30 @@
     "investimento",
     "comercio"
    ],
-   "conclusao": "Quase todas as variáveis usadas para explicar o crescimento perdem significância quando se muda o conjunto de controlos. A excepção robusta é a taxa de investimento, positivamente ligada ao crescimento; a abertura comercial associa-se ao investimento, e não directamente ao crescimento."
+   "conclusao": "Quase todas as variáveis usadas para explicar o crescimento perdem significância quando se muda o conjunto de controlos. A excepção robusta é a taxa de investimento, positivamente ligada ao crescimento; a abertura comercial associa-se ao investimento, e não directamente ao crescimento.",
+   "relacoes": [
+    {
+     "de": "investimento",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "a única relação robusta"
+    },
+    {
+     "de": "comercio",
+     "para": "crescimento",
+     "sinal": "0",
+     "tipo": "efeito",
+     "nota": "a abertura liga-se ao investimento e não directamente ao crescimento"
+    },
+    {
+     "de": "comercio",
+     "para": "investimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "a abertura comercial associa-se ao investimento"
+    }
+   ]
   },
   {
    "id": "feldstein-horioka-1980",
@@ -1127,7 +1649,16 @@
     "investimento",
     "externo"
    ],
-   "conclusao": "O coeficiente da poupança interna na explicação do investimento interno é próximo de 0,9: a poupança tende a ser investida no país de origem. O resultado contraria a hipótese de mobilidade perfeita do capital e ficou conhecido como o enigma de Feldstein-Horioka."
+   "conclusao": "O coeficiente da poupança interna na explicação do investimento interno é próximo de 0,9: a poupança tende a ser investida no país de origem. O resultado contraria a hipótese de mobilidade perfeita do capital e ficou conhecido como o enigma de Feldstein-Horioka.",
+   "relacoes": [
+    {
+     "de": "poupanca",
+     "para": "investimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "coeficiente próximo de 0,9"
+    }
+   ]
   },
   {
    "id": "balassa-1978",
@@ -1151,7 +1682,16 @@
     "comercio",
     "crescimento"
    ],
-   "conclusao": "O crescimento das exportações contribui para o crescimento do produto para além dos contributos do trabalho e do capital, o que apoia estratégias de crescimento orientadas para a exportação."
+   "conclusao": "O crescimento das exportações contribui para o crescimento do produto para além dos contributos do trabalho e do capital, o que apoia estratégias de crescimento orientadas para a exportação.",
+   "relacoes": [
+    {
+     "de": "comercio",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o crescimento das exportações contribui para o crescimento"
+    }
+   ]
   },
   {
    "id": "feder-1983",
@@ -1175,7 +1715,16 @@
     "comercio",
     "crescimento"
    ],
-   "conclusao": "O sector exportador tem produtividade marginal dos factores mais alta e gera efeitos externos positivos no resto da economia; deslocar recursos para as exportações pode, por si só, acelerar o crescimento."
+   "conclusao": "O sector exportador tem produtividade marginal dos factores mais alta e gera efeitos externos positivos no resto da economia; deslocar recursos para as exportações pode, por si só, acelerar o crescimento.",
+   "relacoes": [
+    {
+     "de": "comercio",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o sector exportador acelera o crescimento"
+    }
+   ]
   },
   {
    "id": "king-levine-1993",
@@ -1202,7 +1751,17 @@
     "crescimento",
     "investimento"
    ],
-   "conclusao": "Os indicadores de desenvolvimento financeiro, como a dimensão do sistema bancário e o peso do crédito ao sector privado, estão fortemente associados ao crescimento, à acumulação de capital e à produtividade, e o nível inicial de desenvolvimento financeiro prevê o crescimento das décadas seguintes."
+   "conclusao": "Os indicadores de desenvolvimento financeiro, como a dimensão do sistema bancário e o peso do crédito ao sector privado, estão fortemente associados ao crescimento, à acumulação de capital e à produtividade, e o nível inicial de desenvolvimento financeiro prevê o crescimento das décadas seguintes.",
+   "relacoes": [
+    {
+     "de": "banca",
+     "para": "crescimento",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o desenvolvimento financeiro está associado ao crescimento",
+     "re_de": "cr[eé]dito|credit|financ|banc|dep[oó]sit"
+    }
+   ]
   },
   {
    "id": "emran-farazi-2009",
@@ -1228,7 +1787,17 @@
     "orcamento",
     "investimento"
    ],
-   "conclusao": "Cada dólar adicional que o Estado pede emprestado aos bancos domésticos reduz o crédito ao sector privado em cerca de 1,40 dólares. A evidência é coerente com um modelo de «bancos preguiçosos», que preferem financiar o Estado a avaliar e financiar empresas."
+   "conclusao": "Cada dólar adicional que o Estado pede emprestado aos bancos domésticos reduz o crédito ao sector privado em cerca de 1,40 dólares. A evidência é coerente com um modelo de «bancos preguiçosos», que preferem financiar o Estado a avaliar e financiar empresas.",
+   "relacoes": [
+    {
+     "de": "divida",
+     "para": "banca",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "o endividamento do Estado junto dos bancos reduz o crédito ao sector privado",
+     "re_para": "cr[eé]dito|credit|financ|banc|dep[oó]sit"
+    }
+   ]
   },
   {
    "id": "beck-2015",
@@ -1256,7 +1825,33 @@
     "cambio",
     "juros"
    ],
-   "conclusao": "O crédito malparado aumenta quando o crescimento do PIB real abranda, quando as cotações bolsistas caem, quando as taxas de juro dos empréstimos sobem e, nos países com muitos empréstimos em moeda estrangeira a devedores sem cobertura, quando a moeda se deprecia."
+   "conclusao": "O crédito malparado aumenta quando o crescimento do PIB real abranda, quando as cotações bolsistas caem, quando as taxas de juro dos empréstimos sobem e, nos países com muitos empréstimos em moeda estrangeira a devedores sem cobertura, quando a moeda se deprecia.",
+   "relacoes": [
+    {
+     "de": "crescimento",
+     "para": "banca",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "o crédito malparado aumenta quando o crescimento abranda",
+     "re_para": "malparad|npl|incumpr|n[aã]o.?produtiv|crédito vencido|credito_vencido"
+    },
+    {
+     "de": "juros",
+     "para": "banca",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o crédito malparado aumenta com as taxas de juro dos empréstimos",
+     "re_para": "malparad|npl|incumpr|n[aã]o.?produtiv|crédito vencido|credito_vencido"
+    },
+    {
+     "de": "cambio",
+     "para": "banca",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o crédito malparado aumenta com a depreciação onde há crédito em divisas",
+     "re_para": "malparad|npl|incumpr|n[aã]o.?produtiv|crédito vencido|credito_vencido"
+    }
+   ]
   },
   {
    "id": "kraft-1978",
@@ -1281,7 +1876,23 @@
     "energia",
     "crescimento"
    ],
-   "conclusao": "A causalidade vai do produto para o consumo de energia, e não o inverso, o que sugere que políticas de poupança de energia não prejudicariam o crescimento. O estudo inaugurou a literatura sobre a relação entre energia e crescimento."
+   "conclusao": "A causalidade vai do produto para o consumo de energia, e não o inverso, o que sugere que políticas de poupança de energia não prejudicariam o crescimento. O estudo inaugurou a literatura sobre a relação entre energia e crescimento.",
+   "relacoes": [
+    {
+     "de": "crescimento",
+     "para": "energia",
+     "sinal": "+",
+     "tipo": "causalidade",
+     "nota": "a causalidade vai do produto para o consumo de energia"
+    },
+    {
+     "de": "energia",
+     "para": "crescimento",
+     "sinal": "0",
+     "tipo": "causalidade",
+     "nota": "o consumo de energia não causa o produto"
+    }
+   ]
   },
   {
    "id": "wolde-rufael-2006",
@@ -1333,7 +1944,16 @@
     "inflacao",
     "comercio"
    ],
-   "conclusao": "A transmissão do câmbio aos preços de importação é parcial no curto prazo e maior no longo prazo. A descida da transmissão ao longo do tempo explica-se sobretudo pela mudança da composição das importações, da energia e das matérias-primas para os bens manufacturados, mais do que pelo ambiente macroeconómico."
+   "conclusao": "A transmissão do câmbio aos preços de importação é parcial no curto prazo e maior no longo prazo. A descida da transmissão ao longo do tempo explica-se sobretudo pela mudança da composição das importações, da energia e das matérias-primas para os bens manufacturados, mais do que pelo ambiente macroeconómico.",
+   "relacoes": [
+    {
+     "de": "cambio",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "transmissão aos preços de importação parcial no curto prazo e maior no longo prazo"
+    }
+   ]
   },
   {
    "id": "taylor-2000",
@@ -1357,7 +1977,16 @@
     "cambio",
     "inflacao"
    ],
-   "conclusao": "A transmissão dos custos e do câmbio aos preços diminui quando a inflação é baixa, porque as empresas esperam que as variações de custos sejam menos persistentes. Uma inflação baixa e credível reduz, assim, a repercussão dos choques nos preços."
+   "conclusao": "A transmissão dos custos e do câmbio aos preços diminui quando a inflação é baixa, porque as empresas esperam que as variações de custos sejam menos persistentes. Uma inflação baixa e credível reduz, assim, a repercussão dos choques nos preços.",
+   "relacoes": [
+    {
+     "de": "cambio",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "transmissão menor quando a inflação é baixa e credível"
+    }
+   ]
   },
   {
    "id": "mccandless-weber-1995",
@@ -1383,7 +2012,23 @@
     "inflacao",
     "crescimento"
    ],
-   "conclusao": "No longo prazo, o crescimento da massa monetária e a inflação têm uma correlação quase perfeita, entre 0,92 e 0,96 consoante o agregado, mas nenhum dos dois se correlaciona com o crescimento real do produto, excepto numa subamostra de países da OCDE, onde moeda e produto têm relação positiva."
+   "conclusao": "No longo prazo, o crescimento da massa monetária e a inflação têm uma correlação quase perfeita, entre 0,92 e 0,96 consoante o agregado, mas nenhum dos dois se correlaciona com o crescimento real do produto, excepto numa subamostra de países da OCDE, onde moeda e produto têm relação positiva.",
+   "relacoes": [
+    {
+     "de": "moeda",
+     "para": "inflacao",
+     "sinal": "+",
+     "tipo": "associacao",
+     "nota": "correlação quase perfeita no longo prazo"
+    },
+    {
+     "de": "moeda",
+     "para": "crescimento",
+     "sinal": "0",
+     "tipo": "associacao",
+     "nota": "sem correlação com o crescimento real, salvo na OCDE"
+    }
+   ]
   },
   {
    "id": "phillips-1958",
@@ -1409,7 +2054,17 @@
     "emprego",
     "salarios"
    ],
-   "conclusao": "Existe uma relação negativa e não linear entre a taxa de desemprego e o ritmo de subida dos salários nominais: com desemprego baixo, os salários sobem depressa; com desemprego alto, quase estagnam. A relação ficou conhecida como curva de Phillips."
+   "conclusao": "Existe uma relação negativa e não linear entre a taxa de desemprego e o ritmo de subida dos salários nominais: com desemprego baixo, os salários sobem depressa; com desemprego alto, quase estagnam. A relação ficou conhecida como curva de Phillips.",
+   "relacoes": [
+    {
+     "de": "emprego",
+     "para": "salarios",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "mais desemprego, salários a subir mais devagar",
+     "re_de": "desempreg|unemp"
+    }
+   ]
   },
   {
    "id": "okun-1962",
@@ -1432,7 +2087,17 @@
     "emprego",
     "crescimento"
    ],
-   "conclusao": "Cada ponto percentual de desemprego acima de 4% corresponde a uma perda de cerca de 3% do produto face ao potencial. Esta regra empírica, conhecida como lei de Okun, liga o mercado de trabalho ao ciclo económico."
+   "conclusao": "Cada ponto percentual de desemprego acima de 4% corresponde a uma perda de cerca de 3% do produto face ao potencial. Esta regra empírica, conhecida como lei de Okun, liga o mercado de trabalho ao ciclo económico.",
+   "relacoes": [
+    {
+     "de": "emprego",
+     "para": "crescimento",
+     "sinal": "-",
+     "tipo": "efeito",
+     "nota": "cada ponto de desemprego acima de 4% corresponde a cerca de 3% de produto perdido",
+     "re_de": "desempreg|unemp"
+    }
+   ]
   },
   {
    "id": "taylor-1993",
@@ -1457,7 +2122,23 @@
     "inflacao",
     "crescimento"
    ],
-   "conclusao": "Uma regra simples, em que a taxa de juro de referência sobe 1,5 pontos por cada ponto de inflação e 0,5 pontos por cada ponto de hiato do produto, descreve bem a política da Reserva Federal entre 1987 e 1992. É a chamada regra de Taylor."
+   "conclusao": "Uma regra simples, em que a taxa de juro de referência sobe 1,5 pontos por cada ponto de inflação e 0,5 pontos por cada ponto de hiato do produto, descreve bem a política da Reserva Federal entre 1987 e 1992. É a chamada regra de Taylor.",
+   "relacoes": [
+    {
+     "de": "inflacao",
+     "para": "juros",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "a taxa de referência sobe 1,5 pontos por cada ponto de inflação"
+    },
+    {
+     "de": "crescimento",
+     "para": "juros",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "a taxa de referência sobe 0,5 pontos por cada ponto de hiato do produto"
+    }
+   ]
   },
   {
    "id": "fama-1975",
@@ -1481,7 +2162,16 @@
     "juros",
     "inflacao"
    ],
-   "conclusao": "As taxas de juro de curto prazo incorporam a informação disponível sobre a inflação futura, e a taxa de juro real esperada foi aproximadamente constante no período. Os resultados apoiam o efeito de Fisher e a eficiência do mercado de títulos."
+   "conclusao": "As taxas de juro de curto prazo incorporam a informação disponível sobre a inflação futura, e a taxa de juro real esperada foi aproximadamente constante no período. Os resultados apoiam o efeito de Fisher e a eficiência do mercado de títulos.",
+   "relacoes": [
+    {
+     "de": "inflacao",
+     "para": "juros",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "as taxas de juro incorporam a inflação esperada, o efeito de Fisher"
+    }
+   ]
   },
   {
    "id": "stock-watson-2001",
@@ -1536,7 +2226,23 @@
     "crescimento",
     "inflacao"
    ],
-   "conclusao": "O procedimento de Johansen permite testar e estimar relações de cointegração por máxima verosimilhança. Aplicado à procura de moeda da Dinamarca, revela uma relação de longo prazo entre a moeda real, o rendimento real e as taxas de juro, interpretável como função procura de moeda."
+   "conclusao": "O procedimento de Johansen permite testar e estimar relações de cointegração por máxima verosimilhança. Aplicado à procura de moeda da Dinamarca, revela uma relação de longo prazo entre a moeda real, o rendimento real e as taxas de juro, interpretável como função procura de moeda.",
+   "relacoes": [
+    {
+     "de": "crescimento",
+     "para": "moeda",
+     "sinal": "+",
+     "tipo": "longo_prazo",
+     "nota": "procura de moeda: a moeda real acompanha o rendimento"
+    },
+    {
+     "de": "juros",
+     "para": "moeda",
+     "sinal": "-",
+     "tipo": "longo_prazo",
+     "nota": "procura de moeda: relação de longo prazo com as taxas de juro"
+    }
+   ]
   },
   {
    "id": "karabarbounis-neiman-2014",
@@ -1588,7 +2294,19 @@
     "orcamento",
     "comercio"
    ],
-   "conclusao": "O saldo orçamental e a posição inicial de activos externos líquidos estão positivamente associados ao saldo da balança corrente. Nos países em desenvolvimento, o aprofundamento financeiro e a volatilidade dos termos de troca associam-se também a saldos correntes mais elevados."
+   "conclusao": "O saldo orçamental e a posição inicial de activos externos líquidos estão positivamente associados ao saldo da balança corrente. Nos países em desenvolvimento, o aprofundamento financeiro e a volatilidade dos termos de troca associam-se também a saldos correntes mais elevados.",
+   "relacoes": [
+    {
+     "de": "orcamento",
+     "para": "externo",
+     "sinal": "+",
+     "tipo": "efeito",
+     "nota": "o saldo orçamental associa-se positivamente ao saldo corrente",
+     "re_de": "saldo|d[eé]fice|super[aá]vit|balance",
+     "re_para": "conta_corrente|corrente|current|balan"
+    }
+   ]
   }
- ]
+ ],
+ "nota_relacoes": "O campo «relacoes» resume, sem acrescentar nada, as relações direccionais que constam da conclusão de cada estudo: de (causa), para (efeito), sinal (+, −, 0 para ausência de efeito significativo, nl para relação não linear ou condicional) e tipo. O câmbio entende-se em unidades de moeda nacional por divisa: um aumento é uma depreciação. re_de e re_para restringem a comparação às variáveis cujo nome ou rótulo corresponde à expressão (por exemplo, crédito malparado)."
 }
