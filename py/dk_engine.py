@@ -28,7 +28,7 @@ from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.filters.hp_filter import hpfilter
 from statsmodels.tsa.stattools import acf, adfuller, coint, kpss, pacf, zivot_andrews
 
-VERSAO = "0.4.1"
+VERSAO = "0.5.0"
 DADOS = {}  # nome -> {"df": DataFrame, "meta": dict}
 NOMES_TEMPO = {"ano", "year", "data", "date", "periodo", "período", "trimestre",
                "quarter", "mes", "mês", "month", "t", "tempo"}
@@ -1843,6 +1843,746 @@ def arima(nome, variavel, p=1, d=None, q=0, automatico=True, deriva=False, passo
                     "codigo": "\n".join(codigo), "avisos": avisos_arima})
 
 
+
+# ------------------------------------------------------------- previsão
+SAZ_PERIODO = {"mensal": 12, "trimestral": 4}
+METODOS_ALIS = {
+    "simples": {"nome": "alisamento exponencial simples", "curto": "Alisamento simples", "error": "add", "trend": None,
+                "damped": False, "seasonal": None, "ets": "ETS(A,N,N)"},
+    "holt": {"nome": "método de Holt", "curto": "Holt", "error": "add", "trend": "add", "damped": False, "seasonal": None,
+             "ets": "ETS(A,A,N)"},
+    "holt_amortecido": {"nome": "método de Holt com tendência amortecida", "curto": "Holt amortecido", "error": "add",
+                        "trend": "add", "damped": True, "seasonal": None, "ets": "ETS(A,Ad,N)"},
+    "hw_aditivo": {"nome": "método de Holt-Winters aditivo", "curto": "Holt-Winters aditivo", "error": "add", "trend": "add",
+                   "damped": False, "seasonal": "add", "ets": "ETS(A,A,A)"},
+    "hw_aditivo_amortecido": {"nome": "método de Holt-Winters aditivo com tendência amortecida", "curto": "Holt-Winters aditivo amortecido",
+                              "error": "add", "trend": "add", "damped": True, "seasonal": "add", "ets": "ETS(A,Ad,A)"},
+    "hw_multiplicativo": {"nome": "método de Holt-Winters multiplicativo", "curto": "Holt-Winters multiplicativo", "error": "mul",
+                          "trend": "add", "damped": False, "seasonal": "mul", "ets": "ETS(M,A,M)"},
+    "hw_multiplicativo_amortecido": {"nome": "método de Holt-Winters multiplicativo com tendência amortecida",
+                                     "curto": "Holt-Winters multiplicativo amortecido", "error": "mul", "trend": "add",
+                                     "damped": True, "seasonal": "mul", "ets": "ETS(M,Ad,M)"},
+}
+
+
+def _min_sazonal(m):
+    """Observações mínimas para estimar um padrão sazonal: três ciclos completos e, no mínimo, 16."""
+    return max(3 * m, 16)
+
+
+def _serie_prev(nome, variavel, amostra, minimo, metodo_txt):
+    df0, meta = _conjunto(nome)
+    if not meta.get("tempo"):
+        raise ErroMotor(_sem_tempo(meta, metodo_txt))
+    dd, rot = _quadro((df0, meta), [variavel], amostra)
+    s = dd[variavel].reset_index(drop=True).astype(float)
+    if len(s) < minimo:
+        raise ErroMotor(f"{metodo_txt} precisa de pelo menos {minimo} observações, e a série tem {len(s)} na amostra escolhida.")
+    freq = _frequencia(rot)
+    return df0, meta, s, rot, meta.get("fonte"), freq, SAZ_PERIODO.get(freq, 1)
+
+
+def _erros_prev(y, f, escala=None):
+    """Medidas de erro de previsão: RMSE, MAE, MAPE (só para séries positivas), MASE e erro médio (viés)."""
+    y, f = np.asarray(y, float), np.asarray(f, float)
+    ok = np.isfinite(y) & np.isfinite(f)
+    y, f = y[ok], f[ok]
+    if not len(y):
+        return {"rmse": None, "mae": None, "mape": None, "mase": None, "vies": None, "n": 0}
+    e = y - f
+    out = {"rmse": float(np.sqrt(np.mean(e ** 2))), "mae": float(np.mean(np.abs(e))), "vies": float(np.mean(e)), "n": int(len(y)),
+           "mape": float(100 * np.mean(np.abs(e / y))) if (y > 0).all() else None}
+    out["mase"] = float(out["mae"] / escala) if escala and escala > 0 else None
+    return out
+
+
+def _palavras_freq(freq):
+    """(singular, plural) do período: «ano», «anos»; por omissão, «período», «períodos»."""
+    t = FREQ_TXT.get(freq)
+    return (t[1], t[2]) if t else ("período", "períodos")
+
+
+def _n_per(n, freq):
+    sg, pl = _palavras_freq(freq)
+    return f"{n} {sg if n == 1 else pl}"
+
+
+# ----------------------------------------------------------- médias móveis
+def _mm_um_passo(y, k, ponderada=False):
+    """Previsões a um passo: a de t é a média (simples ou com pesos lineares) de t−k a t−1. Devolve também a previsão seguinte."""
+    y = np.asarray(y, float)
+    w = np.arange(1, k + 1, dtype=float) if ponderada else np.ones(k)
+    w = w / w.sum()
+    f = np.full(len(y), np.nan)
+    for t in range(k, len(y)):
+        f[t] = float(np.dot(w, y[t - k:t]))
+    return f, float(np.dot(w, y[-k:]))
+
+
+def _mm_rmse_h(y, f1, k, passos):
+    """Raiz do erro quadrático médio cometido pela média móvel a h passos, para h = 1, …, passos (erros empíricos)."""
+    y = np.asarray(y, float)
+    n = len(y)
+    out, cont = [], []
+    for h in range(1, passos + 1):
+        if n - k - h + 1 >= 5:
+            e = y[k - 1 + h:] - f1[k:n - h + 1]
+            out.append(float(np.sqrt(np.nanmean(e ** 2))))
+            cont.append(int(np.isfinite(e).sum()))
+        else:
+            out.append(out[0] * math.sqrt(h) if out else float("nan"))
+            cont.append(0)
+    return out, cont
+
+
+def _mm_escolher(y, candidatos, ponderada=False):
+    """Janela com menor RMSE das previsões a um passo, medido no mesmo troço da série para todas as janelas."""
+    y = np.asarray(y, float)
+    kmax = max(candidatos)
+    linhas = []
+    for k in candidatos:
+        f, _ = _mm_um_passo(y, k, ponderada)
+        er = _erros_prev(y[kmax:], f[kmax:])
+        linhas.append([k, er["rmse"], er["mae"], er["mape"]])
+    linhas.sort(key=lambda r: r[1])
+    return linhas[0][0], linhas
+
+
+def _janelas_candidatas(n, m):
+    cand = [k for k in (2, 3, 4, 5, 6, 8, 12) if k <= max(2, n // 3)]
+    if m > 1 and m <= n // 3 and m not in cand:
+        cand.append(m)
+    return sorted(cand)
+
+
+def medias_moveis(nome, variavel, janela="auto", ponderada=False, passos=8, amostra=None):
+    df0, meta, s, rot, fonte, freq, m = _serie_prev(nome, variavel, amostra, 8, "A previsão por médias móveis")
+    y = s.to_numpy(float)
+    n = len(y)
+    passos = max(1, min(int(passos or 8), 40))
+    automatico = janela in (None, "", "auto", 0, "0")
+    grelha = []
+    if automatico:
+        k, grelha = _mm_escolher(y, _janelas_candidatas(n, m), ponderada)
+    else:
+        k = int(janela)
+        if k < 2 or k > n // 2:
+            raise ErroMotor(f"A janela da média móvel tem de estar entre 2 e {n // 2} períodos para esta série.")
+    f1, prox = _mm_um_passo(y, k, ponderada)
+    er = _erros_prev(y[k:], f1[k:])
+    e1 = (y - f1)[k:]
+    rmse_h, cont_h = _mm_rmse_h(y, f1, k, passos)
+    media = np.repeat(prox, passos)
+    inf = media - 1.96 * np.asarray(rmse_h)
+    sup = media + 1.96 * np.asarray(rmse_h)
+    futuros = _rot_futuros(rot, passos)
+    tipo_txt = "ponderada" if ponderada else "simples"
+    factos = {"janela": k, "rmse": er["rmse"], "mae": er["mae"], "mape": er["mape"], "vies": er["vies"], "n": n}
+    for i in range(passos):
+        factos[f"previsao.{futuros[i]}"] = float(media[i])
+        factos[f"previsao_inf.{futuros[i]}"] = float(inf[i])
+        factos[f"previsao_sup.{futuros[i]}"] = float(sup[i])
+    diag = []
+    L = max(1, min(10, len(e1) // 5))
+    lbp = None
+    if len(e1) >= 8:
+        lb = acorr_ljungbox(e1, lags=[L], return_df=True)
+        lbs, lbp = float(lb["lb_stat"].iloc[0]), float(lb["lb_pvalue"].iloc[0])
+        diag.append({"nome": f"Autocorrelação dos erros a um passo (Ljung-Box, {L} desfasamentos)", "estatistica": lbs, "p": lbp,
+                     "estado": _estado(lbp), "texto": "Os erros não mostram autocorrelação a 5%." if lbp >= 0.05 else
+                     "Os erros estão autocorrelacionados: há dinâmica que a média móvel não aproveita."})
+    tt = stats.ttest_1samp(e1, 0.0) if len(e1) >= 5 and np.std(e1) > 0 else None
+    vies_p = float(tt.pvalue) if tt is not None else None
+    if tt is not None:
+        diag.append({"nome": "Viés das previsões (teste t ao erro médio)", "estatistica": float(tt.statistic), "p": vies_p,
+                     "estado": _estado(vies_p), "texto": "O erro médio não difere de zero a 5%: as previsões não têm viés sistemático." if vies_p >= 0.05 else
+                     "O erro médio difere de zero: as previsões ficam sistematicamente de um dos lados dos valores observados."})
+    linhas_prev = [[futuros[i], media[i], inf[i], sup[i]] for i in range(passos)]
+    quadros = [{"titulo": f"Previsão a {_n_per(passos, freq)}", "colunas": ["Período", "Previsão", "Limite inf. (95%)", "Limite sup. (95%)"],
+                "formatos": ["txt", "num", "num", "num"], "linhas": linhas_prev,
+                "notas": "Intervalos aproximados, construídos a partir dos erros que a média móvel cometeu no passado em cada horizonte."}]
+    if grelha:
+        quadros.append({"titulo": "Janelas comparadas (ordenadas pelo erro a um passo)", "colunas": ["Janela (períodos)", "RMSE", "MAE", "MAPE (%)"],
+                        "formatos": ["int", "num", "num", "num"], "linhas": grelha,
+                        "notas": "Erros das previsões a um passo, medidos no mesmo troço da série para todas as janelas."})
+    hist = 60
+    graf = [{"tipo": "leque", "titulo": f"{variavel}: histórico e previsão", "x": rot[-hist:], "historico": y.tolist()[-hist:],
+             "x_prev": futuros, "previsao": media.tolist(), "inf": inf.tolist(), "sup": sup.tolist(), "fonte": fonte},
+            {"tipo": "linhas", "titulo": f"{variavel} e média móvel de {k} períodos (previsão a um passo)", "x": rot[-hist:],
+             "series": [{"nome": variavel, "valores": y.tolist()[-hist:]},
+                        {"nome": f"Média móvel ({k})", "valores": [None if not np.isfinite(v) else float(v) for v in f1][-hist:], "tracejado": True}],
+             "fonte": fonte}]
+    pesos = (np.arange(1, k + 1, dtype=float) / np.arange(1, k + 1).sum()) if ponderada else np.ones(k) / k
+    detalhe = [{"titulo": "Especificação", "tipo": "lista", "itens": [
+        ["Equação", (f"ŷₜ₊₁ = (yₜ + yₜ₋₁ + … + yₜ₋{_sub(k - 1)}) / {k}: a previsão é a média simples das {k} observações mais recentes."
+                     if not ponderada else
+                     f"ŷₜ₊₁ = Σ wᵢ·yₜ₋ᵢ₊₁, com pesos lineares que somam 1 (da observação mais recente para a mais antiga: "
+                     + "; ".join(_t(w, 3) for w in pesos[::-1]) + ").")],
+        ["Previsão para h períodos", "Igual à previsão a um passo: a média móvel não tem tendência nem sazonalidade, pelo que projecta um valor constante."],
+        ["Escolha da janela", "Automática: menor RMSE das previsões a um passo entre as janelas comparadas." if automatico else "Fixada pelo utilizador."],
+        ["Intervalos", "ŷ ± 1,96 × RMSEₕ, em que RMSEₕ é a raiz do erro quadrático médio cometido pelo método a h passos dentro da amostra."]]},
+        _secao_quadro("Erro empírico por horizonte", ["Horizonte (h)", "Erros observados", "RMSEₕ"],
+                      [[h + 1, cont_h[h], rmse_h[h]] for h in range(passos)], ["int", "int", "num"],
+                      "Quando há menos de cinco erros observados para um horizonte, o RMSE é extrapolado como RMSE₁ × √h.")]
+    if len(e1) >= 8:
+        detalhe.append(_secao_grafico(_correlograma(np.asarray(e1), "Autocorrelação (FAC) dos erros a um passo", fonte)))
+    codigo = _codigo_base(nome, amostra) + [
+        f's = dados["{variavel}"].dropna()',
+        (f"previsao_1passo = s.rolling({k}).mean().shift(1)" if not ponderada else
+         f"pesos = np.arange(1, {k + 1}) / np.arange(1, {k + 1}).sum()\n"
+         f"previsao_1passo = s.rolling({k}).apply(lambda x: (x * pesos).sum(), raw=True).shift(1)"),
+        "erros = s - previsao_1passo",
+        "print('RMSE:', (erros ** 2).mean() ** 0.5)",
+        f"print('Previsão:', {'s.iloc[-' + str(k) + ':].mean()' if not ponderada else '(s.iloc[-' + str(k) + ':].values * pesos).sum()'})"]
+    try:
+        leitura = _leitura_mm(meta, df0, variavel, {
+            "k": k, "ponderada": ponderada, "automatico": automatico, "n_janelas": len(grelha), "er": er, "vies_p": vies_p,
+            "lb_p": lbp, "n": n, "m": m, "freq": freq, "din": _dinamica(y.tolist()), "saz": _sazonalidade(y, m) if m > 1 else None,
+            "prev": {"periodo": futuros[-1], "media": float(media[-1]), "inf": float(inf[-1]), "sup": float(sup[-1])}})
+    except Exception as e:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(e).__name__}: {e}"}
+    return _limpar({"tipo": "medias_moveis", "titulo": f"Média móvel {tipo_txt} de {k} períodos: {variavel}", "leitura": leitura,
+                    "especificacao": {"variavel": variavel, "janela": k, "ponderada": ponderada, "automatico": automatico,
+                                      "passos": passos, "n": n, "amostra": [rot[0], rot[-1]]},
+                    "metricas": [{"nome": "Janela", "valor": f"{k} períodos", "fmt": "txt"},
+                                 {"nome": "RMSE (um passo)", "valor": er["rmse"], "fmt": "num"},
+                                 {"nome": "MAPE", "valor": er["mape"], "fmt": "pct"} if er["mape"] is not None else
+                                 {"nome": "Observações", "valor": n, "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": diag, "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": []})
+
+
+SUBSCRITOS = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+
+
+def _sub(n):
+    return str(n).translate(SUBSCRITOS)
+
+
+# ------------------------------------------------------ alisamento exponencial
+def _ets_ajustar(y, chave, m, fixos=None):
+    from statsmodels.tsa.exponential_smoothing.ets import ETSModel
+    cfg = METODOS_ALIS[chave]
+    mod = ETSModel(pd.Series(np.asarray(y, float)), error=cfg["error"], trend=cfg["trend"], damped_trend=cfg["damped"],
+                   seasonal=cfg["seasonal"], seasonal_periods=m if cfg["seasonal"] else None)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if fixos:
+            with mod.fix_params(fixos):
+                return mod.fit(disp=False)
+        return mod.fit(disp=False)
+
+
+def _ets_prever(res, n, passos, intervalos=True):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if not intervalos:
+            return np.asarray(res.forecast(passos), float), None, None
+        try:
+            pr = res.get_prediction(start=n, end=n + passos - 1, simulate_repetitions=1000, random_state=0)
+        except TypeError:  # versões recentes do statsmodels mudaram o nome do argumento da semente
+            pr = res.get_prediction(start=n, end=n + passos - 1, simulate_repetitions=1000)
+        fr = pr.summary_frame(alpha=0.05)
+    return fr["mean"].to_numpy(float), fr["pi_lower"].to_numpy(float), fr["pi_upper"].to_numpy(float)
+
+
+def _ets_param(res):
+    """Parâmetros pelo nome (sem a marca «(fixed)») e na forma dos manuais: β* = β/α e γ* = γ/(1 − α)."""
+    p = {re.sub(r"\s*\(fixed\)$", "", nm): float(v) for nm, v in zip(res.param_names, np.asarray(res.params, float))}
+    a = p.get("smoothing_level")
+    out = {"alpha": a, "beta": None, "gamma": None, "phi": p.get("damping_trend"), "brutos": p}
+    if a and p.get("smoothing_trend") is not None:
+        out["beta"] = p["smoothing_trend"] / a
+    if a is not None and a < 1 and p.get("smoothing_seasonal") is not None:
+        out["gamma"] = p["smoothing_seasonal"] / (1 - a)
+    return out
+
+
+def _candidatos_alis(n, m, positiva):
+    cand = ["simples", "holt", "holt_amortecido"]
+    if m > 1 and n >= _min_sazonal(m):
+        cand += ["hw_aditivo", "hw_aditivo_amortecido"]
+        if positiva:
+            cand += ["hw_multiplicativo", "hw_multiplicativo_amortecido"]
+    return cand
+
+
+def _faixa(x, lo, hi, nome):
+    try:
+        v = float(str(x).replace(",", "."))
+    except (TypeError, ValueError):
+        raise ErroMotor(f"O valor de {nome} tem de ser um número entre {_t(lo, 2)} e {_t(hi, 2)}.") from None
+    if not (lo <= v <= hi):
+        raise ErroMotor(f"O valor de {nome} tem de estar entre {_t(lo, 2)} e {_t(hi, 2)}.")
+    return v
+
+
+def alisamento(nome, variavel, metodo="auto", fixar=False, alpha=None, beta=None, gamma=None, phi=None, passos=8, amostra=None):
+    df0, meta, s, rot, fonte, freq, m = _serie_prev(nome, variavel, amostra, 10, "O alisamento exponencial")
+    y = s.to_numpy(float)
+    n = len(y)
+    passos = max(1, min(int(passos or 8), 40))
+    positiva = bool((y > 0).all())
+    automatico = metodo in (None, "", "auto")
+    avisos = []
+    if not automatico:
+        if metodo not in METODOS_ALIS:
+            raise ErroMotor(f"Método de alisamento desconhecido: {metodo}.")
+        cfg = METODOS_ALIS[metodo]
+        if cfg["seasonal"]:
+            if m == 1:
+                raise ErroMotor("O método de Holt-Winters precisa de dados mensais ou trimestrais: com dados anuais não há sazonalidade a estimar.")
+            if n < _min_sazonal(m):
+                raise ErroMotor(f"Para estimar a sazonalidade são precisas pelo menos {_min_sazonal(m)} observações "
+                                f"(três ciclos completos), e a série tem {n}.")
+            if cfg["seasonal"] == "mul" and not positiva:
+                raise ErroMotor("O Holt-Winters multiplicativo só se aplica a séries com todos os valores positivos. Use a versão aditiva.")
+    comparados = []
+    if automatico:
+        if fixar:
+            avisos.append("Na escolha automática, os parâmetros são sempre estimados: os valores fixados foram ignorados.")
+            fixar = False
+        melhor = None
+        for ch in _candidatos_alis(n, m, positiva):
+            try:
+                r = _ets_ajustar(y, ch, m)
+                if not np.isfinite(r.aicc):
+                    continue
+                rm = _erros_prev(y, np.asarray(r.fittedvalues, float))["rmse"]
+                comparados.append([METODOS_ALIS[ch]["curto"], METODOS_ALIS[ch]["ets"], float(r.aicc), float(r.aic), float(r.bic), rm, ch])
+                if melhor is None or r.aicc < melhor[0]:
+                    melhor = (r.aicc, ch, r)
+            except Exception:  # noqa: BLE001
+                continue
+        if melhor is None:
+            raise ErroMotor("Nenhuma variante do alisamento exponencial convergiu com estes dados.")
+        metodo, res = melhor[1], melhor[2]
+        comparados.sort(key=lambda r: r[2])
+    cfg = METODOS_ALIS[metodo]
+    fixos, aicc_estimado = None, None
+    if not automatico:
+        if fixar:
+            a = _faixa(0.3 if alpha in (None, "") else alpha, 0.01, 0.99, "α (nível)")
+            fixos = {"smoothing_level": a}
+            if cfg["trend"]:
+                b = _faixa(0.1 if beta in (None, "") else beta, 0.0, 0.99, "β (tendência)")
+                fixos["smoothing_trend"] = max(1e-4, a * b)
+            if cfg["seasonal"]:
+                g = _faixa(0.1 if gamma in (None, "") else gamma, 0.0, 0.99, "γ (sazonalidade)")
+                fixos["smoothing_seasonal"] = max(1e-4, (1 - a) * g)
+            if cfg["damped"]:
+                fixos["damping_trend"] = _faixa(0.9 if phi in (None, "") else phi, 0.5, 0.99, "φ (amortecimento)")
+            try:
+                aicc_estimado = float(_ets_ajustar(y, metodo, m).aicc)
+            except Exception:  # noqa: BLE001
+                aicc_estimado = None
+        res = _ets_ajustar(y, metodo, m, fixos)
+    par = _ets_param(res)
+    ajust = np.asarray(res.fittedvalues, float)
+    er = _erros_prev(y, ajust)
+    resid = np.asarray(res.resid, float)
+    media, inf, sup = _ets_prever(res, n, passos)
+    futuros = _rot_futuros(rot, passos)
+    factos = {"aicc": float(res.aicc), "aic": float(res.aic), "bic": float(res.bic), "loglik": float(res.llf), "n": n,
+              "rmse": er["rmse"], "mae": er["mae"], "mape": er["mape"], "metodo": cfg["curto"]}
+    for k_, v_ in (("alpha", par["alpha"]), ("beta", par["beta"]), ("gamma", par["gamma"]), ("phi", par["phi"])):
+        if v_ is not None:
+            factos[k_] = v_
+    for i in range(passos):
+        factos[f"previsao.{futuros[i]}"] = float(media[i])
+        factos[f"previsao_inf.{futuros[i]}"] = float(inf[i])
+        factos[f"previsao_sup.{futuros[i]}"] = float(sup[i])
+    # ------------------------------------------------------------- quadros
+    fx = " (fixado)" if fixos else ""
+    lp = [["α: alisamento do nível" + fx, par["alpha"]]]
+    if cfg["trend"]:
+        lp.append(["β: alisamento da tendência" + fx, par["beta"]])
+    if cfg["damped"]:
+        lp.append(["φ: amortecimento da tendência" + fx, par["phi"]])
+    if cfg["seasonal"]:
+        lp.append(["γ: alisamento da sazonalidade" + fx, par["gamma"]])
+    br = par["brutos"]
+    lp.append(["Nível inicial (ℓ₀)", br.get("initial_level")])
+    if cfg["trend"]:
+        lp.append(["Tendência inicial (b₀)", br.get("initial_trend")])
+    quadros = [{"titulo": f"{_cap(cfg['nome'])} ({cfg['ets']}) para {variavel}", "colunas": ["Parâmetro", "Valor"],
+                "formatos": ["txt", "num"], "linhas": lp,
+                "notas": ("Parâmetros estimados por máxima verosimilhança. " if not fixos else "Parâmetros de alisamento fixados pelo utilizador; estados iniciais estimados. ")
+                + "β e γ estão na forma dos manuais (equações de componentes); a forma de correcção de erros usa α·β e (1 − α)·γ."},
+               {"titulo": f"Previsão a {_n_per(passos, freq)}", "colunas": ["Período", "Previsão", "Limite inf. (95%)", "Limite sup. (95%)"],
+                "formatos": ["txt", "num", "num", "num"], "linhas": [[futuros[i], media[i], inf[i], sup[i]] for i in range(passos)],
+                "notas": "Intervalos de previsão a 95% do modelo de espaço de estados" + (" (obtidos por simulação)." if cfg["error"] == "mul" else ".")}]
+    if comparados:
+        quadros.append({"titulo": "Variantes comparadas (ordenadas pelo AICc)", "colunas": ["Método", "Modelo", "AICc", "AIC", "BIC", "RMSE"],
+                        "formatos": ["txt", "txt", "num", "num", "num", "num"], "linhas": [r[:6] for r in comparados],
+                        "notas": "O AICc é o critério de Akaike corrigido para amostras pequenas: penaliza os parâmetros a mais e escolhe o modelo com melhor equilíbrio entre ajustamento e parcimónia."})
+    # -------------------------------------------------------- diagnósticos
+    diag = []
+    L = max(1, min(2 * m if m > 1 else 10, n // 5))
+    lb = acorr_ljungbox(resid, lags=[L], return_df=True)
+    lbs, lbp = float(lb["lb_stat"].iloc[0]), float(lb["lb_pvalue"].iloc[0])
+    diag.append({"nome": f"Autocorrelação dos resíduos (Ljung-Box, {L} desfasamentos)", "estatistica": lbs, "p": lbp, "estado": _estado(lbp),
+                 "texto": "Os resíduos comportam-se como ruído branco a 5%." if lbp >= 0.05 else
+                 "Os resíduos ainda têm autocorrelação: o método deixa dinâmica por explicar."})
+    jb, jbp, _, _ = jarque_bera(resid)
+    diag.append({"nome": "Normalidade dos resíduos (Jarque-Bera)", "estatistica": float(jb), "p": float(jbp), "estado": _estado(jbp),
+                 "texto": "Não se rejeita a normalidade dos resíduos a 5%." if jbp >= 0.05 else
+                 "Rejeita-se a normalidade: os intervalos de previsão podem subestimar o risco de choques extremos."})
+    factos.update({"lb": lbs, "lb_p": lbp, "jb": float(jb), "jb_p": float(jbp)})
+    hist = 60
+    graf = [{"tipo": "leque", "titulo": f"{variavel}: histórico e previsão", "x": rot[-hist:], "historico": y.tolist()[-hist:],
+             "x_prev": futuros, "previsao": media.tolist(), "inf": inf.tolist(), "sup": sup.tolist(), "fonte": fonte},
+            {"tipo": "linhas", "titulo": f"{variavel} e valores ajustados (previsão a um passo)", "x": rot[-hist:],
+             "series": [{"nome": variavel, "valores": y.tolist()[-hist:]},
+                        {"nome": "Ajustado", "valores": ajust.tolist()[-hist:], "tracejado": True}], "fonte": fonte}]
+    # ------------------------------------------------------------- detalhe
+    eq = {"simples": ["ℓₜ = α·yₜ + (1 − α)·ℓₜ₋₁", "ŷₜ₊ₕ = ℓₜ"],
+          "holt": ["ℓₜ = α·yₜ + (1 − α)·(ℓₜ₋₁ + bₜ₋₁)", "bₜ = β·(ℓₜ − ℓₜ₋₁) + (1 − β)·bₜ₋₁", "ŷₜ₊ₕ = ℓₜ + h·bₜ"],
+          "holt_amortecido": ["ℓₜ = α·yₜ + (1 − α)·(ℓₜ₋₁ + φ·bₜ₋₁)", "bₜ = β·(ℓₜ − ℓₜ₋₁) + (1 − β)·φ·bₜ₋₁",
+                              "ŷₜ₊ₕ = ℓₜ + (φ + φ² + … + φʰ)·bₜ"],
+          "hw_aditivo": ["ℓₜ = α·(yₜ − sₜ₋ₘ) + (1 − α)·(ℓₜ₋₁ + bₜ₋₁)", "bₜ = β·(ℓₜ − ℓₜ₋₁) + (1 − β)·bₜ₋₁",
+                         "sₜ = γ·(yₜ − ℓₜ) + (1 − γ)·sₜ₋ₘ", "ŷₜ₊ₕ = ℓₜ + h·bₜ + sₜ₊ₕ₋ₘ"],
+          "hw_multiplicativo": ["ℓₜ = α·(yₜ / sₜ₋ₘ) + (1 − α)·(ℓₜ₋₁ + bₜ₋₁)", "bₜ = β·(ℓₜ − ℓₜ₋₁) + (1 − β)·bₜ₋₁",
+                                "sₜ = γ·(yₜ / ℓₜ) + (1 − γ)·sₜ₋ₘ", "ŷₜ₊ₕ = (ℓₜ + h·bₜ)·sₜ₊ₕ₋ₘ"]}
+    eq["hw_aditivo_amortecido"] = ["ℓₜ = α·(yₜ − sₜ₋ₘ) + (1 − α)·(ℓₜ₋₁ + φ·bₜ₋₁)", "bₜ = β·(ℓₜ − ℓₜ₋₁) + (1 − β)·φ·bₜ₋₁",
+                                   "sₜ = γ·(yₜ − ℓₜ) + (1 − γ)·sₜ₋ₘ", "ŷₜ₊ₕ = ℓₜ + (φ + … + φʰ)·bₜ + sₜ₊ₕ₋ₘ"]
+    eq["hw_multiplicativo_amortecido"] = ["ℓₜ = α·(yₜ / sₜ₋ₘ) + (1 − α)·(ℓₜ₋₁ + φ·bₜ₋₁)", "bₜ = β·(ℓₜ − ℓₜ₋₁) + (1 − β)·φ·bₜ₋₁",
+                                          "sₜ = γ·(yₜ / ℓₜ) + (1 − γ)·sₜ₋ₘ", "ŷₜ₊ₕ = (ℓₜ + (φ + … + φʰ)·bₜ)·sₜ₊ₕ₋ₘ"]
+    detalhe = [{"titulo": "Especificação", "tipo": "lista", "itens": [
+        ["Equações", "; ".join(eq[metodo]) + (f"; m = {m} períodos por ciclo." if cfg["seasonal"] else ".")],
+        ["Modelo de espaço de estados", f"{cfg['ets']}: erro {'aditivo' if cfg['error'] == 'add' else 'multiplicativo'}, "
+         + ("sem tendência" if not cfg["trend"] else "tendência aditiva amortecida" if cfg["damped"] else "tendência aditiva") + ", "
+         + ("sem sazonalidade" if not cfg["seasonal"] else "sazonalidade aditiva" if cfg["seasonal"] == "add" else "sazonalidade multiplicativa")
+         + ". O modelo dá a mesma previsão pontual que o método clássico e permite calcular intervalos de previsão."],
+        ["Escolha do método", "Automática: menor AICc entre as variantes comparadas." if automatico else "Escolhido pelo utilizador."],
+        ["Estimação", "Máxima verosimilhança dos parâmetros e dos estados iniciais." if not fixos else
+         "Parâmetros de alisamento fixados pelo utilizador; estados iniciais por máxima verosimilhança."],
+        ["Critérios de informação", f"AICc = {_fmt(res.aicc)}; AIC = {_fmt(res.aic)}; BIC = {_fmt(res.bic)}; log-verosimilhança = {_fmt(res.llf)}."]]}]
+    try:
+        est = res.states
+        cols = [c for c in ("level", "trend", "seasonal") if c in est.columns]
+        nomes_c = {"level": "Nível", "trend": "Tendência", "seasonal": "Sazonalidade"}
+        if cols:
+            detalhe.append(_secao_grafico({"tipo": "linhas", "separar": True, "titulo": "Componentes estimadas", "x": rot[-hist:],
+                                           "series": [{"nome": nomes_c[c], "valores": est[c].to_numpy(float).tolist()[-hist:]} for c in cols],
+                                           "fonte": fonte}))
+    except Exception:  # noqa: BLE001
+        pass
+    detalhe.append(_secao_grafico(_correlograma(resid, "Autocorrelação (FAC) dos resíduos", fonte)))
+    detalhe.append(_secao_grafico(_histograma(pd.Series(resid), "Distribuição dos resíduos", fonte)))
+    try:
+        detalhe.append(_secao_texto("Saída completa do estimador", str(res.summary()), "Formato original da biblioteca statsmodels, em inglês."))
+    except Exception:  # noqa: BLE001
+        pass
+    args_ets = (f'error="{cfg["error"]}", trend={repr(cfg["trend"])}, damped_trend={cfg["damped"]}, '
+                f'seasonal={repr(cfg["seasonal"])}' + (f", seasonal_periods={m}" if cfg["seasonal"] else ""))
+    codigo = _codigo_base(nome, amostra) + [
+        "from statsmodels.tsa.exponential_smoothing.ets import ETSModel",
+        f's = dados["{variavel}"].dropna().reset_index(drop=True)',
+        f"modelo = ETSModel(s, {args_ets})"]
+    if fixos:
+        codigo += [f"with modelo.fix_params({ {k_: round(v_, 6) for k_, v_ in fixos.items()} }):", "    res = modelo.fit(disp=False)"]
+    else:
+        codigo.append("res = modelo.fit(disp=False)")
+    codigo += ["print(res.summary())", f"print(res.get_prediction(start=len(s), end=len(s) + {passos - 1}).summary_frame(alpha=0.05))"]
+    segundo = None
+    if len(comparados) > 1:
+        segundo = {"nome": METODOS_ALIS[comparados[1][6]]["nome"], "delta": comparados[1][2] - comparados[0][2]}
+    try:
+        leitura = _leitura_alis(meta, df0, variavel, {
+            "chave": metodo, "cfg": cfg, "automatico": automatico, "n_modelos": len(comparados), "fixos": bool(fixos),
+            "par": par, "aicc": float(res.aicc), "aicc_estimado": aicc_estimado, "er": er, "lb_p": lbp, "jb_p": float(jbp),
+            "n": n, "m": m, "freq": freq, "din": _dinamica(y.tolist()), "saz": _sazonalidade(y, m) if m > 1 else None,
+            "positiva": positiva, "segundo": segundo, "passos": passos, "tend": br.get("initial_trend"),
+            "b_final": float(res.states["trend"].iloc[-1]) if cfg["trend"] and "trend" in res.states.columns else None,
+            "prev": {"periodo": futuros[-1], "media": float(media[-1]), "inf": float(inf[-1]), "sup": float(sup[-1])},
+            "prev1": {"periodo": futuros[0], "media": float(media[0])}})
+    except Exception as e:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(e).__name__}: {e}"}
+    return _limpar({"tipo": "alisamento", "titulo": f"{_cap(cfg['nome'])}: {variavel}", "leitura": leitura,
+                    "especificacao": {"variavel": variavel, "metodo": metodo, "ets": cfg["ets"], "automatico": automatico,
+                                      "fixar": bool(fixos), "passos": passos, "n": n, "amostra": [rot[0], rot[-1]]},
+                    "metricas": [{"nome": "Método", "valor": cfg["curto"], "fmt": "txt"},
+                                 {"nome": "α (nível)", "valor": par["alpha"], "fmt": "num"},
+                                 {"nome": "AICc", "valor": float(res.aicc), "fmt": "num"},
+                                 {"nome": "RMSE (um passo)", "valor": er["rmse"], "fmt": "num"}],
+                    "quadros": quadros, "diagnosticos": diag, "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": avisos})
+
+
+# --------------------------------------------------------- comparar métodos
+def _arima_auto(y, limite=2):
+    """Ordem do ARIMA: d pelos testes de raiz unitária; p e q pelo menor AIC numa grelha pequena."""
+    s = pd.Series(np.asarray(y, float))
+    d = _d_sugerido(s)
+    if d >= 2 and len(s) < 30:
+        d = 1
+    tr = "c" if d == 0 else "n"
+    melhor = None
+    for pp in range(limite + 1):
+        for qq in range(limite + 1):
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    r = ARIMA(s.values, order=(pp, d, qq), trend=tr).fit()
+                if melhor is None or r.aic < melhor[0]:
+                    melhor = (r.aic, (pp, d, qq), tr)
+            except Exception:  # noqa: BLE001
+                continue
+    if melhor is None:
+        raise ErroMotor("O ARIMA não convergiu.")
+    return melhor[1], melhor[2]
+
+
+def _prev_metodo(chave, y, h, m, cfg=None, intervalos=False):
+    """Previsão de um método da comparação. Devolve (média, inf, sup, cfg); cfg guarda as escolhas feitas com estes dados."""
+    y = np.asarray(y, float)
+    T = len(y)
+    z = 1.959963984540054
+    passos = np.arange(1, h + 1)
+    if chave == "ingenuo":
+        f = np.repeat(y[-1], h)
+        sig = float(np.sqrt(np.mean(np.diff(y) ** 2)))
+        return f, f - z * sig * np.sqrt(passos), f + z * sig * np.sqrt(passos), {}
+    if chave == "ingenuo_sazonal":
+        f = np.array([y[T - m + ((i - 1) % m)] for i in passos], float)
+        e = y[m:] - y[:-m]
+        sig = float(np.sqrt(np.mean(e ** 2)))
+        kk = np.floor((passos - 1) / m) + 1
+        return f, f - z * sig * np.sqrt(kk), f + z * sig * np.sqrt(kk), {}
+    if chave == "deriva":
+        c = (y[-1] - y[0]) / (T - 1)
+        f = y[-1] + c * passos
+        sig = float(np.std(np.diff(y) - c, ddof=1))
+        se = sig * np.sqrt(passos * (1 + passos / (T - 1)))
+        return f, f - z * se, f + z * se, {"deriva": float(c)}
+    if chave == "media_movel":
+        k = (cfg or {}).get("k") or _mm_escolher(y, _janelas_candidatas(T, m))[0]
+        f1, prox = _mm_um_passo(y, k)
+        f = np.repeat(prox, h)
+        if not intervalos:
+            return f, None, None, {"k": k}
+        rh, _ = _mm_rmse_h(y, f1, k, h)
+        rh = np.asarray(rh)
+        return f, f - z * rh, f + z * rh, {"k": k}
+    if chave in METODOS_ALIS:
+        r = _ets_ajustar(y, chave, m)
+        med, inf, sup = _ets_prever(r, T, h, intervalos)
+        return med, inf, sup, {"par": _ets_param(r)}
+    if chave == "arima":
+        if cfg and cfg.get("ordem"):
+            ordem, tr = tuple(cfg["ordem"]), cfg["tr"]
+        else:
+            ordem, tr = _arima_auto(y)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            r = ARIMA(y, order=ordem, trend=tr).fit()
+            pr = r.get_forecast(h)
+        ic = np.asarray(pr.conf_int(alpha=0.05))
+        return np.asarray(pr.predicted_mean, float), ic[:, 0], ic[:, 1], {"ordem": list(ordem), "tr": tr}
+    if chave == "theta":
+        from statsmodels.tsa.forecasting.theta import ThetaModel
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            r = ThetaModel(pd.Series(y), period=m if m > 1 else 1, deseasonalize=m > 1).fit()
+            f = np.asarray(r.forecast(h), float)
+            if not intervalos:
+                return f, None, None, {}
+            pi = r.prediction_intervals(h, alpha=0.05)
+        return f, pi["lower"].to_numpy(float), pi["upper"].to_numpy(float), {}
+    raise ErroMotor(f"Método desconhecido: {chave}")
+
+
+NOMES_COMP = {"ingenuo": "Ingénuo", "ingenuo_sazonal": "Ingénuo sazonal", "deriva": "Deriva", "media_movel": "Média móvel",
+              "theta": "Theta", "arima": "ARIMA"}
+DESCR_COMP = {
+    "ingenuo": "Repete o último valor observado. É a referência mínima: um método que não o supera não acrescenta informação.",
+    "ingenuo_sazonal": "Repete o valor do mesmo mês ou trimestre do ano anterior. É a referência para séries sazonais.",
+    "deriva": "Prolonga a variação média do passado: une a primeira e a última observação e projecta essa recta.",
+    "media_movel": "Média das últimas k observações, com k escolhido pelo menor erro a um passo na amostra de treino.",
+    "simples": "Alisamento exponencial simples: média ponderada com pesos que decrescem geometricamente; previsão constante.",
+    "holt": "Método de Holt: nível e tendência linear, actualizados a cada período.",
+    "holt_amortecido": "Método de Holt com tendência amortecida: a tendência perde força ao longo do horizonte.",
+    "hw_aditivo": "Holt-Winters aditivo: nível, tendência e sazonalidade de amplitude constante.",
+    "hw_multiplicativo": "Holt-Winters multiplicativo: nível, tendência e sazonalidade proporcional ao nível.",
+    "arima": "ARIMA com d escolhido pelos testes de raiz unitária e p e q pelo menor AIC, estimado na amostra de treino.",
+    "theta": "Método Theta (Assimakopoulos e Nikolopoulos): alisamento simples com uma deriva igual a metade da tendência linear.",
+}
+
+
+def _frase_comp(chave, cfg):
+    """Nome do método com artigo, para o texto corrido («o método de deriva», «a média móvel de 3 períodos»)."""
+    if chave == "media_movel":
+        return f"a média móvel de {cfg.get('k')} períodos"
+    if chave == "arima":
+        p, d, q = cfg.get("ordem", [0, 0, 0])
+        return f"o ARIMA({p},{d},{q})"
+    if chave in METODOS_ALIS:
+        return "o " + METODOS_ALIS[chave]["nome"]
+    return {"ingenuo": "o método ingénuo", "ingenuo_sazonal": "o método ingénuo sazonal", "deriva": "o método de deriva",
+            "theta": "o método Theta"}.get(chave, chave)
+
+
+def _nome_comp(chave, cfg):
+    if chave == "media_movel":
+        return f"Média móvel ({cfg.get('k')})"
+    if chave == "arima":
+        p, d, q = cfg.get("ordem", [0, 0, 0])
+        return f"ARIMA({p},{d},{q})"
+    if chave in METODOS_ALIS:
+        return METODOS_ALIS[chave]["curto"]
+    return NOMES_COMP.get(chave, chave)
+
+
+def comparar_previsoes(nome, variavel, teste=None, passos=8, amostra=None):
+    df0, meta, s, rot, fonte, freq, m = _serie_prev(nome, variavel, amostra, 16, "A comparação de métodos de previsão")
+    y = s.to_numpy(float)
+    n = len(y)
+    passos = max(1, min(int(passos or 8), 40))
+    automatico_teste = teste in (None, "", "auto", 0, "0")
+    if automatico_teste:
+        teste = {12: min(12, max(6, n // 5)), 4: min(8, max(4, n // 5))}.get(m, max(3, min(8, n // 5)))
+    teste = int(teste)
+    if teste < 2:
+        raise ErroMotor("A amostra de teste precisa de pelo menos 2 períodos.")
+    if n - teste < 12:
+        raise ErroMotor(f"Com {teste} períodos de teste, sobram {n - teste} para estimar os métodos: são precisos pelo menos 12. Reduza a amostra de teste.")
+    tr_, te_ = y[:n - teste], y[n - teste:]
+    T = len(tr_)
+    positiva = bool((y > 0).all())
+    mm = m if (m > 1 and T > m + 1) else 1
+    escala = float(np.mean(np.abs(tr_[mm:] - tr_[:-mm])))
+    chaves = ["ingenuo"] + (["ingenuo_sazonal"] if m > 1 and T > m else []) + ["deriva", "media_movel", "simples", "holt", "holt_amortecido"]
+    if m > 1 and T >= _min_sazonal(m):
+        chaves.append("hw_aditivo")
+        if positiva:
+            chaves.append("hw_multiplicativo")
+    chaves += ["arima", "theta"]
+    resultados, falharam = [], []
+    for ch in chaves:
+        try:
+            f, _, _, cfg = _prev_metodo(ch, tr_, teste, m)
+            if not np.all(np.isfinite(f)):
+                raise ValueError("previsão inválida")
+            er = _erros_prev(te_, f, escala)
+            resultados.append({"chave": ch, "cfg": cfg, "nome": _nome_comp(ch, cfg), "frase": _frase_comp(ch, cfg), "f": f, **er})
+        except Exception:  # noqa: BLE001
+            falharam.append(NOMES_COMP.get(ch) or METODOS_ALIS.get(ch, {}).get("curto", ch))
+    if not resultados:
+        raise ErroMotor("Nenhum método de previsão pôde ser estimado com estes dados.")
+    resultados.sort(key=lambda r: r["rmse"])
+    ref = next((r for r in resultados if r["chave"] == "ingenuo"), None)
+    for r in resultados:
+        r["u"] = r["rmse"] / ref["rmse"] if ref and ref["rmse"] else None
+    best = resultados[0]
+    med, inf, sup, _ = _prev_metodo(best["chave"], y, passos, m, cfg=best["cfg"], intervalos=True)
+    futuros = _rot_futuros(rot, passos)
+    rot_te = rot[n - teste:]
+    factos = {"melhor": best["nome"], "teste": teste, "treino": T, "n": n}
+    for r in resultados:
+        factos[f"rmse.{r['nome']}"] = r["rmse"]
+        factos[f"mae.{r['nome']}"] = r["mae"]
+        if r["mase"] is not None:
+            factos[f"mase.{r['nome']}"] = r["mase"]
+    for i in range(passos):
+        factos[f"previsao.{futuros[i]}"] = float(med[i])
+        if inf is not None:
+            factos[f"previsao_inf.{futuros[i]}"] = float(inf[i])
+            factos[f"previsao_sup.{futuros[i]}"] = float(sup[i])
+    tem_mape = all(r["mape"] is not None for r in resultados)
+    linhas_rank = [[i + 1, r["nome"], r["rmse"], r["mae"]] + ([r["mape"]] if tem_mape else []) + [r["mase"], r["u"]]
+                   for i, r in enumerate(resultados)]
+    col_rank = ["Posição", "Método", "RMSE", "MAE"] + (["MAPE (%)"] if tem_mape else []) + ["MASE", "U de Theil"]
+    fmt_rank = ["int", "txt", "num", "num"] + (["num"] if tem_mape else []) + ["num", "num"]
+    top = resultados[:3]
+    quadros = [{"titulo": f"Erros de previsão na amostra de teste ({rot_te[0]} a {rot_te[-1]})", "colunas": col_rank, "formatos": fmt_rank,
+                "linhas": linhas_rank,
+                "notas": (f"Métodos estimados com os primeiros {T} períodos e avaliados nos últimos {teste}. MASE: erro absoluto médio dividido pelo do método "
+                          f"ingénuo{' sazonal' if mm > 1 else ''} na amostra de treino. U de Theil: RMSE do método dividido pelo RMSE do método ingénuo.")},
+               {"titulo": "Previsões na amostra de teste", "colunas": ["Período", "Observado"] + [r["nome"] for r in top],
+                "formatos": ["txt"] + ["num"] * (1 + len(top)),
+                "linhas": [[rot_te[i], te_[i]] + [float(r["f"][i]) for r in top] for i in range(teste)]},
+               {"titulo": f"Previsão a {_n_per(passos, freq)} com o melhor método ({best['nome']})",
+                "colunas": ["Período", "Previsão"] + (["Limite inf. (95%)", "Limite sup. (95%)"] if inf is not None else []),
+                "formatos": ["txt", "num"] + (["num", "num"] if inf is not None else []),
+                "linhas": [[futuros[i], med[i]] + ([inf[i], sup[i]] if inf is not None else []) for i in range(passos)],
+                "notas": "O método foi reestimado com a série completa antes de prever."}]
+    ctx = min(T, max(3 * teste, 12))
+    x_graf = rot[n - teste - ctx:]
+    obs = y[n - teste - ctx:].tolist()
+    series = [{"nome": "Observado", "valores": obs}]
+    for r in top:
+        series.append({"nome": r["nome"], "valores": [None] * (ctx - 1) + [float(tr_[-1])] + [float(v) for v in r["f"]], "tracejado": True})
+    hist = 60
+    graf = [{"tipo": "ranking", "titulo": "Erro de previsão na amostra de teste (RMSE; menor é melhor)",
+             "categorias": [r["nome"] for r in resultados], "valores": [r["rmse"] for r in resultados], "fonte": fonte},
+            {"tipo": "linhas", "titulo": f"Amostra de teste: valores observados e previsões dos três melhores métodos", "x": x_graf,
+             "series": series, "fonte": fonte},
+            {"tipo": "leque", "titulo": f"{variavel}: previsão com {best['frase']}", "x": rot[-hist:], "historico": y.tolist()[-hist:],
+             "x_prev": futuros, "previsao": [float(v) for v in med],
+             "inf": [float(v) for v in inf] if inf is not None else [float(v) for v in med],
+             "sup": [float(v) for v in sup] if sup is not None else [float(v) for v in med], "fonte": fonte}]
+    itens = [[_nome_comp(r["chave"], r["cfg"]), DESCR_COMP.get(r["chave"], DESCR_COMP.get(r["chave"].replace("_amortecido", ""), ""))]
+             for r in resultados]
+    detalhe = [{"titulo": "Desenho da comparação", "tipo": "lista", "itens": [
+        ["Amostra de treino", f"{rot[0]} a {rot[n - teste - 1]} ({T} observações): estimação de cada método."],
+        ["Amostra de teste", f"{rot_te[0]} a {rot_te[-1]} ({teste} observações): previsão a 1, 2, …, {teste} passos a partir de {rot[n - teste - 1]}, "
+                             "sem usar os valores observados."],
+        ["Critério de ordenação", "Raiz do erro quadrático médio (RMSE), que penaliza mais os erros grandes."],
+        ["MASE", f"Erro absoluto médio dividido pelo erro absoluto médio do método ingénuo{' sazonal' if mm > 1 else ''} dentro da amostra de "
+                 "treino (Hyndman e Koehler, 2006). Abaixo de 1, o método prevê melhor do que a referência."]]},
+        {"titulo": "Métodos comparados", "tipo": "lista", "itens": itens}]
+    if falharam:
+        detalhe[0]["itens"].append(["Métodos não estimados", _lista(falharam) + "."])
+    codigo = _codigo_base(nome, amostra) + [
+        f's = dados["{variavel}"].dropna().reset_index(drop=True)',
+        f"treino, teste = s.iloc[:-{teste}], s.iloc[-{teste}:]",
+        "ingenuo = np.repeat(treino.iloc[-1], len(teste))",
+        "rmse = lambda f: float(np.sqrt(np.mean((teste.values - f) ** 2)))",
+        "print('Ingénuo:', rmse(ingenuo))",
+        "from statsmodels.tsa.exponential_smoothing.ets import ETSModel",
+        'holt = ETSModel(treino, error="add", trend="add", damped_trend=True).fit(disp=False).forecast(len(teste))',
+        "print('Holt amortecido:', rmse(holt.values))"]
+    try:
+        leitura = _leitura_comparacao(meta, df0, variavel, {
+            "resultados": [{k_: v_ for k_, v_ in r.items() if k_ != "f"} for r in resultados], "teste": teste, "treino": T, "n": n,
+            "m": m, "mm": mm, "freq": freq, "rot": rot, "rot_te": rot_te, "falharam": falharam, "automatico_teste": automatico_teste,
+            "prev": {"periodo": futuros[-1], "media": float(med[-1]), "inf": None if inf is None else float(inf[-1]),
+                     "sup": None if sup is None else float(sup[-1])}, "tem_mape": tem_mape})
+    except Exception as e:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(e).__name__}: {e}"}
+    return _limpar({"tipo": "comparar", "titulo": f"Comparação de métodos de previsão: {variavel}", "leitura": leitura,
+                    "especificacao": {"variavel": variavel, "teste": teste, "treino": T, "passos": passos, "n": n,
+                                      "metodos": len(resultados), "amostra": [rot[0], rot[-1]]},
+                    "metricas": [{"nome": "Melhor método", "valor": best["nome"], "fmt": "txt"},
+                                 {"nome": "RMSE no teste", "valor": best["rmse"], "fmt": "num"},
+                                 {"nome": "Métodos comparados", "valor": len(resultados), "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": [], "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": []})
+
+
+def _toda_yamamoto(d, vs, p, dmax):
+    """Wald (χ²) aos primeiros p desfasamentos da causa num VAR(p + dmax) em nível, equação a equação por MQO."""
+    L = p + dmax
+    T = len(d)
+    X = {"const": np.ones(T - L)}
+    for lag in range(1, L + 1):
+        for v in vs:
+            X[f"L{lag}.{v}"] = d[v].values[L - lag:T - lag]
+    X = pd.DataFrame(X)
+    out = {}
+    for ef in vs:
+        r = sm.OLS(d[ef].values[L:], X).fit()
+        for ca in vs:
+            if ca == ef:
+                continue
+            R = np.zeros((p, X.shape[1]))
+            for i, lag in enumerate(range(1, p + 1)):
+                R[i, X.columns.get_loc(f"L{lag}.{ca}")] = 1.0
+            w = r.wald_test(R, use_f=False, scalar=True)
+            out[(ca, ef)] = (float(np.squeeze(w.statistic)), float(np.squeeze(w.pvalue)))
+    return out
+
 def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, amostra=None):
     if not variaveis or len(variaveis) < 2:
         raise ErroMotor("Um VAR precisa de pelo menos duas variáveis.")
@@ -1946,6 +2686,38 @@ def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, 
         diag.append({"nome": "Estacionaridade das variáveis (ADF)", "estatistica": None, "p": None, "estado": "atencao",
                      "texto": "Parecem ter raiz unitária: " + ", ".join(nao_est) +
                      ". Considere usá-las em diferenças (pode escolher a transformação no formulário) ou testar cointegração."})
+    # Granger em bloco (todas as outras variáveis em conjunto) e Toda-Yamamoto (robusto a raízes unitárias)
+    pos = 2
+    bloco = {}
+    if k >= 3:
+        lb_ = []
+        for ef in variaveis:
+            outras = [v for v in variaveis if v != ef]
+            t = res.test_causality(ef, outras, kind="f")
+            bloco[ef] = float(t.pvalue)
+            factos[f"granger_bloco_p.{ef}"] = float(t.pvalue)
+            lb_.append([ef, ", ".join(outras), float(t.test_statistic), float(t.pvalue), _decisao(float(t.pvalue))])
+        quadros.insert(pos, {"titulo": "Causalidade de Granger em bloco", "colunas": ["Variável prevista", "Causas testadas em conjunto", "F", "p-valor", "Decisão"],
+                             "formatos": ["txt", "txt", "num", "p", "txt"], "linhas": lb_,
+                             "notas": "H0: os desfasamentos de todas as outras variáveis, em conjunto, não ajudam a prever a variável (exogeneidade em bloco)."})
+        pos += 1
+    ty, dmax = None, None
+    if nao_est:
+        try:
+            dmax = max(1, min(2, max(_d_sugerido(d[v]) for v in variaveis)))
+            ty = _toda_yamamoto(d, list(variaveis), p, dmax)
+            lt = []
+            for caus in variaveis:
+                lt.append([caus] + [None if caus == ef else ty[(caus, ef)][1] for ef in variaveis])
+            for (caus, ef), (_, pv_) in ty.items():
+                factos[f"granger_ty_p.{caus}.{ef}"] = pv_
+            quadros.insert(pos, {"titulo": f"Causalidade de Granger de Toda e Yamamoto (p-valores)", "colunas": ["Causa ↓ / efeito →"] + list(variaveis),
+                                 "formatos": ["txt"] + ["p"] * k, "linhas": lt,
+                                 "notas": (f"VAR em nível com {p} + {dmax} desfasamentos; teste de Wald (χ² com {p} graus de liberdade) só aos primeiros {p}. "
+                                           "Válido com variáveis integradas ou cointegradas (Toda e Yamamoto, 1995).")})
+            pos += 1
+        except Exception:  # noqa: BLE001
+            ty = None
     horizonte = max(4, min(int(horizonte or 10), 24))
     irf = res.irf(horizonte)
     oirf = irf.orth_irfs
@@ -1965,7 +2737,7 @@ def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, 
         lin_fevd.append([resp] + list(dec * 100))
         for j, choque in enumerate(variaveis):
             factos[f"fevd.{resp}.{choque}"] = dec[j] * 100
-    quadros.insert(2, {"titulo": f"Decomposição da variância do erro de previsão a {horizonte} períodos (%)",
+    quadros.insert(pos, {"titulo": f"Decomposição da variância do erro de previsão a {horizonte} períodos (%)",
                        "colunas": ["Variável ↓ / choque →"] + list(variaveis), "formatos": ["txt"] + ["num"] * k,
                        "linhas": lin_fevd, "notas": "Identificação de Cholesky pela ordem das variáveis escolhida."})
     passos = max(1, min(int(passos or 8), 24))
@@ -2017,6 +2789,7 @@ def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, 
         leitura = _leitura_var(meta, df0, list(variaveis), {
             "p": p, "criterio": crit, "nobs": int(res.nobs), "nparam": nparam, "estavel": estavel, "horizonte": horizonte,
             "granger": {(c, e): factos.get(f"granger_p.{c}.{e}") for c in variaveis for e in variaveis if c != e},
+            "ty": {kk: vv[1] for kk, vv in ty.items()} if ty else None, "dmax": dmax, "bloco": bloco,
             "fevd": {resp: {ch: factos.get(f"fevd.{resp}.{ch}") for ch in variaveis} for resp in variaveis},
             "irf1": irf1, "nao_est": nao_est, "portmanteau_p": factos.get("portmanteau_p"), "normalidade_p": factos.get("normalidade_p"),
             "resid_corr_max": max(rc_off) if rc_off else None})
@@ -2030,6 +2803,777 @@ def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, 
                                  {"nome": "Estável", "valor": "sim" if estavel else "não", "fmt": "txt"}],
                     "quadros": quadros, "diagnosticos": diag, "graficos": graf, "detalhe": detalhe, "factos": factos,
                     "codigo": "\n".join(codigo), "avisos": []})
+
+
+
+# ------------------------------------------------------------------- VEC
+DET_VEC = {"co": ("constante não restrita (tendência linear nos dados em nível)", 0),
+           "ci": ("constante restrita à relação de longo prazo", 0),
+           "coli": ("constante não restrita e tendência linear restrita à relação de longo prazo", 1)}
+
+
+def _johansen(d, det_order, kd):
+    from statsmodels.tsa.vector_ar.vecm import coint_johansen
+    cj = coint_johansen(d.values, det_order, kd)
+    k = d.shape[1]
+    r_tr = next((i for i in range(k) if cj.lr1[i] < cj.cvt[i, 1]), k)
+    r_me = next((i for i in range(k) if cj.lr2[i] < cj.cvm[i, 1]), k)
+    linhas = []
+    for i in range(k):
+        h0 = "r = 0" if i == 0 else f"r ≤ {i}"
+        linhas.append([h0, float(cj.eig[i]), float(cj.lr1[i]), float(cj.cvt[i, 1]),
+                       "Rejeita-se" if cj.lr1[i] >= cj.cvt[i, 1] else "Não se rejeita",
+                       float(cj.lr2[i]), float(cj.cvm[i, 1]), "Rejeita-se" if cj.lr2[i] >= cj.cvm[i, 1] else "Não se rejeita"])
+    return r_tr, r_me, linhas
+
+
+def vec(nome, variaveis, deterministico="co", rank=None, max_lags=None, criterio="aic", passos=8, horizonte=10, amostra=None):
+    from statsmodels.tsa.vector_ar import vecm as VM
+    if not variaveis or len(variaveis) < 2:
+        raise ErroMotor("Um VEC precisa de pelo menos duas variáveis.")
+    if len(variaveis) > 5:
+        raise ErroMotor("Use no máximo cinco variáveis num VEC nesta versão.")
+    df0, meta = _conjunto(nome)
+    if not meta.get("tempo"):
+        raise ErroMotor(_sem_tempo(meta, "O modelo VEC"))
+    fonte = meta.get("fonte")
+    det = deterministico if deterministico in DET_VEC else "co"
+    d, rot = _quadro((df0, meta), list(variaveis), amostra)
+    d = d.reset_index(drop=True)
+    n, k = d.shape
+    if n < 20:
+        raise ErroMotor(f"Um VEC precisa de pelo menos 20 observações; a amostra tem {n}.")
+    freq = _frequencia(rot)
+    teto = max(1, (n - 1) // (k + 1) - 2)
+    padrao = {"anual": 2, "trimestral": 4, "mensal": 6}.get(freq, 2)
+    ml = max(1, min(int(max_lags) if max_lags not in (None, "") else padrao, teto))
+    crit = criterio if criterio in ("aic", "bic", "hqic", "fpe") else "aic"
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            so = VM.select_order(d, maxlags=ml, deterministic=det)
+        kd = int(so.selected_orders[crit])
+        ordens = {c: int(so.selected_orders[c]) for c in ("aic", "bic", "hqic", "fpe")}
+    except Exception:  # noqa: BLE001
+        kd, ordens = 1, {}
+    kd = max(0, min(kd, teto))
+    r_tr, r_me, linhas_j = _johansen(d, DET_VEC[det][1], kd)
+    auto = rank in (None, "", "auto", 0, "0")
+    r = r_tr if auto else max(1, min(int(rank), k - 1))
+    integ = {}
+    for v in variaveis:
+        try:
+            integ[v] = _d_sugerido(d[v])
+        except Exception:  # noqa: BLE001
+            integ[v] = None
+    factos = {"rank_traco": r_tr, "rank_maxeig": r_me, "rank": r, "k_ar_diff": kd, "n": n, "k": k}
+    quadros = [{"titulo": "Testes de cointegração de Johansen",
+                "colunas": ["H0", "Valor próprio", "Traço", "Valor crítico 5%", "Decisão (traço)", "Máx. valor próprio", "Valor crítico 5%", "Decisão (máx.)"],
+                "formatos": ["txt", "num", "num", "num", "txt", "num", "num", "txt"], "linhas": linhas_j,
+                "notas": (f"Termos determinísticos: {DET_VEC[det][0]}. {kd} {'desfasamento' if kd == 1 else 'desfasamentos'} das diferenças. "
+                          f"Número de relações pelo traço: {r_tr}; pelo máximo valor próprio: {r_me}.")}]
+    especif = {"variaveis": list(variaveis), "deterministico": det, "rank": r, "rank_auto": auto, "k_ar_diff": kd, "n": n,
+               "passos": passos, "amostra": [rot[0], rot[-1]]}
+    if auto and r_tr in (0, k):
+        # sem relação de cointegração, ou todas as variáveis estacionárias: o VEC não se aplica
+        try:
+            leitura = _leitura_vec(meta, df0, list(variaveis), {"r": r, "r_tr": r_tr, "r_me": r_me, "k": k, "n": n, "kd": kd, "det": det,
+                                                               "integ": integ, "estimado": False, "freq": freq})
+        except Exception as e:  # noqa: BLE001
+            leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(e).__name__}: {e}"}
+        return _limpar({"tipo": "vec", "titulo": "Cointegração de Johansen: " + ", ".join(variaveis), "leitura": leitura,
+                        "especificacao": especif,
+                        "metricas": [{"nome": "Relações de cointegração", "valor": r_tr, "fmt": "int"},
+                                     {"nome": "Desfasamentos (Δ)", "valor": kd, "fmt": "int"},
+                                     {"nome": "Observações", "valor": n, "fmt": "int"}],
+                        "quadros": quadros, "diagnosticos": [], "graficos": [], "detalhe": [
+                            {"titulo": "Especificação", "tipo": "lista", "itens": [
+                                ["Teste", "Johansen (1988, 1991): traço e máximo valor próprio, valores críticos de Osterwald-Lenum."],
+                                ["Desfasamentos", f"{kd} das primeiras diferenças, escolhidos pelo {crit.upper()}"
+                                 + (" (" + "; ".join(f"{c.upper()} = {o}" for c, o in ordens.items()) + ")." if ordens else ".")]]}],
+                        "factos": factos, "codigo": "\n".join(_codigo_base(nome, amostra) + [
+                            "from statsmodels.tsa.vector_ar.vecm import coint_johansen",
+                            f"d = dados[{list(variaveis)!r}].dropna()",
+                            f"cj = coint_johansen(d.values, {DET_VEC[det][1]}, {kd})",
+                            "print(cj.lr1, cj.cvt)  # traço e valores críticos", "print(cj.lr2, cj.cvm)  # máximo valor próprio"]),
+                        "avisos": []})
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        res = VM.VECM(d, k_ar_diff=kd, coint_rank=r, deterministic=det).fit()
+    beta, alpha = np.asarray(res.beta), np.asarray(res.alpha)
+    sb, pb = np.asarray(res.stderr_beta), np.asarray(res.pvalues_beta)
+    sa, pa = np.asarray(res.stderr_alpha), np.asarray(res.pvalues_alpha)
+    dcc = np.asarray(res.det_coef_coint) if np.size(res.det_coef_coint) else None
+    linhas_b, linhas_a = [], []
+    for j in range(r):
+        for i, v in enumerate(variaveis):
+            norm = i == j
+            linhas_b.append([f"Relação {j + 1}" if r > 1 else "", v, float(beta[i, j]), None if norm else float(sb[i, j]),
+                             None if norm or not sb[i, j] else float(beta[i, j] / sb[i, j]), None if norm else float(pb[i, j]),
+                             "normalizado" if norm else _sig(pb[i, j])])
+            factos[f"beta.{j + 1}.{v}"] = float(beta[i, j])
+            if not norm:
+                factos[f"beta_p.{j + 1}.{v}"] = float(pb[i, j])
+        if dcc is not None:
+            nomes_det = (["Constante"] if det == "ci" else ["Tendência"] if det == "coli" else [])
+            for t_, nm in enumerate(nomes_det):
+                if t_ < dcc.shape[0]:
+                    linhas_b.append([f"Relação {j + 1}" if r > 1 else "", nm, float(dcc[t_, j]), None, None, None, ""])
+        for i, v in enumerate(variaveis):
+            linhas_a.append([f"Δ{v}", f"Relação {j + 1}" if r > 1 else "Desvio do equilíbrio (t−1)", float(alpha[i, j]), float(sa[i, j]),
+                             float(alpha[i, j] / sa[i, j]) if sa[i, j] else None, float(pa[i, j]), _sig(pa[i, j])])
+            factos[f"alpha.{j + 1}.{v}"] = float(alpha[i, j])
+            factos[f"alpha_p.{j + 1}.{v}"] = float(pa[i, j])
+    quadros.append({"titulo": "Relação de longo prazo (vector de cointegração normalizado)" if r == 1 else "Relações de longo prazo (vectores normalizados)",
+                    "colunas": ["", "Variável", "β", "Erro-padrão", "z", "p-valor", ""], "formatos": ["txt", "txt", "num", "num", "num", "p", "txt"],
+                    "linhas": linhas_b,
+                    "notas": "Na relação normalizada, β'yₜ = 0 no equilíbrio: com o coeficiente da primeira variável igual a 1, os sinais dos restantes "
+                             "trocam ao escrever a primeira variável em função das outras."})
+    quadros.append({"titulo": "Velocidade de ajustamento (α)", "colunas": ["Equação", "Termo", "α", "Erro-padrão", "z", "p-valor", ""],
+                    "formatos": ["txt", "txt", "num", "num", "num", "p", "txt"], "linhas": linhas_a,
+                    "notas": "α negativo e significativo na equação de uma variável indica que ela corrige os desvios face ao equilíbrio de longo prazo."})
+    gam, pg = np.asarray(res.gamma), np.asarray(res.pvalues_gamma)
+    for i, eq in enumerate(variaveis):
+        linhas = []
+        for lag in range(kd):
+            for j_, v in enumerate(variaveis):
+                c = lag * k + j_
+                linhas.append([f"Δ{v} (t−{lag + 1})", float(gam[i, c]), float(pg[i, c]), _sig(pg[i, c])])
+        if linhas:
+            quadros.append({"titulo": f"Dinâmica de curto prazo: equação de Δ{eq}", "colunas": ["Termo", "Coeficiente", "p-valor", ""],
+                            "formatos": ["txt", "num", "p", "txt"], "linhas": linhas, "recolhido": True})
+    gl = []
+    for caus in variaveis:
+        linha = [caus]
+        for ef in variaveis:
+            if caus == ef:
+                linha.append(None)
+                continue
+            try:
+                t = res.test_granger_causality(caused=ef, causing=[caus], signif=0.05)
+                linha.append(float(t.pvalue))
+                factos[f"granger_p.{caus}.{ef}"] = float(t.pvalue)
+            except Exception:  # noqa: BLE001
+                linha.append(None)
+        gl.append(linha)
+    quadros.append({"titulo": "Causalidade de Granger no VEC (p-valores)", "colunas": ["Causa ↓ / efeito →"] + list(variaveis),
+                    "formatos": ["txt"] + ["p"] * k, "linhas": gl,
+                    "notas": "Cada célula testa se a variável da linha ajuda a prever a da coluna, pelos desfasamentos de curto prazo e pela relação de longo prazo."})
+    diag = []
+    try:
+        nl = max(kd + 2, min(12, int(res.nobs) // 5))
+        w = res.test_whiteness(nlags=nl)
+        diag.append({"nome": f"Autocorrelação dos resíduos (Portmanteau, {nl} desfasamentos)", "estatistica": float(w.test_statistic),
+                     "p": float(w.pvalue), "estado": _estado(float(w.pvalue)),
+                     "texto": "Não há sinal de autocorrelação residual a 5%." if w.pvalue >= 0.05 else
+                     "Há autocorrelação residual: acrescente desfasamentos."})
+        factos["portmanteau_p"] = float(w.pvalue)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        nt = res.test_normality()
+        diag.append({"nome": "Normalidade dos resíduos (Jarque-Bera multivariado)", "estatistica": float(nt.test_statistic),
+                     "p": float(nt.pvalue), "estado": _estado(float(nt.pvalue)),
+                     "texto": "Não se rejeita a normalidade dos resíduos a 5%." if nt.pvalue >= 0.05 else "Rejeita-se a normalidade dos resíduos a 5%."})
+        factos["normalidade_p"] = float(nt.pvalue)
+    except Exception:  # noqa: BLE001
+        pass
+    if r_tr != r_me:
+        diag.append({"nome": "Concordância dos testes de Johansen", "estatistica": None, "p": None, "estado": "info",
+                     "texto": f"O traço indica {r_tr} e o máximo valor próprio {r_me} relações de cointegração."})
+    # termo de correcção do erro: β'yₜ (mais os termos determinísticos restritos)
+    ect = d.values @ beta[:, 0]
+    if dcc is not None and det == "ci":
+        ect = ect + dcc[0, 0]
+    elif dcc is not None and det == "coli":
+        ect = ect + dcc[0, 0] * np.arange(1, n + 1)
+    ect = ect - (np.mean(ect) if det == "co" else 0)
+    passos = max(1, min(int(passos or 8), 24))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fc, lo, hi = res.predict(steps=passos, alpha=0.05)
+    futuros = _rot_futuros(rot, passos)
+    graf = [{"tipo": "linhas", "titulo": "Desvio face ao equilíbrio de longo prazo (termo de correcção do erro)", "x": rot[-120:],
+             "series": [{"nome": "Desvio", "valores": [float(v) for v in ect][-120:]}], "fonte": fonte}]
+    horizonte = max(4, min(int(horizonte or 10), 24))
+    try:
+        irf = res.irf(horizonte)
+        oirf = irf.orth_irfs
+        try:
+            ep = irf.stderr(orth=True)
+        except Exception:  # noqa: BLE001
+            ep = np.zeros_like(oirf)
+        respostas = []
+        for i, resp in enumerate(variaveis):
+            for j_, choque in enumerate(variaveis):
+                vals = oirf[:, i, j_]
+                respostas.append({"resposta": resp, "choque": choque, "valores": vals.tolist(),
+                                  "inf": (vals - 1.96 * ep[:, i, j_]).tolist(), "sup": (vals + 1.96 * ep[:, i, j_]).tolist()})
+        graf.append({"tipo": "irf", "titulo": "Funções impulso-resposta ortogonalizadas (choque de um desvio-padrão)", "variaveis": list(variaveis),
+                     "horizonte": horizonte, "respostas": respostas,
+                     "nota": "Num VEC, os choques podem ter efeitos permanentes: as respostas não têm de voltar a zero. Identificação de Cholesky."})
+    except Exception:  # noqa: BLE001
+        pass
+    for i, v in enumerate(variaveis):
+        graf.append({"tipo": "leque", "titulo": f"{v}: histórico e previsão do VEC", "x": rot[-60:], "historico": d[v].tolist()[-60:],
+                     "x_prev": futuros, "previsao": fc[:, i].tolist(), "inf": lo[:, i].tolist(), "sup": hi[:, i].tolist(), "fonte": fonte,
+                     "pequeno": True})
+        for h in range(passos):
+            factos[f"previsao.{v}.{futuros[h]}"] = float(fc[h, i])
+    detalhe = [{"titulo": "Especificação", "tipo": "lista", "itens": [
+        ["Modelo", f"Δyₜ = αβ'yₜ₋₁ + Γ₁Δyₜ₋₁ + … + Γ{_sub(kd) if kd else '₀'}Δyₜ₋{_sub(kd) if kd else '₀'} + c + uₜ, com {k} variáveis, "
+                   f"{r} {'relação' if r == 1 else 'relações'} de cointegração e {kd} {'desfasamento' if kd == 1 else 'desfasamentos'} das diferenças."],
+        ["Termos determinísticos", _cap(DET_VEC[det][0]) + "."],
+        ["Número de relações", "Escolhido pelo teste do traço de Johansen a 5%." if auto else "Fixado pelo utilizador."],
+        ["Desfasamentos", f"Escolhidos pelo {crit.upper()}" + (" (" + "; ".join(f"{c.upper()} = {o}" for c, o in ordens.items()) + ")." if ordens else ".")],
+        ["Estimação", "Máxima verosimilhança de Johansen (regressão de posto reduzido)."],
+        ["Normalização", "β normalizado com a identidade nas primeiras linhas: a primeira variável de cada relação tem coeficiente 1."]]},
+        _secao_quadro("Ordem de integração sugerida (ADF e KPSS)", ["Variável", "Ordem"],
+                      [[v, f"I({integ[v]})" if integ[v] is not None else "—"] for v in variaveis], ["txt", "txt"],
+                      "O teste de Johansen supõe variáveis I(1)."),
+        _secao_texto("Saída completa do estimador", str(res.summary()), "Formato original da biblioteca statsmodels, em inglês.")]
+    codigo = _codigo_base(nome, amostra) + [
+        "from statsmodels.tsa.vector_ar import vecm",
+        f"d = dados[{list(variaveis)!r}].dropna()",
+        f'print(vecm.select_order(d, maxlags={ml}, deterministic="{det}").summary())',
+        f'print(vecm.select_coint_rank(d, det_order={DET_VEC[det][1]}, k_ar_diff={kd}, method="trace").summary())',
+        f'res = vecm.VECM(d, k_ar_diff={kd}, coint_rank={r}, deterministic="{det}").fit()',
+        "print(res.summary())",
+        f"print(res.predict(steps={passos}, alpha=0.05))"]
+    try:
+        leitura = _leitura_vec(meta, df0, list(variaveis), {
+            "r": r, "r_tr": r_tr, "r_me": r_me, "k": k, "n": n, "kd": kd, "det": det, "integ": integ, "estimado": True, "auto": auto,
+            "beta": beta, "pb": pb, "alpha": alpha, "pa": pa, "dcc": dcc, "freq": freq,
+            "granger": {(c, e): factos.get(f"granger_p.{c}.{e}") for c in variaveis for e in variaveis if c != e},
+            "portmanteau_p": factos.get("portmanteau_p"), "normalidade_p": factos.get("normalidade_p")})
+    except Exception as e:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(e).__name__}: {e}"}
+    return _limpar({"tipo": "vec", "titulo": f"VEC ({r} {'relação' if r == 1 else 'relações'} de cointegração): " + ", ".join(variaveis),
+                    "leitura": leitura, "especificacao": especif,
+                    "metricas": [{"nome": "Relações de cointegração", "valor": r, "fmt": "int"},
+                                 {"nome": "Desfasamentos (Δ)", "valor": kd, "fmt": "int"},
+                                 {"nome": f"α de Δ{variaveis[0]}", "valor": float(alpha[0, 0]), "fmt": "num"},
+                                 {"nome": "Observações", "valor": int(res.nobs), "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": diag, "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": []})
+
+
+# ----------------------------------------------------------------- ARCH
+MODELOS_ARCH = {"arch": "ARCH", "garch": "GARCH(1,1)", "gjr": "GJR-GARCH(1,1)"}
+
+
+def _arch_nomes(modelo, q, media, dist):
+    nomes = []
+    if media in ("constante", "ar1"):
+        nomes.append("μ")
+    if media == "ar1":
+        nomes.append("φ")
+    nomes.append("ω")
+    nomes += [f"α{_sub(i)}" if q > 1 else "α" for i in range(1, q + 1)]
+    if modelo == "gjr":
+        nomes.append("γ")
+    if modelo in ("garch", "gjr"):
+        nomes.append("β")
+    if dist == "t":
+        nomes.append("ν")
+    return nomes
+
+
+def _arch_componentes(theta, y, modelo, q, media, dist):
+    """Resíduos, variâncias condicionais e log-verosimilhança por observação (série padronizada)."""
+    from scipy.signal import lfilter
+    from scipy.special import gammaln
+    i = 0
+    mu = phi = 0.0
+    if media in ("constante", "ar1"):
+        mu = theta[i]
+        i += 1
+    if media == "ar1":
+        phi = theta[i]
+        i += 1
+    omega = theta[i]
+    i += 1
+    alphas = theta[i:i + q]
+    i += q
+    gamma = 0.0
+    if modelo == "gjr":
+        gamma = theta[i]
+        i += 1
+    beta = 0.0
+    if modelo in ("garch", "gjr"):
+        beta = theta[i]
+        i += 1
+    nu = theta[i] if dist == "t" else None
+    e = (y[1:] - mu - phi * y[:-1]) if media == "ar1" else (y - mu)
+    e2 = e ** 2
+    bc = float(np.mean(e2))
+    if modelo == "arch":
+        pad = np.r_[np.full(q, bc), e2]
+        s2 = omega + sum(alphas[j] * pad[q - 1 - j:q - 1 - j + len(e2)] for j in range(q))
+    else:
+        ant = np.r_[bc, e2[:-1]]
+        neg = np.r_[0.5, (e[:-1] < 0).astype(float)]
+        x = omega + (alphas[0] + gamma * neg) * ant
+        s2 = lfilter([1.0], [1.0, -beta], x, zi=[beta * bc])[0]
+    s2 = np.maximum(s2, 1e-12)
+    if dist == "t":
+        ll = (gammaln((nu + 1) / 2) - gammaln(nu / 2) - 0.5 * np.log(np.pi * (nu - 2)) - 0.5 * np.log(s2)
+              - (nu + 1) / 2 * np.log1p(e2 / (s2 * (nu - 2))))
+    else:
+        ll = -0.5 * (np.log(2 * np.pi) + np.log(s2) + e2 / s2)
+    return e, s2, ll, {"mu": mu, "phi": phi, "omega": omega, "alphas": np.asarray(alphas), "gamma": gamma, "beta": beta, "nu": nu}
+
+
+def _arch_estimar(y, modelo, q, media, dist):
+    from scipy.optimize import minimize
+    nomes = _arch_nomes(modelo, q, media, dist)
+    k = len(nomes)
+    lim, inicio = [], []
+    for nm in nomes:
+        if nm == "μ":
+            lim.append((-10.0, 10.0)); inicio.append(float(np.mean(y)))
+        elif nm == "φ":
+            lim.append((-0.99, 0.99)); inicio.append(0.0)
+        elif nm == "ω":
+            lim.append((1e-6, 10.0)); inicio.append(0.1)
+        elif nm.startswith("α"):
+            lim.append((0.0, 0.999)); inicio.append(0.1 if modelo != "arch" else 0.5 / q)
+        elif nm == "γ":
+            lim.append((-0.999, 0.999)); inicio.append(0.05)
+        elif nm == "β":
+            lim.append((0.0, 0.999)); inicio.append(0.8)
+        elif nm == "ν":
+            lim.append((2.05, 100.0)); inicio.append(8.0)
+    ia = [j for j, nm in enumerate(nomes) if nm.startswith("α")]
+    ig = nomes.index("γ") if "γ" in nomes else None
+    ib = nomes.index("β") if "β" in nomes else None
+
+    def persist(th):
+        return sum(th[j] for j in ia) + (th[ib] if ib is not None else 0.0) + (0.5 * th[ig] if ig is not None else 0.0)
+
+    cons = [{"type": "ineq", "fun": lambda th: 0.9999 - persist(th)}]
+    if ig is not None:
+        cons.append({"type": "ineq", "fun": lambda th: th[ia[0]] + th[ig]})
+
+    def nll(th):
+        try:
+            v = -float(np.sum(_arch_componentes(th, y, modelo, q, media, dist)[2]))
+            return v if np.isfinite(v) else 1e10
+        except Exception:  # noqa: BLE001
+            return 1e10
+    melhor = None
+    arranques = [inicio]
+    if ib is not None:
+        alt = list(inicio)
+        alt[ib] = 0.5
+        alt[nomes.index("ω")] = 0.4
+        arranques.append(alt)
+    for x0 in arranques:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            r = minimize(nll, np.asarray(x0, float), method="SLSQP", bounds=lim, constraints=cons,
+                         options={"maxiter": 500, "ftol": 1e-10})
+        if melhor is None or r.fun < melhor.fun:
+            melhor = r
+    return melhor, nomes, persist(melhor.x)
+
+
+def _arch_cov(theta, y, modelo, q, media, dist):
+    """Covariância robusta (Bollerslev e Wooldridge, 1992): H⁻¹ (J'J) H⁻¹, com derivadas numéricas."""
+    from statsmodels.tools.numdiff import approx_fprime, approx_hess
+
+    def f_total(th):
+        return -float(np.sum(_arch_componentes(th, y, modelo, q, media, dist)[2]))
+
+    def f_obs(th):
+        return _arch_componentes(th, y, modelo, q, media, dist)[2]
+    H = approx_hess(theta, f_total)
+    J = approx_fprime(theta, f_obs, centered=True)
+    Hi = np.linalg.pinv(H)
+    rob = Hi @ (J.T @ J) @ Hi
+    return rob, Hi
+
+
+def arch(nome, variavel, modelo="garch", q=1, distribuicao="normal", media="constante", passos=10, amostra=None):
+    df0, meta, s, rot, fonte, freq, m = _serie_prev(nome, variavel, amostra, 40, "Um modelo ARCH")
+    modelo = modelo if modelo in MODELOS_ARCH else "garch"
+    q = max(1, min(int(q or 1), 4)) if modelo == "arch" else 1
+    dist = "t" if distribuicao == "t" else "normal"
+    media = media if media in ("constante", "ar1", "zero") else "constante"
+    y_orig = s.to_numpy(float)
+    n = len(y_orig)
+    escala = float(np.std(y_orig, ddof=1)) or 1.0
+    y = y_orig / escala
+    rotm = rot[1:] if media == "ar1" else rot
+    from statsmodels.stats.diagnostic import het_arch
+    L = {"mensal": 12, "trimestral": 4}.get(freq, 5)
+    L = max(1, min(L, n // 10))
+    e0 = (y[1:] - np.mean(y[1:])) if media == "ar1" else (y - (np.mean(y) if media == "constante" else 0.0))
+    lm, lmp, _, _ = het_arch(e0, nlags=L)
+    opt, nomes, pers = _arch_estimar(y, modelo, q, media, dist)
+    th = opt.x
+    e, s2, ll, comp = _arch_componentes(th, y, modelo, q, media, dist)
+    try:
+        rob, Hi = _arch_cov(th, y, modelo, q, media, dist)
+        ep_s = np.sqrt(np.where(np.diag(rob) > 0, np.diag(rob), np.nan))
+    except Exception:  # noqa: BLE001
+        ep_s = np.full(len(th), np.nan)
+    # parâmetros na escala original: μ × s, ω × s²
+    fator = np.array([escala if nm == "μ" else escala ** 2 if nm == "ω" else 1.0 for nm in nomes])
+    coef = th * fator
+    ep = ep_s * fator
+    zv = np.where(np.isfinite(ep) & (ep > 0), coef / ep, np.nan)
+    pv = np.where(np.isfinite(zv), 2 * stats.norm.sf(np.abs(zv)), np.nan)
+    rotulo_m = MODELOS_ARCH[modelo] if modelo != "arch" else f"ARCH({q})"
+    llf = float(np.sum(ll)) - len(e) * math.log(escala)
+    kpar = len(th)
+    aic, bic = 2 * kpar - 2 * llf, kpar * math.log(len(e)) - 2 * llf
+    sig_c = np.sqrt(s2) * escala
+    mu_c = (y_orig[1:] - e * escala) if media == "ar1" else (y_orig - e * escala)
+    z = e / np.sqrt(s2)
+    linhas = [[nm, float(coef[i]), None if not np.isfinite(ep[i]) else float(ep[i]), None if not np.isfinite(zv[i]) else float(zv[i]),
+               None if not np.isfinite(pv[i]) else float(pv[i]), _sig(pv[i]) if np.isfinite(pv[i]) else ""] for i, nm in enumerate(nomes)]
+    factos = {"persistencia": float(pers), "loglik": llf, "aic": aic, "bic": bic, "n": int(len(e)), "arch_lm": float(lm), "arch_lm_p": float(lmp)}
+    for i, nm in enumerate(nomes):
+        factos[f"coef.{nm}"] = float(coef[i])
+        if np.isfinite(pv[i]):
+            factos[f"p.{nm}"] = float(pv[i])
+    meia_vida = math.log(0.5) / math.log(pers) if 0 < pers < 1 else None
+    var_lp = comp["omega"] / (1 - pers) * escala ** 2 if pers < 1 else None
+    # previsão da volatilidade: σ²ₜ₊ₕ converge para a variância de longo prazo ao ritmo da persistência
+    passos = max(1, min(int(passos or 10), 60))
+    a_sum = float(np.sum(comp["alphas"]))
+    if modelo == "arch":
+        hist_e2 = list(e[-q:] ** 2)
+        prev_s2 = []
+        for h in range(passos):
+            v = comp["omega"] + sum(comp["alphas"][j] * (hist_e2[-1 - j]) for j in range(q))
+            prev_s2.append(v)
+            hist_e2.append(v)
+    else:
+        ult = comp["omega"] + (comp["alphas"][0] + comp["gamma"] * float(e[-1] < 0)) * e[-1] ** 2 + comp["beta"] * s2[-1]
+        prev_s2 = [ult]
+        for h in range(1, passos):
+            prev_s2.append(comp["omega"] + (a_sum + comp["beta"] + 0.5 * comp["gamma"]) * prev_s2[-1])
+    prev_sig = np.sqrt(np.asarray(prev_s2)) * escala
+    futuros = _rot_futuros(rot, passos)
+    for i in range(passos):
+        factos[f"volatilidade.{futuros[i]}"] = float(prev_sig[i])
+    quadros = [{"titulo": f"{rotulo_m} para {variavel}", "colunas": ["Parâmetro", "Estimativa", "Erro-padrão robusto", "z", "p-valor", ""],
+                "formatos": ["txt", "num", "num", "num", "p", "txt"], "linhas": linhas,
+                "notas": (f"Máxima verosimilhança {'gaussiana' if dist == 'normal' else 'com distribuição t de Student'}; erros-padrão robustos de "
+                          "Bollerslev e Wooldridge. Equação da variância: σ²ₜ = ω + "
+                          + (" + ".join(f"α{_sub(i)}ε²ₜ₋{_sub(i)}" for i in range(1, q + 1)) if modelo == "arch" else
+                             "αε²ₜ₋₁" + (" + γIₜ₋₁ε²ₜ₋₁" if modelo == "gjr" else "") + " + βσ²ₜ₋₁") + ".")},
+               {"titulo": "Medidas da volatilidade", "colunas": ["Medida", "Valor"], "formatos": ["txt", "num"],
+                "linhas": [["Persistência (" + ("Σα" if modelo == "arch" else "α + β" + (" + γ/2" if modelo == "gjr" else "")) + ")", float(pers)],
+                           ["Meia-vida de um choque (períodos)", meia_vida],
+                           ["Desvio-padrão de longo prazo", math.sqrt(var_lp) if var_lp else None],
+                           ["Desvio-padrão condicional no último período", float(sig_c[-1])],
+                           ["Log-verosimilhança", llf], ["AIC", aic], ["BIC", bic]]},
+               {"titulo": f"Previsão da volatilidade (desvio-padrão condicional) a {_n_per(passos, freq)}", "colunas": ["Período", "σ previsto"],
+                "formatos": ["txt", "num"], "linhas": [[futuros[i], float(prev_sig[i])] for i in range(passos)]}]
+    diag = [{"nome": f"Efeitos ARCH antes da estimação (ARCH-LM de Engle, {L} desfasamentos)", "estatistica": float(lm), "p": float(lmp),
+             "estado": "ok" if lmp < 0.05 else "atencao",
+             "texto": "Há heterocedasticidade condicional nos resíduos da equação da média: o modelo justifica-se." if lmp < 0.05 else
+             "Não se rejeita a homocedasticidade condicional: a série pode não precisar de um modelo de volatilidade."}]
+    Lz = max(1, min(10, len(z) // 5))
+    lbz = acorr_ljungbox(z, lags=[Lz], return_df=True)
+    lbz2 = acorr_ljungbox(z ** 2, lags=[Lz], return_df=True)
+    p_lz, p_lz2 = float(lbz["lb_pvalue"].iloc[0]), float(lbz2["lb_pvalue"].iloc[0])
+    lm2, lmp2, _, _ = het_arch(z, nlags=L)
+    jb, jbp, _, _ = jarque_bera(z)
+    diag += [{"nome": f"Autocorrelação dos resíduos padronizados (Ljung-Box, {Lz})", "estatistica": float(lbz["lb_stat"].iloc[0]), "p": p_lz,
+              "estado": _estado(p_lz), "texto": "A equação da média capta a dinâmica da série." if p_lz >= 0.05 else
+              "Há autocorrelação por explicar na média: considere a média AR(1)."},
+             {"nome": f"Efeitos ARCH remanescentes (Ljung-Box nos quadrados, {Lz})", "estatistica": float(lbz2["lb_stat"].iloc[0]), "p": p_lz2,
+              "estado": _estado(p_lz2), "texto": "O modelo absorve a heterocedasticidade condicional." if p_lz2 >= 0.05 else
+              "Ainda há agrupamento de volatilidade por explicar."},
+             {"nome": "Normalidade dos resíduos padronizados (Jarque-Bera)", "estatistica": float(jb), "p": float(jbp), "estado": _estado(jbp),
+              "texto": "Não se rejeita a normalidade a 5%." if jbp >= 0.05 else "Caudas mais pesadas do que a normal: a distribuição t pode ajustar melhor."}]
+    factos.update({"lb_z_p": p_lz, "lb_z2_p": p_lz2, "arch_lm_z_p": float(lmp2), "jb_p": float(jbp)})
+    hist = 240
+    rr = rotm[-hist:]
+    graf = [{"tipo": "linhas", "titulo": f"{variavel} e bandas de ±2 desvios-padrão condicionais", "x": rr,
+             "series": [{"nome": variavel, "valores": (y_orig[1:] if media == "ar1" else y_orig).tolist()[-hist:]},
+                        {"nome": "+2σ", "valores": (mu_c + 2 * sig_c).tolist()[-hist:], "tracejado": True},
+                        {"nome": "−2σ", "valores": (mu_c - 2 * sig_c).tolist()[-hist:], "tracejado": True}], "fonte": fonte},
+            {"tipo": "linhas", "titulo": "Volatilidade condicional estimada e prevista (σ)", "x": rr[-60:] + futuros,
+             "series": [{"nome": "σ estimado", "valores": sig_c.tolist()[-60:] + [None] * passos},
+                        {"nome": "σ previsto", "valores": [None] * (min(60, len(sig_c)) - 1) + [float(sig_c[-1])] + prev_sig.tolist(), "tracejado": True}]
+             + ([{"nome": "Longo prazo", "valores": [math.sqrt(var_lp)] * (min(60, len(sig_c)) + passos), "tracejado": True}] if var_lp else []),
+             "fonte": fonte}]
+    detalhe = [{"titulo": "Especificação", "tipo": "lista", "itens": [
+        ["Equação da média", {"constante": "yₜ = μ + εₜ", "ar1": "yₜ = μ + φyₜ₋₁ + εₜ", "zero": "yₜ = εₜ"}[media] + ", com εₜ = σₜzₜ."],
+        ["Equação da variância", "σ²ₜ = ω + " + (" + ".join(f"α{_sub(i)}ε²ₜ₋{_sub(i)}" for i in range(1, q + 1)) if modelo == "arch" else
+                                                   "αε²ₜ₋₁" + (" + γIₜ₋₁ε²ₜ₋₁, em que Iₜ₋₁ = 1 se εₜ₋₁ < 0" if modelo == "gjr" else "") + " + βσ²ₜ₋₁") + "."],
+        ["Distribuição de zₜ", "Normal padrão." if dist == "normal" else "t de Student padronizada, com ν graus de liberdade estimados."],
+        ["Estimação", "Máxima verosimilhança numérica (SLSQP) sobre a série dividida pelo seu desvio-padrão, com ω > 0, α ≥ 0, β ≥ 0 e persistência "
+                      "inferior a 1; os parâmetros são depois devolvidos à escala original. Variância inicial igual à média dos resíduos ao quadrado."],
+        ["Erros-padrão", "Robustos (quase máxima verosimilhança de Bollerslev e Wooldridge, 1992), com derivadas numéricas."],
+        ["Convergência", "Atingida." if opt.success else f"Não confirmada pelo optimizador ({opt.message})."]]},
+        _secao_grafico(_correlograma(z ** 2, "Autocorrelação (FAC) dos resíduos padronizados ao quadrado", fonte)),
+        _secao_grafico(_histograma(pd.Series(z), "Distribuição dos resíduos padronizados", fonte))]
+    codigo = _codigo_base(nome, amostra) + [
+        "# O pacote arch (Kevin Sheppard) estima o mesmo modelo fora do navegador: pip install arch",
+        "from arch import arch_model",
+        f's = dados["{variavel}"].dropna()',
+        f'm = arch_model(s, mean="{ {"constante": "Constant", "ar1": "AR", "zero": "Zero"}[media] }"'
+        + (", lags=1" if media == "ar1" else "")
+        + f', vol="{"ARCH" if modelo == "arch" else "GARCH"}", p={q if modelo == "arch" else 1}'
+        + (", o=1" if modelo == "gjr" else "") + (", q=1" if modelo != "arch" else "")
+        + f', dist="{"t" if dist == "t" else "normal"}")',
+        "res = m.fit(disp='off')",
+        "print(res.summary())",
+        f"print(res.forecast(horizon={passos}).variance.iloc[-1] ** 0.5)"]
+    orig, tr = _orig_transf(meta, variavel)
+    din = _dinamica(y_orig.tolist())
+    try:
+        leitura = _leitura_arch(meta, df0, variavel, {
+            "modelo": modelo, "rotulo": rotulo_m, "q": q, "dist": dist, "media": media, "coef": dict(zip(nomes, coef.tolist())),
+            "p": {nm: (float(pv[i]) if np.isfinite(pv[i]) else None) for i, nm in enumerate(nomes)}, "pers": float(pers),
+            "meia_vida": meia_vida, "var_lp": var_lp, "sig_ult": float(sig_c[-1]), "prev_sig": float(prev_sig[-1]), "periodo": futuros[-1],
+            "lm_p": float(lmp), "L": L, "lb_z_p": p_lz, "lb_z2_p": p_lz2, "jb_p": float(jbp), "n": int(len(e)), "freq": freq,
+            "nivel": tr == "nivel" and _positiva(df0, orig) and (_tem_tendencia(din) or _d_sugerido(pd.Series(y_orig)) >= 1),
+            "orig": orig, "convergiu": bool(opt.success)})
+    except Exception as ex:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(ex).__name__}: {ex}"}
+    return _limpar({"tipo": "arch", "titulo": f"{rotulo_m}: {variavel}", "leitura": leitura,
+                    "especificacao": {"variavel": variavel, "modelo": modelo, "q": q, "distribuicao": dist, "media": media,
+                                      "passos": passos, "n": int(len(e)), "amostra": [rotm[0], rotm[-1]]},
+                    "metricas": [{"nome": "Modelo", "valor": rotulo_m, "fmt": "txt"},
+                                 {"nome": "Persistência", "valor": float(pers), "fmt": "num"},
+                                 {"nome": "Meia-vida (períodos)", "valor": meia_vida, "fmt": "num"},
+                                 {"nome": "Observações", "valor": int(len(e)), "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": diag, "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": [] if opt.success else
+                    ["O optimizador não confirmou a convergência: confirme os resultados com outra especificação (por exemplo, a distribuição normal ou um ARCH de ordem 1)."]})
+
+
+# ---------------------------------------------------------- logit e probit
+OPERADORES = {">": ("maior do que", np.greater), ">=": ("maior ou igual a", np.greater_equal), "<": ("menor do que", np.less),
+              "<=": ("menor ou igual a", np.less_equal), "==": ("igual a", np.equal)}
+
+
+def _exp(x):
+    try:
+        return math.exp(x) if x is not None and x < 700 else None
+    except (OverflowError, TypeError):
+        return None
+
+
+def _auc(yb, p):
+    """Área sob a curva ROC pela estatística de Mann-Whitney."""
+    r = stats.rankdata(p)
+    n1 = int(yb.sum())
+    n0 = len(yb) - n1
+    if not n1 or not n0:
+        return None
+    return float((r[yb == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
+
+def _roc_grelha(yb, p, pontos=21):
+    """Taxa de verdadeiros positivos numa grelha regular de taxas de falsos positivos (para desenhar a curva ROC)."""
+    lim = np.r_[np.inf, np.sort(np.unique(p))[::-1]]
+    n1, n0 = yb.sum(), len(yb) - yb.sum()
+    fpr = np.array([((p >= t) & (yb == 0)).sum() / n0 for t in lim])
+    tpr = np.array([((p >= t) & (yb == 1)).sum() / n1 for t in lim])
+    grelha = np.linspace(0, 1, pontos)
+    return grelha, np.array([tpr[fpr <= g + 1e-12].max() for g in grelha])
+
+
+def _hosmer_lemeshow(yb, p, g=10):
+    g = max(3, min(g, len(yb) // 5))
+    ordem = np.argsort(p)
+    grupos = np.array_split(ordem, g)
+    hl = 0.0
+    for gi in grupos:
+        o, e_, ng = yb[gi].sum(), p[gi].sum(), len(gi)
+        pb = e_ / ng
+        if 0 < pb < 1:
+            hl += (o - e_) ** 2 / (ng * pb * (1 - pb))
+    return float(hl), float(stats.chi2.sf(hl, g - 2)), g
+
+
+def binario(nome, y, xs, modelo="logit", condicao=None, valor=None, amostra=None):
+    if not xs:
+        raise ErroMotor("Escolha pelo menos uma variável explicativa.")
+    df0, meta = _conjunto(nome)
+    modelo = "probit" if modelo == "probit" else "logit"
+    cols = [y] + [x for x in xs if x != y]
+    dd, rot = _quadro((df0, meta), cols, amostra)
+    yv = dd[y].to_numpy(float)
+    unicos = set(np.unique(yv).tolist())
+    avisos = []
+    if unicos <= {0.0, 1.0}:
+        yb = yv.astype(float)
+        evento = None
+    else:
+        op = condicao if condicao in OPERADORES else ">"
+        if valor in (None, ""):
+            val = float(np.median(yv))
+            avisos.append(f"Sem valor de referência, o evento foi definido como «{y} {op} mediana ({_t(val)})».")
+        else:
+            try:
+                val = float(str(valor).replace(",", "."))
+            except ValueError:
+                raise ErroMotor("O valor que define o evento tem de ser um número.") from None
+        yb = OPERADORES[op][1](yv, val).astype(float)
+        evento = {"variavel": y, "op": op, "valor": val, "txt": OPERADORES[op][0]}
+    n = len(yb)
+    n1 = int(yb.sum())
+    n0 = n - n1
+    if n1 == 0 or n0 == 0:
+        raise ErroMotor("O evento ocorre em todas as observações ou em nenhuma: não há variação para modelar. Mude a definição do evento.")
+    if min(n1, n0) < 5:
+        raise ErroMotor(f"O evento tem só {min(n1, n0)} {'ocorrência' if n1 < n0 else 'não ocorrência'}: são precisas pelo menos 5 de cada tipo.")
+    xs = [x for x in xs if x != y]
+    X = sm.add_constant(dd[xs].astype(float), has_constant="add")
+    Mod = sm.Probit if modelo == "probit" else sm.Logit
+    try:
+        with warnings.catch_warnings(record=True) as aw:
+            warnings.simplefilter("always")
+            res = Mod(yb, X).fit(disp=0, maxiter=300)
+        separacao = any("separation" in str(w_.message).lower() or "Separation" in w_.category.__name__ for w_ in aw)
+    except Exception as ex:  # noqa: BLE001
+        raise ErroMotor("O modelo não convergiu. A causa mais provável é a separação perfeita: uma variável explicativa (ou uma combinação delas) "
+                        "separa sem erro as observações com e sem evento, e os coeficientes tendem para infinito. Retire essa variável ou "
+                        f"junte mais dados. Detalhe técnico: {type(ex).__name__}.") from None
+    p_hat = np.asarray(res.predict(X), float)
+    if np.mean((p_hat < 1e-6) | (p_hat > 1 - 1e-6)) > 0.1:
+        separacao = True
+    ci = np.asarray(res.conf_int(0.05))
+    nomes = ["Constante"] + xs
+    linhas = []
+    factos = {"n": n, "eventos": n1, "pseudo_r2": float(res.prsquared), "lr": float(res.llr), "lr_p": float(res.llr_pvalue),
+              "aic": float(res.aic), "bic": float(res.bic), "loglik": float(res.llf)}
+    for i, nm in enumerate(nomes):
+        c, e_, zz, pp = float(res.params.iloc[i]), float(res.bse.iloc[i]), float(res.tvalues.iloc[i]), float(res.pvalues.iloc[i])
+        linhas.append([nm, c, e_, zz, pp, float(ci[i][0]), float(ci[i][1]), _sig(pp)])
+        factos[f"coef.{nm}"] = c
+        factos[f"p.{nm}"] = pp
+    quadros = [{"titulo": f"{'Logit (regressão logística)' if modelo == 'logit' else 'Probit'}: probabilidade de {('«' + y + ' ' + evento['op'] + ' ' + _t(evento['valor']) + '»') if evento else y + ' = 1'}",
+                "colunas": ["Termo", "Coeficiente", "Erro-padrão", "z", "p-valor", "IC 95% inf.", "IC 95% sup.", ""],
+                "formatos": ["txt", "num", "num", "num", "p", "num", "num", "txt"], "linhas": linhas,
+                "notas": f"Máxima verosimilhança com {n} observações ({n1} com o evento). Os coeficientes medem efeitos sobre o "
+                         + ("logaritmo das chances (log-odds)." if modelo == "logit" else "índice latente da normal padrão.") + " *** p < 0,01; ** p < 0,05; * p < 0,1."}]
+    ors = None
+    if modelo == "logit":
+        ors = [[nm, _exp(linhas[i + 1][1]), _exp(linhas[i + 1][5]), _exp(linhas[i + 1][6])] for i, nm in enumerate(xs)]
+        quadros.append({"titulo": "Rácios de chances (odds ratios)", "colunas": ["Variável", "Odds ratio", "IC 95% inf.", "IC 95% sup."],
+                        "formatos": ["txt", "num", "num", "num"], "linhas": ors,
+                        "notas": "Factor pelo qual as chances do evento (p / (1 − p)) se multiplicam quando a variável aumenta uma unidade."})
+        for o in ors:
+            factos[f"or.{o[0]}"] = o[1]
+    me = res.get_margeff(at="overall", method="dydx")
+    mci = np.asarray(me.conf_int())
+    vifs = {}
+    if len(xs) >= 2:
+        for i, nm in enumerate(xs):
+            try:
+                vifs[nm] = float(variance_inflation_factor(X.values, i + 1))
+            except Exception:  # noqa: BLE001
+                pass
+    efm = []
+    for i, nm in enumerate(xs):
+        efm.append([nm, float(me.margeff[i]), float(me.margeff_se[i]), float(me.pvalues[i]), float(mci[i][0]), float(mci[i][1]), _sig(me.pvalues[i])])
+        factos[f"efeito_marginal.{nm}"] = float(me.margeff[i])
+        factos[f"efeito_marginal_p.{nm}"] = float(me.pvalues[i])
+    quadros.append({"titulo": "Efeitos marginais médios sobre a probabilidade", "colunas": ["Variável", "dP/dx", "Erro-padrão", "p-valor", "IC 95% inf.", "IC 95% sup.", ""],
+                    "formatos": ["txt", "num", "num", "p", "num", "num", "txt"], "linhas": efm,
+                    "notas": "Variação média da probabilidade do evento (de 0 a 1) quando a variável aumenta uma unidade; multiplique por 100 para obter pontos percentuais."})
+    corte = 0.5
+    prev = (p_hat >= corte).astype(int)
+    vp, fn_ = int(((prev == 1) & (yb == 1)).sum()), int(((prev == 0) & (yb == 1)).sum())
+    fp, vn = int(((prev == 1) & (yb == 0)).sum()), int(((prev == 0) & (yb == 0)).sum())
+    acc = (vp + vn) / n
+    sens = vp / n1
+    espec = vn / n0
+    auc = _auc(yb, p_hat)
+    hl, hlp, hg = _hosmer_lemeshow(yb, p_hat)
+    factos.update({"acerto": acc, "sensibilidade": sens, "especificidade": espec, "auc": auc, "hl": hl, "hl_p": hlp})
+    quadros.append({"titulo": "Qualidade do ajustamento", "colunas": ["Medida", "Valor"], "formatos": ["txt", "num"],
+                    "linhas": [["Pseudo-R² de McFadden", float(res.prsquared)], ["Razão de verosimilhanças (χ²)", float(res.llr)],
+                               ["p-valor da razão de verosimilhanças", float(res.llr_pvalue)], ["Log-verosimilhança", float(res.llf)],
+                               ["Log-verosimilhança só com a constante", float(res.llnull)], ["AIC", float(res.aic)], ["BIC", float(res.bic)],
+                               ["Área sob a curva ROC", auc], [f"Hosmer-Lemeshow (χ², {hg - 2} gl)", hl], ["p-valor de Hosmer-Lemeshow", hlp]],
+                    "formatos_linhas": [None, None, "p", None, None, None, None, None, None, "p"]})
+    quadros.append({"titulo": f"Classificação com o limiar de {_t(corte, 1)}", "colunas": ["", "Previsto: sem evento", "Previsto: com evento", "Total"],
+                    "formatos": ["txt", "int", "int", "int"],
+                    "linhas": [["Observado: sem evento", vn, fp, n0], ["Observado: com evento", fn_, vp, n1], ["Total", vn + fn_, fp + vp, n]],
+                    "notas": f"Acerto global: {_t(100 * acc, 1)}%; sensibilidade (eventos bem classificados): {_t(100 * sens, 1)}%; "
+                             f"especificidade (não eventos bem classificados): {_t(100 * espec, 1)}%."})
+    fonte = meta.get("fonte")
+    gx, gt = _roc_grelha(yb, p_hat)
+    graf = [{"tipo": "linhas", "titulo": f"Curva ROC (área = {_t(auc, 3)})", "x": [_t(v, 2) for v in gx],
+             "series": [{"nome": "Modelo", "valores": gt.tolist()}, {"nome": "Ao acaso", "valores": gx.tolist(), "tracejado": True}],
+             "nota": "Eixo horizontal: taxa de falsos positivos; eixo vertical: taxa de verdadeiros positivos.", "fonte": fonte}]
+    if meta.get("tempo"):
+        graf.append({"tipo": "linhas", "titulo": "Probabilidade estimada do evento e ocorrências observadas", "x": rot[-240:],
+                     "series": [{"nome": "Probabilidade", "valores": p_hat.tolist()[-240:]},
+                                {"nome": "Evento (0/1)", "valores": yb.tolist()[-240:], "tracejado": True}], "fonte": fonte})
+    else:
+        graf.append(_histograma(pd.Series(p_hat), "Distribuição das probabilidades estimadas", fonte))
+    outro = sm.Logit if modelo == "probit" else sm.Probit
+    comp_linhas = []
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ro = outro(yb, X).fit(disp=0, maxiter=300)
+        mo = ro.get_margeff(at="overall", method="dydx")
+        for i, nm in enumerate(xs):
+            comp_linhas.append([nm, float(res.params.iloc[i + 1]), float(ro.params.iloc[i + 1]), float(me.margeff[i]), float(mo.margeff[i])])
+    except Exception:  # noqa: BLE001
+        pass
+    nome_m, nome_o = ("Logit", "Probit") if modelo == "logit" else ("Probit", "Logit")
+    detalhe = [{"titulo": "Especificação", "tipo": "lista", "itens": [
+        ["Modelo", ("P(yᵢ = 1) = Λ(xᵢ'β) = 1 / (1 + e^(−xᵢ'β)), a função logística." if modelo == "logit" else
+                    "P(yᵢ = 1) = Φ(xᵢ'β), a função de distribuição da normal padrão.")],
+        ["Variável dependente", (f"1 se {y} {evento['txt']} {_t(evento['valor'])}; 0 nos restantes casos." if evento else f"{y}, já codificada como 0 ou 1.")],
+        ["Estimação", "Máxima verosimilhança (Newton-Raphson)."],
+        ["Efeitos marginais", "Médios: derivada da probabilidade calculada em cada observação e depois promediada."],
+        ["Hosmer-Lemeshow", f"Observações ordenadas pela probabilidade estimada e divididas em {hg} grupos; compara eventos observados e esperados em cada grupo."]]}]
+    if comp_linhas:
+        detalhe.append(_secao_quadro(f"{nome_m} e {nome_o} lado a lado", ["Variável", f"Coeficiente {nome_m.lower()}", f"Coeficiente {nome_o.lower()}",
+                                                                         f"Efeito marginal {nome_m.lower()}", f"Efeito marginal {nome_o.lower()}"],
+                                     comp_linhas, ["txt", "num", "num", "num", "num"],
+                                     "Os coeficientes do logit são cerca de 1,6 a 1,8 vezes os do probit, mas os efeitos marginais quase coincidem."))
+    detalhe.append(_secao_texto("Saída completa do estimador", str(res.summary()), "Formato original da biblioteca statsmodels, em inglês."))
+    codigo = _codigo_base(nome, amostra) + [
+        "import statsmodels.api as sm",
+        f"d = dados[{cols!r}].dropna()",
+        (f'y = (d["{y}"] {evento["op"]} {evento["valor"]!r}).astype(int)' if evento else f'y = d["{y}"]'),
+        f"X = sm.add_constant(d[{xs!r}])",
+        f"res = sm.{'Logit' if modelo == 'logit' else 'Probit'}(y, X).fit()",
+        "print(res.summary())",
+        'print(res.get_margeff(at="overall").summary())']
+    try:
+        leitura = _leitura_binario(meta, df0, y, xs, {
+            "modelo": modelo, "evento": evento, "n": n, "n1": n1, "coef": {nm: linhas[i][1] for i, nm in enumerate(nomes)},
+            "p": {nm: linhas[i][4] for i, nm in enumerate(nomes)}, "ame": {r_[0]: (r_[1], r_[3]) for r_ in efm},
+            "or": {o[0]: o[1] for o in ors} if ors else None, "pseudo": float(res.prsquared), "lr_p": float(res.llr_pvalue),
+            "acc": acc, "sens": sens, "espec": espec, "auc": auc, "hl_p": hlp, "separacao": separacao, "k": len(xs), "vif": vifs,
+            "coef_x": {nm: linhas[i + 1][1] for i, nm in enumerate(xs)},
+            "tempo": bool(meta.get("tempo"))})
+    except Exception as ex:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(ex).__name__}: {ex}"}
+    titulo_ev = f"{y} {evento['op']} {_t(evento['valor'])}" if evento else y
+    return _limpar({"tipo": "binario", "titulo": f"{'Logit' if modelo == 'logit' else 'Probit'}: {titulo_ev}", "leitura": leitura,
+                    "especificacao": {"y": y, "xs": xs, "modelo": modelo, "evento": evento, "n": n, "eventos": n1,
+                                      "amostra": [rot[0], rot[-1]] if meta.get("tempo") else None},
+                    "metricas": [{"nome": "Pseudo-R²", "valor": float(res.prsquared), "fmt": "num"},
+                                 {"nome": "Área ROC", "valor": auc, "fmt": "num"},
+                                 {"nome": "Acerto (limiar 0,5)", "valor": 100 * acc, "fmt": "pct"},
+                                 {"nome": "Observações", "valor": n, "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": [
+                        {"nome": "Significância conjunta (razão de verosimilhanças)", "estatistica": float(res.llr), "p": float(res.llr_pvalue),
+                         "estado": "ok" if res.llr_pvalue < 0.05 else "atencao",
+                         "texto": "As variáveis explicativas, em conjunto, ajudam a prever o evento." if res.llr_pvalue < 0.05 else
+                         "Não se rejeita que todas as variáveis explicativas sejam irrelevantes."},
+                        {"nome": f"Ajustamento por grupos (Hosmer-Lemeshow, {hg} grupos)", "estatistica": hl, "p": hlp, "estado": _estado(hlp),
+                         "texto": "As probabilidades estimadas acompanham as frequências observadas." if hlp >= 0.05 else
+                         "As probabilidades estimadas afastam-se das frequências observadas em alguns grupos."}],
+                    "graficos": graf, "detalhe": detalhe, "factos": factos, "codigo": "\n".join(codigo), "avisos": avisos})
 
 
 # =========================================================================
@@ -2159,6 +3703,49 @@ def _unidades(meta, n, plural_so=False):
     if plural_so:
         return plur
     return f"{n} {sing if n == 1 else plur}"
+
+
+
+# ------------------------------------------------------------------ dashboard
+def dados_dashboard(nome, variaveis, amostra=None, periodo=None):
+    """Valores das variáveis escolhidas, para o dashboard interactivo (os cálculos de apresentação fazem-se na página)."""
+    df0, meta = _conjunto(nome)
+    vs = []
+    for v in variaveis or []:
+        if v in df0.columns and pd.api.types.is_numeric_dtype(df0[v]) and v not in vs:
+            vs.append(v)
+    vs = vs[:8]
+    if not vs:
+        raise ErroMotor("Escolha pelo menos uma variável numérica para o dashboard.")
+    pn = meta.get("painel")
+    periodos = None
+    if meta.get("tempo"):
+        rot = _rotulos(df0, meta)
+        i0, i1 = _janela(rot, amostra)
+        d = df0.iloc[i0:i1]
+        rot = rot[i0:i1]
+    elif pn and pn["tempo"] in df0.columns:
+        periodos = [_rotulo(p) for p in sorted(df0[pn["tempo"]].dropna().unique().tolist())]
+        alvo = str(periodo) if periodo not in (None, "") and str(periodo) in periodos else periodos[-1]
+        d = df0[df0[pn["tempo"]].map(_rotulo) == alvo]
+        rot = [str(x) for x in d[pn["id"]].tolist()]
+        periodo = alvo
+    else:
+        d = df0
+        rot = _rotulos(df0, meta)
+    series = {}
+    for v in vs:
+        vals = pd.to_numeric(d[v], errors="coerce").tolist()
+        series[v] = [None if (x is None or (isinstance(x, float) and math.isnan(x))) else float(x) for x in vals]
+    nomes, unidades = {}, {}
+    for v in vs:
+        dv = _dv(meta, v)
+        nomes[v] = dv["nome"].replace("«", "").replace("»", "")
+        unidades[v] = dv["unidade"]
+    return _limpar({"rotulos": rot, "series": series, "nomes": nomes, "unidades": unidades, "variaveis": vs,
+                    "estrutura": _estrutura(meta), "tempo": bool(meta.get("tempo")),
+                    "frequencia": _frequencia(rot) if meta.get("tempo") else None, "fonte": meta.get("fonte"),
+                    "periodos": periodos, "periodo": periodo})
 
 
 # ----------------------------------------------------------------- texto
@@ -2723,7 +4310,7 @@ def _leitura_descritiva(meta, df, variaveis, est, janela, rot, freq, corr=None):
                        {"rotulo": "Usar a variação homóloga", "passos": [{"tipo": "transf", "metodo": "explorar", "variaveis": {_orig_transf(meta, v)[0]: "homologa" for v, _ in sazonais}}]}))
     if nmin < 20:
         e0 = est[variaveis[0]]
-        ic_txt = (f"o intervalo de confiança a 95% da média de {dvs[variaveis[0]]['nome']} vai de "
+        ic_txt = (f"o intervalo de confiança a 95% da média {_com('de', dvs[variaveis[0]]['nome'])} vai de "
                   f"{_tu(e0['ic_inf'], dvs[variaveis[0]]['unidade'])} a {_tu(e0['ic_sup'], dvs[variaveis[0]]['unidade'])}")
         if temporal:
             qual.append(_q("atencao", "Dimensão da amostra",
@@ -2738,7 +4325,7 @@ def _leitura_descritiva(meta, df, variaveis, est, janela, rot, freq, corr=None):
     if qb:
         qual.append(_q("atencao", "Mudança de série em " + str(qb["ano"]),
                        f"{qb['texto']} Os valores antes e depois de {qb['ano']} podem não ser directamente comparáveis, o que cria uma quebra artificial nos níveis e "
-                       f"pode inflacionar a variância. Compare as médias dos dois períodos no separador Inferência ou inclua uma variável binária a partir de {qb['inicio']} nas regressões.",
+                       f"pode inflacionar a variância. Compare as médias dos dois períodos no método Inferência ou inclua uma variável binária a partir de {qb['inicio']} nas regressões.",
                        {"rotulo": f"Criar dummy a partir de {qb['inicio']}", "passos": [{"tipo": "criar_dummy", "inicio": qb["inicio"], "fim": qb["fim"]}]}))
     pre = _preliminar(meta, rot)
     if pre:
@@ -2787,7 +4374,7 @@ def _leitura_correlacoes(meta, df, variaveis, dvs, corr, din):
                  f"ao longo do tempo. Medida {palavra}, {_lista_pv(frases)}. ")
         texto += ("A descida mostra que boa parte da associação em nível se deve à tendência comum, que pode resultar da inflação, do crescimento da população ou da "
                   "depreciação cambial, e não de uma ligação directa entre as variáveis. Para medir a relação económica, compare taxas de crescimento ou, se quiser "
-                  "estimar uma relação de longo prazo em nível, teste a cointegração no separador Regressão." if cai else
+                  "estimar uma relação de longo prazo em nível, teste a cointegração no método Regressão linear ou no VEC." if cai else
                   "A associação mantém-se elevada sem a tendência, o que reforça a leitura de uma ligação real entre as variáveis.")
         acc = None
         if cai:
@@ -2835,7 +4422,7 @@ def _leitura_inferencia(meta, df, teste, info):
         x, mu0 = info["x"], info["mu0"]
         p = info["p"]
         rej = _concl(p, alfa)
-        p1 = (f"A média de {dv['nome']} na amostra é de {_tu(x.mean(), u)}, com {len(x)} observações. O teste t de Student "
+        p1 = (f"A média {_com('de', dv['nome'])} na amostra é de {_tu(x.mean(), u)}, com {len(x)} observações. O teste t de Student "
               f"{'rejeita' if rej else 'não rejeita'} a hipótese de que a média seja {_tu(mu0, u)} a {a_txt} ({_tp(p)}). "
               f"O intervalo de confiança a {_pct(1 - alfa)} para a média vai de {_tu(info['ic'][0], u)} a {_tu(info['ic'][1], u)}"
               f"{', e não inclui' if rej else ', e inclui'} o valor de referência. ")
@@ -2855,7 +4442,7 @@ def _leitura_inferencia(meta, df, teste, info):
         if teste == "periodos":
             dv = _dv(meta, info["variavel"])
             u = dv["unidade"]
-            p1 = (f"No período de {ga}, a média de {dv['nome']} foi de {_tu(xa.mean(), u)}; no de {gb}, foi de {_tu(xb.mean(), u)}. "
+            p1 = (f"No período de {ga}, a média {_com('de', dv['nome'])} foi de {_tu(xa.mean(), u)}; no de {gb}, foi de {_tu(xb.mean(), u)}. "
                   f"A diferença é de {_tdif(xa.mean() - xb.mean(), u)}. ")
         else:
             da, db = _dv(meta, ga), _dv(meta, gb)
@@ -2898,7 +4485,7 @@ def _leitura_inferencia(meta, df, teste, info):
         grupos = info["grupos"]
         rej = _concl(info["p"], alfa)
         medias = sorted(grupos, key=lambda g: g[1].mean())
-        p1 = (f"Foram comparados {len(grupos)} grupos. A média de {dv['nome']} vai de {_tu(medias[0][1].mean(), u)} ({medias[0][0]}) a "
+        p1 = (f"Foram comparados {len(grupos)} grupos. A média {_com('de', dv['nome'])} vai de {_tu(medias[0][1].mean(), u)} ({medias[0][0]}) a "
               f"{_tu(medias[-1][1].mean(), u)} ({medias[-1][0]}). A ANOVA {'rejeita' if rej else 'não rejeita'} a igualdade de todas as médias a {a_txt} ({_tp(info['p'])}), "
               f"e os grupos explicam {_tpct(100 * (info.get('eta2') or 0))} da variância total (η²).")
         p2 = ""
@@ -2989,7 +4576,7 @@ def _qual_independencia(qual, meta, dv, info):
                    f"Os testes t, de Wilcoxon e de Mann-Whitney supõem observações independentes, mas {dv['nome']} é persistente: a autocorrelação de primeira ordem é "
                    f"de {_t(r1, 2)}. Com dependência positiva, cada nova observação traz menos informação do que parece, o erro-padrão fica subestimado e o p-valor "
                    "parece mais pequeno do que é. É um problema habitual em séries temporais. Uma alternativa robusta é estimar a variável sobre uma variável binária "
-                   "de período, no separador Regressão, com erros-padrão HAC de Newey-West, que têm em conta a autocorrelação.", acc))
+                   "de período, no método Regressão linear, com erros-padrão HAC de Newey-West, que têm em conta a autocorrelação.", acc))
 
 
 def _qual_normal_pequena(qual, grupos, info, anova=False):
@@ -3150,7 +4737,7 @@ def _leitura_mqo(meta, df, y, xs, info):
     elif gn and info.get("temporal"):
         qual.append(_q("atencao", "R² superior ao Durbin-Watson",
                        f"O R² ({_t(r2, 3)}) é superior à estatística de Durbin-Watson ({_t(dw, 3)}). Pela regra de Granger e Newbold, este padrão é típico de regressões "
-                       "entre séries com tendência e pode indicar uma relação espúria. Confirme a estacionaridade de cada variável no separador Raiz unitária e, se "
+                       "entre séries com tendência e pode indicar uma relação espúria. Confirme a estacionaridade de cada variável no método Raiz unitária e, se "
                        "for o caso, use as variáveis em diferenças.", acc_estac))
     bgp = info.get("bg_p")
     erros = info.get("erros")
@@ -3358,6 +4945,8 @@ def _leitura_raiz(meta, df, variavel, info):
     return {"sintese": _sintese(qual, "A análise"), "seccoes": seccoes, "qualidade": qual}
 
 
+
+
 # ------------------------------------------------------------------ ARIMA
 def _leitura_arima(meta, df, variavel, info):
     dv = _dv(meta, variavel)
@@ -3397,7 +4986,7 @@ def _leitura_arima(meta, df, variavel, info):
         qual.append(_q("atencao", "Raízes perto do círculo unitário",
                        f"A raiz mais pequena do modelo tem módulo de {_t(rm, 3)}, muito perto de 1. Uma raiz AR perto de 1 indica que a série pode precisar de mais "
                        "uma diferença; uma raiz MA perto de 1 indica, pelo contrário, que a série foi diferenciada a mais. Em ambos os casos, as estimativas ficam "
-                       "instáveis. Reveja a ordem de integração no separador Raiz unitária."))
+                       "instáveis. Reveja a ordem de integração no método Raiz unitária."))
     jbp = info.get("jb_p")
     if jbp is not None and jbp < 0.05:
         qual.append(_q("info", "Resíduos não normais",
@@ -3415,6 +5004,276 @@ def _leitura_arima(meta, df, variavel, info):
                        "descreve melhor este comportamento e produz intervalos de previsão mais realistas.",
                        {"rotulo": "Estimar sobre o logaritmo", "passos": [{"tipo": "transf", "metodo": "arima", "variaveis": {orig: "log"}}]}))
     return {"sintese": _sintese(qual, "O modelo"), "seccoes": seccoes, "qualidade": qual}
+
+
+
+
+# ------------------------------------------------------------- previsão
+def _tend_txt(din):
+    if not din or din.get("r_t") is None:
+        return None
+    if _tem_tendencia(din):
+        return "crescente" if din["r_t"] > 0 else "decrescente"
+    return None
+
+
+def _leitura_mm(meta, df, variavel, info):
+    dv = _dv(meta, variavel)
+    u = dv["unidade"]
+    k, er, freq = info["k"], info["er"], info["freq"]
+    sg, pl = _palavras_freq(freq)
+    seccoes, qual = [], []
+    p1 = (f"A previsão {_com('de', dv['nome'])} usa a média móvel {'ponderada' if info['ponderada'] else 'simples'} dos últimos {k} {pl}"
+          + (f", janela escolhida automaticamente por ter o menor erro de previsão a um passo entre {info['n_janelas']} janelas testadas. "
+             if info["automatico"] else ", janela fixada pelo utilizador. ")
+          + "É o método mais simples da família das médias: cada previsão é a média das observações mais recentes"
+          + (", com pesos que crescem das mais antigas para as mais recentes. " if info["ponderada"] else ", todas com o mesmo peso. ")
+          + "Uma janela curta reage depressa às mudanças, mas transmite à previsão mais ruído; uma janela longa alisa melhor a série, "
+          "mas reage com atraso aos pontos de viragem.")
+    pv = info["prev"]
+    p2 = (f"Como o método não tem tendência nem sazonalidade, a previsão é igual para todo o horizonte: {_tu(pv['media'], u)}. "
+          f"O intervalo aproximado a 95% para {pv['periodo']} vai de {_tu(pv['inf'], u)} a {_tu(pv['sup'], u)}. Este intervalo não resulta de um "
+          "modelo probabilístico: foi construído a partir dos erros que a média móvel cometeu no passado em cada horizonte, pelo que é uma medida "
+          "empírica da incerteza, a ler com cautela em séries curtas.")
+    p3 = f"Dentro da amostra, as previsões a um passo erraram, em média, {_tdif(er['rmse'], u)} (raiz do erro quadrático médio)"
+    p3 += (f", o equivalente a {_t(er['mape'], 1)}% do valor observado (erro percentual absoluto médio)." if er.get("mape") is not None else ".")
+    seccoes.append({"titulo": "Método e previsão", "paragrafos": [p1, p2, p3]})
+    din, tend = info.get("din") or {}, _tend_txt(info.get("din"))
+    vp = info.get("vies_p")
+    if tend and vp is not None and vp < 0.05:
+        lado = "abaixo" if (er.get("vies") or 0) > 0 else "acima"
+        qual.append(_q("problema", "A média móvel fica atrás da tendência",
+                       f"{_cap(dv['nome'])} tem uma tendência {tend} marcada, e a média móvel, por construção, olha para trás: as previsões ficaram "
+                       f"sistematicamente {lado} dos valores observados (erro médio de {_tdif(er['vies'], u)}, {_tp(vp)}). A previsão para o futuro "
+                       "herda este atraso. Use um método que estime a tendência, como o de Holt, ou compare as alternativas em Comparar métodos, na secção Previsão.",
+                       {"rotulo": "Prever com o método de Holt amortecido",
+                        "passos": [{"tipo": "sel", "metodo": "alisamento", "valores": {"variavel": variavel, "metodo": "holt_amortecido", "fixar": False}}]}))
+    saz, m = info.get("saz"), info.get("m", 1)
+    if m > 1 and saz is not None and saz >= 0.3 and k % m != 0:
+        acc = None
+        if info["n"] >= _min_sazonal(m):
+            acc = {"rotulo": "Prever com Holt-Winters",
+                   "passos": [{"tipo": "sel", "metodo": "alisamento", "valores": {"variavel": variavel, "metodo": "hw_aditivo", "fixar": False}}]}
+        qual.append(_q("atencao", "Padrão sazonal",
+                       f"A série tem um padrão sazonal (autocorrelação de {_t(saz, 2)} no desfasamento de {m} {pl} das primeiras diferenças), e uma "
+                       f"média móvel de {k} {pl} nem o elimina nem o reproduz: a previsão fica dependente da fase do ciclo em que a amostra termina. "
+                       f"Uma janela de {m} {pl} anula o efeito sazonal; para o prever, use o método de Holt-Winters.", acc))
+    lbp = info.get("lb_p")
+    if lbp is not None and lbp < 0.05:
+        qual.append(_q("atencao", "Erros com autocorrelação",
+                       f"Os erros de previsão a um passo estão autocorrelacionados (Ljung-Box, {_tp(lbp)}): o método deixa por aproveitar uma parte "
+                       "previsível da dinâmica da série. Um modelo ARIMA ou de alisamento exponencial, que modela essa dinâmica, costuma prever melhor.",
+                       {"rotulo": "Comparar métodos de previsão",
+                        "passos": [{"tipo": "sel", "metodo": "comparar", "valores": {"variavel": variavel}}]}))
+    if info["n"] < 20:
+        qual.append(_q("atencao", "Série curta",
+                       f"Com {info['n']} observações, os erros usados para escolher a janela e construir os intervalos assentam em poucos casos. "
+                       "Use a previsão como indicação e não como valor exacto."))
+    return {"sintese": _sintese(qual, "A previsão"), "seccoes": seccoes, "qualidade": qual}
+
+
+def _leitura_alis(meta, df, variavel, info):
+    dv = _dv(meta, variavel)
+    u = dv["unidade"]
+    cfg, ch, par, er, freq = info["cfg"], info["chave"], info["par"], info["er"], info["freq"]
+    sg, pl = _palavras_freq(freq)
+    seccoes, qual = [], []
+    p1 = (f"O método aplicado {_com('a', dv['nome'])} é o {cfg['nome']}, que corresponde ao modelo {cfg['ets']} na notação de espaço de estados"
+          + (f", escolhido automaticamente por ter o menor AICc entre {info['n_modelos']} variantes estimadas. " if info["automatico"]
+             else ", escolhido pelo utilizador. ")
+          + "O alisamento exponencial prevê com médias ponderadas das observações passadas, em que o peso de cada observação diminui de forma "
+          "geométrica à medida que se recua no tempo: o passado recente conta mais do que o passado distante. ")
+    p1 += {"simples": "Este método estima apenas o nível da série e projecta-o, constante, para todo o horizonte, pelo que se adequa a séries sem "
+                      "tendência nem sazonalidade.",
+           "holt": "O método de Holt acrescenta ao nível uma tendência, também actualizada a cada período, e projecta-a em linha recta.",
+           "holt_amortecido": "Esta variante acrescenta ao nível uma tendência que perde força ao longo do horizonte, de modo que as previsões "
+                              "se aproximam de um patamar em vez de crescerem sem limite; em estudos comparativos, é dos métodos que melhor prevêem "
+                              "a médio prazo.",
+           "hw_aditivo": "O método estima o nível, a tendência e um padrão sazonal de amplitude constante, que se soma ao nível.",
+           "hw_aditivo_amortecido": "O método estima o nível, uma tendência que perde força no horizonte e um padrão sazonal de amplitude constante.",
+           "hw_multiplicativo": "O método estima o nível, a tendência e um padrão sazonal proporcional ao nível: a amplitude das oscilações "
+                                "sazonais cresce com a série.",
+           "hw_multiplicativo_amortecido": "O método estima o nível, uma tendência que perde força no horizonte e um padrão sazonal proporcional "
+                                           "ao nível."}.get(ch, "")
+    a = par.get("alpha")
+    p2 = f"O parâmetro de alisamento do nível, α = {_t(a, 3)}, "
+    if a >= 0.9:
+        p2 += ("está muito perto de 1: o nível adapta-se quase por completo à última observação. A série comporta-se como um passeio aleatório, "
+               "em que o melhor indicador do futuro é o valor mais recente.")
+    elif a >= 0.5:
+        p2 += "é elevado: as observações recentes dominam a estimativa do nível, que reage depressa às mudanças."
+    elif a >= 0.2:
+        p2 += "é intermédio: o nível combina a informação recente com uma memória longa da série."
+    else:
+        p2 += ("é baixo: o nível muda devagar e cada nova observação pesa pouco, o que é próprio de séries com muito ruído em torno de um "
+               "nível estável.")
+    b = par.get("beta")
+    if cfg["trend"] and b is not None:
+        p2 += f" O parâmetro da tendência, β = {_t(b, 3)}, " + (
+            "indica uma tendência estável, que quase não muda de inclinação ao longo da amostra." if b < 0.1 else
+            "indica uma tendência que se vai ajustando gradualmente." if b < 0.4 else
+            "indica uma tendência instável, que muda depressa de inclinação.")
+    ph = par.get("phi")
+    if cfg["damped"] and ph is not None:
+        p2 += (f" O factor de amortecimento, φ = {_t(ph, 3)}, faz com que a tendência perca cerca de {_t(100 * (1 - ph), 0)}% da sua força em "
+               "cada período do horizonte.")
+    g = par.get("gamma")
+    if cfg["seasonal"] and g is not None:
+        p2 += f" O parâmetro sazonal, γ = {_t(g, 3)}, " + (
+            "mostra um padrão sazonal estável, que se repete quase igual de ano para ano." if g < 0.1 else
+            "mostra um padrão sazonal que evolui ao longo do tempo.")
+    if info.get("fixos"):
+        p2 += " Os parâmetros de alisamento foram fixados pelo utilizador."
+        ae = info.get("aicc_estimado")
+        if ae is not None:
+            dif = info["aicc"] - ae
+            p2 += (f" Com os parâmetros estimados por máxima verosimilhança, o AICc seria de {_t(ae, 1)}, contra {_t(info['aicc'], 1)} com os valores "
+                   "fixados: " + ("os valores escolhidos ajustam os dados praticamente tão bem como os estimados." if dif < 2 else
+                                  "a estimação ajusta claramente melhor os dados, o que recomenda deixar o motor escolher os parâmetros."))
+    seccoes.append({"titulo": "Método e parâmetros", "paragrafos": [p1, p2]})
+    pv = info["prev"]
+    p3 = (f"A previsão para {pv['periodo']}, o último período do horizonte, é de {_tu(pv['media'], u)}, com um intervalo de previsão a 95% entre "
+          f"{_tu(pv['inf'], u)} e {_tu(pv['sup'], u)}. ")
+    bf = info.get("b_final")
+    if ch == "simples":
+        p3 += "Como o método só estima o nível, a previsão é igual em todos os períodos do horizonte. "
+    elif ch == "holt" and bf is not None:
+        p3 += (f"A previsão {'sobe' if bf > 0 else 'desce'} em linha recta ao ritmo da última tendência estimada, de {_tdif(abs(bf), u)} "
+               f"por {sg}. ")
+    elif cfg["damped"]:
+        p3 += "A previsão segue a tendência estimada, mas cada vez mais devagar, por efeito do amortecimento. "
+    elif cfg["seasonal"]:
+        p3 += "A previsão reproduz o padrão sazonal estimado em torno da tendência. "
+    p3 += ("O intervalo alarga-se com o horizonte, porque os erros de previsão se acumulam: é a margem dentro da qual, com 95% de probabilidade, "
+           "se deverá situar o valor efectivo, se o padrão do passado se mantiver.")
+    p4 = f"Dentro da amostra, as previsões a um passo erraram, em média, {_tdif(er['rmse'], u)} (raiz do erro quadrático médio)"
+    p4 += (f", cerca de {_t(er['mape'], 1)}% do valor observado (erro percentual absoluto médio)." if er.get("mape") is not None else ".")
+    sg2 = info.get("segundo")
+    if sg2:
+        dl = sg2["delta"]
+        p4 += (f" A segunda melhor variante foi o {sg2['nome']}, com um AICc superior em {_t(dl, 1)}: "
+               + ("uma diferença pequena, que torna as duas especificações praticamente equivalentes." if dl < 2 else
+                  "uma diferença moderada a favor do método escolhido." if dl < 7 else
+                  "uma diferença clara a favor do método escolhido."))
+    seccoes.append({"titulo": "Previsão e ajustamento", "paragrafos": [p3, p4]})
+    lbp = info.get("lb_p")
+    if lbp is not None and lbp < 0.05:
+        acc = ({"rotulo": "Estimar um modelo ARIMA",
+                "passos": [{"tipo": "sel", "metodo": "arima", "valores": {"variavel": variavel, "automatico": True}}]} if info["automatico"] else
+               {"rotulo": "Escolher o método automaticamente",
+                "passos": [{"tipo": "sel", "metodo": "alisamento", "valores": {"variavel": variavel, "metodo": "auto", "fixar": False}}]})
+        qual.append(_q("problema", "Autocorrelação nos resíduos",
+                       f"O teste de Ljung-Box rejeita que os resíduos sejam ruído branco ({_tp(lbp)}): o método deixou por explicar uma parte da "
+                       "dinâmica da série, que podia ser usada para prever melhor. As causas habituais são uma tendência ou uma sazonalidade não "
+                       "modeladas, ou uma dinâmica de curto prazo que o alisamento não capta; nesse caso, um modelo ARIMA costuma ajustar melhor.", acc))
+    tend = _tend_txt(info.get("din"))
+    if ch == "simples" and tend:
+        qual.append(_q("atencao", "Tendência não modelada",
+                       f"{_cap(dv['nome'])} tem uma tendência {tend} marcada, mas o alisamento simples não a estima: a previsão fica no último nível e "
+                       "vai ficando para trás à medida que o horizonte avança. O método de Holt, de preferência com tendência amortecida, é o "
+                       "passo natural.",
+                       {"rotulo": "Usar Holt amortecido",
+                        "passos": [{"tipo": "sel", "metodo": "alisamento", "valores": {"variavel": variavel, "metodo": "holt_amortecido", "fixar": False}}]}))
+    saz, m = info.get("saz"), info.get("m", 1)
+    if m > 1 and saz is not None and saz >= 0.3 and not cfg["seasonal"]:
+        acc = None
+        if info["n"] >= _min_sazonal(m):
+            acc = {"rotulo": "Usar Holt-Winters",
+                   "passos": [{"tipo": "sel", "metodo": "alisamento", "valores": {"variavel": variavel, "metodo": "hw_aditivo", "fixar": False}}]}
+        qual.append(_q("atencao", "Sazonalidade não modelada",
+                       f"As primeiras diferenças da série têm uma autocorrelação de {_t(saz, 2)} no desfasamento de {m} {pl}, sinal de um padrão "
+                       f"sazonal que o método escolhido ignora. O método de Holt-Winters estima esse padrão"
+                       + (". " if acc else f", mas precisa de pelo menos {_min_sazonal(m)} observações, e a série tem {info['n']}. ")
+                       + "Em alternativa, trabalhe a variação homóloga, que retira a sazonalidade.", acc))
+    if a is not None and a >= 0.95 and not info.get("fixos"):
+        qual.append(_q("info", "Comportamento de passeio aleatório",
+                       "Com α tão perto de 1, o alisamento pouco acrescenta a uma regra simples: repetir o último valor observado. Vale a pena "
+                       "comparar os métodos numa amostra de teste antes de confiar nesta previsão.",
+                       {"rotulo": "Comparar métodos de previsão",
+                        "passos": [{"tipo": "sel", "metodo": "comparar", "valores": {"variavel": variavel}}]}))
+    if ch == "holt" and info.get("passos", 0) >= max(8, info["n"] // 4):
+        qual.append(_q("info", "Projecção linear em horizontes longos",
+                       "O método de Holt prolonga a última tendência sem limite. Em horizontes longos, isso tende a exagerar o crescimento (ou a "
+                       "queda); a versão com tendência amortecida é, em regra, mais prudente e prevê melhor fora da amostra.",
+                       {"rotulo": "Usar Holt amortecido",
+                        "passos": [{"tipo": "sel", "metodo": "alisamento", "valores": {"variavel": variavel, "metodo": "holt_amortecido", "fixar": False}}]}))
+    jbp = info.get("jb_p")
+    if jbp is not None and jbp < 0.05:
+        qual.append(_q("info", "Resíduos não normais",
+                       f"Os resíduos não seguem a normal (Jarque-Bera, {_tp(jbp)}). Os intervalos de previsão supõem normalidade e podem, por isso, "
+                       "subestimar a probabilidade de choques extremos. A causa habitual são períodos de crise ou mudanças de regime na amostra."))
+    if info["n"] < 20:
+        qual.append(_q("atencao", "Série curta para previsão",
+                       f"Com {info['n']} observações, os parâmetros e os estados iniciais são estimados com pouca precisão. Use a previsão como "
+                       "indicação de tendência e prefira horizontes curtos."))
+    return {"sintese": _sintese(qual, "O modelo"), "seccoes": seccoes, "qualidade": qual}
+
+
+def _leitura_comparacao(meta, df, variavel, info):
+    dv = _dv(meta, variavel)
+    u = dv["unidade"]
+    res, freq = info["resultados"], info["freq"]
+    sg, pl = _palavras_freq(freq)
+    rot, rte = info["rot"], info["rot_te"]
+    T, h = info["treino"], info["teste"]
+    seccoes, qual = [], []
+    p1 = (f"Para comparar os métodos de forma justa, a série {_com('de', dv['nome'])} foi dividida em duas partes: os primeiros {T} {pl} ({rot[0]} a "
+          f"{rot[T - 1]}) serviram para estimar cada método, e os últimos {h} ({rte[0]} a {rte[-1]}), deixados de fora, serviram para avaliar as "
+          f"previsões. Cada método previu esses {h} {pl} sem conhecer os valores observados, tal como acontece numa previsão real. Foram "
+          f"comparados {len(res)} métodos, desde as referências simples (o método ingénuo, que repete o último valor, e o de deriva, que prolonga a "
+          "variação média do passado) até ao alisamento exponencial, ao ARIMA e ao método Theta.")
+    b = res[0]
+    p2 = (f"O método com menor erro na amostra de teste foi {b['frase']}, com uma raiz do erro quadrático médio de {_tdif(b['rmse'], u)}"
+          + (f" e um erro percentual absoluto médio de {_t(b['mape'], 1)}%" if b.get("mape") is not None else "") + ".")
+    if len(res) > 1:
+        s2 = res[1]
+        p2 += f" Seguiu-se {s2['frase']}, com {_tdif(s2['rmse'], u)}."
+    ing = next((r for r in res if r["chave"] == "ingenuo"), None)
+    if ing and b["chave"] != "ingenuo" and b.get("u") is not None:
+        ganho = 100 * (1 - b["u"])
+        p2 += (f" Face ao método ingénuo, {b['frase']} reduziu o erro em {_t(ganho, 0)}%: um ganho "
+               + ("substancial, que justifica o uso de um método mais elaborado." if ganho >= 20 else
+                  "moderado." if ganho >= 5 else "marginal, que pouco acrescenta à regra de repetir o último valor."))
+    if b.get("mase") is not None:
+        ref = "ingénuo sazonal" if info.get("mm", 1) > 1 else "ingénuo"
+        p2 += (f" O erro escalado (MASE) {_com('de', b['frase'])} foi de {_t(b['mase'], 2)}: compara o erro de cada método fora da amostra com o erro que o "
+               f"método {ref} comete, em média, dentro dela, e "
+               + ("fica abaixo de 1: mesmo a vários passos de distância, o método errou menos do que a referência a um passo, sinal de "
+                  "boa capacidade de previsão." if b["mase"] < 1 else
+                  "fica acima de 1, o que é habitual quando se prevê vários períodos à frente, porque o erro a vários passos é naturalmente "
+                  "maior do que o erro a um passo da referência."))
+    seccoes.append({"titulo": "Desenho e resultado da comparação", "paragrafos": [p1, p2]})
+    pv = info["prev"]
+    p3 = (f"Para o futuro, o método vencedor foi reestimado com a série completa. A previsão para {pv['periodo']} é de {_tu(pv['media'], u)}"
+          + (f", com um intervalo a 95% entre {_tu(pv['inf'], u)} e {_tu(pv['sup'], u)}." if pv.get("inf") is not None else ".")
+          + " A ordenação vale para esta amostra de teste: com outra divisão da série, ou noutro período, o vencedor pode mudar, sobretudo quando "
+          "as diferenças de erro são pequenas.")
+    seccoes.append({"titulo": "Previsão com o melhor método", "paragrafos": [p3]})
+    if b["chave"] in ("ingenuo", "deriva", "ingenuo_sazonal"):
+        qual.append(_q("atencao", "Nenhum método supera as referências simples",
+                       f"Na amostra de teste, nenhum modelo conseguiu prever melhor do que {b['frase']}. É um resultado frequente em "
+                       "séries financeiras e cambiais, próximas de um passeio aleatório, e em séries com uma quebra recente: o passado tem pouca "
+                       "informação sobre a evolução futura. Nestes casos, a previsão mais honesta é a da referência simples, acompanhada de "
+                       "intervalos largos."))
+    if h < 6:
+        qual.append(_q("atencao", "Amostra de teste curta",
+                       f"A avaliação assenta em apenas {h} {pl} de teste, pelo que a ordenação é instável: uma única observação atípica pode mudar o "
+                       "vencedor. Se a série o permitir, aumente a amostra de teste ou repita a comparação com outra divisão."))
+    if len(res) > 1 and res[1]["rmse"] <= 1.05 * b["rmse"]:
+        qual.append(_q("info", "Empate técnico",
+                       f"{_cap(b['frase'])} e {res[1]['frase']} ficaram a menos de 5% um do outro. Com uma única amostra de teste, esta diferença não "
+                       "chega para declarar um vencedor; a média simples das duas previsões costuma ser mais robusta do que qualquer delas "
+                       "isoladamente (Bates e Granger, 1969)."))
+    if info.get("falharam"):
+        qual.append(_q("info", "Métodos não estimados",
+                       f"Não foi possível estimar {_lista(info['falharam'])} com estes dados, em regra por a série ser curta para o número de "
+                       "parâmetros do método."))
+    m = info.get("m", 1)
+    if m > 1 and not any(r["chave"].startswith("hw_") for r in res) and T < _min_sazonal(m):
+        qual.append(_q("info", "Holt-Winters fora da comparação",
+                       f"O método de Holt-Winters precisa de pelo menos {_min_sazonal(m)} observações na amostra de treino para estimar a "
+                       f"sazonalidade, e esta tem {T}."))
+    return {"sintese": _sintese(qual, "A comparação"), "seccoes": seccoes, "qualidade": qual}
 
 
 # -------------------------------------------------------------------- VAR
@@ -3445,7 +5304,7 @@ def _leitura_var(meta, df, variaveis, info):
         prop = fevd[resp][resp]
         outros = sorted([(c, fevd[resp][c]) for c in variaveis if c != resp], key=lambda t: -t[1])
         if outros:
-            frases.append(f"{_tpct(prop)} da variância do erro de previsão de {dvs[resp]['nome']} deve-se aos seus próprios choques e "
+            frases.append(f"{_tpct(prop)} da variância do erro de previsão {_com('de', dvs[resp]['nome'])} deve-se aos seus próprios choques e "
                           f"{_tpct(outros[0][1])} aos choques {_com('de', dvs[outros[0][0]]['nome'])}")
     p3 = f"Ao fim de {h} períodos, " + _lista_pv(frases) + "." if frases else ""
     irf = info.get("irf1") or []
@@ -3456,7 +5315,38 @@ def _leitura_var(meta, df, variaveis, info):
                       f"{_tdif(abs(r['valor']), dvs[r['resposta']]['unidade'])} no período seguinte{'' if signif else ', mas o intervalo de 95% inclui zero'}")
     p4 = ("Nas funções impulso-resposta, " + _lista_pv(fr_irf) + ". As respostas dependem da ordem das variáveis (identificação de Cholesky): a "
           "primeira variável não reage no próprio período aos choques das seguintes.") if fr_irf else ""
-    seccoes.append({"titulo": "Dinâmica entre as variáveis", "paragrafos": [x for x in (p2, p3, p4) if x]})
+    pg = [p2]
+    ty = info.get("ty")
+    if ty:
+        sig_ty = [(c, e) for (c, e), pv in ty.items() if pv is not None and pv < 0.05]
+        sig_f = {(c, e) for c, e, _ in sig}
+        txt = (f"Como há variáveis com raiz unitária, os testes F habituais podem enganar: num VAR em nível com variáveis integradas, as "
+               "estatísticas de Wald não seguem as distribuições tabeladas (Sims, Stock e Watson, 1990). O procedimento de Toda e Yamamoto (1995) "
+               + ("contorna o problema: acrescenta um desfasamento ao VAR, que não entra no teste, " if (info.get('dmax') or 1) == 1 else
+                  f"contorna o problema: acrescenta {info.get('dmax')} desfasamentos ao VAR, que não entram no teste, ")
+               + (f"e testa só o primeiro. " if p == 1 else f"e testa só os primeiros {p}. "))
+        if sig_ty:
+            txt += ("Por este procedimento, " + _lista([f"{dvs[c]['nome']} ajuda a prever {dvs[e]['nome']} ({_tp(ty[(c, e)])})" for c, e in sig_ty[:5]])
+                    + ". ")
+        else:
+            txt += "Por este procedimento, nenhuma variável ajuda significativamente a prever as outras a 5%. "
+        txt += ("As conclusões coincidem com as dos testes habituais." if set(sig_ty) == sig_f else
+                "As conclusões diferem das dos testes habituais; com variáveis não estacionárias, as de Toda e Yamamoto são as mais fiáveis.")
+        pg.append(txt)
+    bloco = info.get("bloco") or {}
+    if bloco:
+        dep = [v for v, pv in bloco.items() if pv < 0.05]
+        exo = [v for v, pv in bloco.items() if pv >= 0.05]
+        txt = "Testando todas as outras variáveis em conjunto, "
+        if dep:
+            txt += ("o passado do sistema ajuda a prever " + _lista([f"{dvs[v]['nome']} ({_tp(bloco[v])})" for v in dep]))
+            txt += ("; já para " + _lista([dvs[v]["nome"] for v in exo]) + ", o passado das outras variáveis não melhora a previsão "
+                    "(exogeneidade em bloco)." if exo else ".")
+        else:
+            txt += "nenhuma variável é prevista pelo passado das outras: todas são exógenas em bloco."
+        pg.append(txt)
+    seccoes.append({"titulo": "Causalidade de Granger", "paragrafos": pg})
+    seccoes.append({"titulo": "Dinâmica entre as variáveis", "paragrafos": [x for x in (p3, p4) if x]})
     estac = _estacionarizar(meta, df, list(variaveis))
     if info.get("nao_est"):
         nomes = _lista([dvs[v]["nome"] for v in info["nao_est"]])
@@ -3464,12 +5354,19 @@ def _leitura_var(meta, df, variaveis, info):
                        f"{_cap(nomes)} {'parece' if len(info['nao_est']) == 1 else 'parecem'} ter raiz unitária (o teste ADF não rejeita a não estacionaridade). "
                        "Um VAR em nível com variáveis não estacionárias pode produzir relações espúrias e testes de causalidade com distribuições não padrão. "
                        + ("Em taxas de crescimento, este resultado reflecte muitas vezes persistência elevada e pouca potência do teste, e não uma verdadeira raiz "
-                          "unitária: confirme no separador Raiz unitária, onde o KPSS complementa o ADF, antes de diferenciar. "
+                          "unitária: confirme no método Raiz unitária, onde o KPSS complementa o ADF, antes de diferenciar. "
                           if any((dvs[v]["unidade"] or "").startswith("%") for v in info["nao_est"]) else "") +
                        "Há duas correcções: estimar o VAR com as variáveis em diferenças ou taxas de crescimento, ou, se as variáveis forem cointegradas, "
                        "usar um modelo vectorial de correcção do erro (VECM), que preserva a relação de longo prazo.",
                        {"rotulo": "Reestimar em taxas de crescimento" if all(t == "dlog" for t in estac.values()) else "Reestimar em diferenças",
                         "passos": [{"tipo": "transf", "metodo": "var", "variaveis": estac}]} if estac else None))
+    ne = info.get("nao_est") or []
+    if len(ne) >= 2 and not any((dvs[v]["unidade"] or "").startswith("%") for v in ne):
+        qual.append(_q("info", "Testar a cointegração",
+                       f"Com {len(ne)} variáveis não estacionárias, pode haver entre elas uma relação de equilíbrio de longo prazo. O teste de "
+                       "Johansen, no método VEC, verifica-o; se houver cointegração, o modelo vectorial de correcção do erro preserva essa relação, "
+                       "que se perde quando as variáveis são diferenciadas.",
+                       {"rotulo": "Testar a cointegração (VEC)", "passos": [{"tipo": "sel", "metodo": "vec", "valores": {"variaveis": list(variaveis)}}]}))
     if not info["estavel"] and not info.get("nao_est"):
         qual.append(_q("problema", "VAR instável",
                        "Há raízes do polinómio característico dentro do círculo unitário. As previsões e as funções impulso-resposta explodem em vez de convergir. "
@@ -3497,6 +5394,355 @@ def _leitura_var(meta, df, variaveis, info):
         qual.append(_q("info", "Resíduos não normais",
                        f"Os resíduos não seguem a normal multivariada ({_tp(np_)}). Os intervalos das funções impulso-resposta e das previsões supõem normalidade e "
                        "podem subestimar o risco de choques extremos."))
+    return {"sintese": _sintese(qual, "O modelo"), "seccoes": seccoes, "qualidade": qual}
+
+
+
+
+# -------------------------------------------------------------------- VEC
+def _leitura_vec(meta, df, variaveis, info):
+    dvs = {v: _dv(meta, v) for v in variaveis}
+    nomes = _lista([dvs[v]["nome"] for v in variaveis])
+    seccoes, qual = [], []
+    r, r_tr, r_me, k = info["r"], info["r_tr"], info["r_me"], info["k"]
+    _, pl = _palavras_freq(info.get("freq"))
+    p1 = (f"O teste do traço de Johansen indica {r_tr} {'relação' if r_tr == 1 else 'relações'} de cointegração entre {nomes} a 5%"
+          + (f", e o do máximo valor próprio confirma esse número. " if r_me == r_tr else
+             f", e o do máximo valor próprio indica {r_me}; quando os dois divergem, a prática habitual é seguir o traço, que é mais robusto. ")
+          + "Cointegração significa que, embora cada variável tenha uma tendência estocástica (uma raiz unitária), elas movem-se juntas no longo "
+          "prazo: há uma combinação linear que é estacionária, uma relação de equilíbrio da qual as variáveis só se afastam temporariamente.")
+    if not info["estimado"]:
+        if r_tr == 0:
+            p1 += (" Como não há cointegração, não existe uma relação de equilíbrio a modelar: o modelo adequado é um VAR com as variáveis em "
+                   "diferenças, que descreve a dinâmica de curto prazo.")
+            acc = {"rotulo": "Estimar um VAR em diferenças",
+                   "passos": [{"tipo": "sel", "metodo": "var", "valores": {"variaveis": list(variaveis)}},
+                              {"tipo": "transf", "metodo": "var", "variaveis": _estacionarizar(meta, df, list(variaveis))}]}
+            qual.append(_q("info", "Sem cointegração",
+                           "Sem relação de longo prazo, um VEC impõe uma estrutura que os dados não suportam. Estime um VAR com as variáveis em "
+                           "diferenças ou taxas de crescimento. Se a teoria económica prevê uma relação de equilíbrio, confirme também a ordem de "
+                           "integração das variáveis e experimente outros termos determinísticos: o teste de Johansen é sensível a essas escolhas, "
+                           "sobretudo em amostras curtas.", acc))
+        else:
+            p1 += (" O teste indica tantas relações como variáveis, o que equivale a dizer que todas as variáveis são estacionárias: nesse caso, "
+                   "não há tendências estocásticas comuns a modelar e o VAR em nível é o modelo adequado.")
+            qual.append(_q("info", "Variáveis estacionárias",
+                           "Com posto completo, o VEC reduz-se a um VAR em nível. Confirme a estacionaridade de cada variável no método Raiz unitária.",
+                           {"rotulo": "Estimar um VAR em nível", "passos": [{"tipo": "sel", "metodo": "var", "valores": {"variaveis": list(variaveis)}}]}))
+        seccoes.append({"titulo": "Cointegração", "paragrafos": [p1]})
+        _qual_integracao(info, dvs, qual)
+        return {"sintese": _sintese(qual, "A análise"), "seccoes": seccoes, "qualidade": qual}
+    if not info.get("auto", True):
+        p1 += f" O modelo foi estimado com {r} {'relação' if r == 1 else 'relações'}, número fixado pelo utilizador."
+    seccoes.append({"titulo": "Cointegração", "paragrafos": [p1]})
+    beta, pb, alpha, pa = info["beta"], info["pb"], info["alpha"], info["pa"]
+    y0 = variaveis[0]
+    eq = f"{dvs[y0]['nome']} = "
+    for j, v in enumerate(variaveis[1:]):
+        c = -float(beta[j + 1, 0])
+        eq += (f"{'−' if c < 0 else ''}{_t(abs(c), 3)} × {dvs[v]['nome']}" if j == 0 else
+               f" {'−' if c < 0 else '+'} {_t(abs(c), 3)} × {dvs[v]['nome']}")
+    dcc = info.get("dcc")
+    if dcc is not None and info["det"] == "ci":
+        c0 = -float(dcc[0, 0])
+        eq += f" {'+' if c0 >= 0 else '−'} {_t(abs(c0), 3)}"
+    p2 = f"Normalizada {_com('em', dvs[y0]['nome'])}, a relação de longo prazo estimada é: {eq}. "
+    logs = all(dvs[v].get("tipo") == "log" for v in variaveis)
+    sig_v = [v for i, v in enumerate(variaveis[1:], start=1) if pb[i, 0] < 0.05]
+    nsig_v = [v for i, v in enumerate(variaveis[1:], start=1) if pb[i, 0] >= 0.05]
+    if logs and len(variaveis) >= 2:
+        v1 = variaveis[1]
+        c1 = -float(beta[1, 0])
+        p2 += (f"Como as variáveis estão em logaritmo, os coeficientes são elasticidades de longo prazo: um aumento de 1% em "
+               f"{dvs[v1]['base_nome'] if dvs[v1].get('base_nome') else dvs[v1]['nome']} associa-se, no equilíbrio, a uma variação de "
+               f"{_t(c1, 2)}% em {dvs[y0]['base_nome'] if dvs[y0].get('base_nome') else dvs[y0]['nome']}. ")
+    if sig_v:
+        p2 += (f"O coeficiente {_com('de', dvs[sig_v[0]]['nome'])} é significativo a 5%" if len(sig_v) == 1 else
+               f"Os coeficientes {_com('de', _lista([dvs[v]['nome'] for v in sig_v]))} são significativos a 5%")
+        p2 += ((f"; o {_com('de', dvs[nsig_v[0]]['nome'])} não o é." if len(nsig_v) == 1 else
+                f"; os {_com('de', _lista([dvs[v]['nome'] for v in nsig_v]))} não o são.") if nsig_v else ".")
+    elif nsig_v:
+        p2 += "Nenhum dos coeficientes da relação é significativo a 5%, pelo que a relação de longo prazo está mal determinada."
+    if r > 1:
+        p2 += (f" Com {r} relações, cada vector só é identificado pela normalização escolhida (a identidade nas primeiras linhas), e a sua "
+               "interpretação económica exige restrições adicionais.")
+    a0, pa0 = float(alpha[0, 0]), float(pa[0, 0])
+    p3 = f"O coeficiente de ajustamento da equação {_com('de', dvs[y0]['nome'])}, α = {_t(a0, 3)} ({_tp(pa0)}), "
+    if a0 < 0 and pa0 < 0.05:
+        p3 += (f"é negativo e significativo: quando {dvs[y0]['nome']} está acima do equilíbrio, tende a descer no período seguinte, corrigindo "
+               f"cerca de {_t(min(100, 100 * abs(a0)), 0)}% do desvio por período")
+        if -1 < a0 < 0:
+            hl = math.log(0.5) / math.log(1 + a0)
+            p3 += f"; metade de um desvio dissipa-se em cerca de {_t(hl, 1)} {pl}"
+        p3 += ". É este mecanismo de correcção do erro que mantém a relação de longo prazo."
+    elif a0 > 0 and pa0 < 0.05:
+        p3 += ("é positivo e significativo: em vez de corrigir os desvios, a variável afasta-se ainda mais do equilíbrio, o que contraria a lógica "
+               "de um mecanismo de correcção do erro.")
+    else:
+        p3 += (f"não é significativo: {dvs[y0]['nome']} não reage aos desvios face ao equilíbrio, ou seja, é fracamente exógena; o ajustamento, "
+               "se existir, faz-se pelas outras variáveis.")
+    outros = []
+    for i, v in enumerate(variaveis[1:], start=1):
+        ai, pi = float(alpha[i, 0]), float(pa[i, 0])
+        if pi < 0.05:
+            outros.append(f"{dvs[v]['nome']} também participa no ajustamento (α = {_t(ai, 3)}, {_tp(pi)})")
+    if outros:
+        p3 += " Além disso, " + _lista_pv(outros) + "."
+    seccoes.append({"titulo": "Equilíbrio de longo prazo e ajustamento", "paragrafos": [p2, p3]})
+    g = info.get("granger") or {}
+    sig = [(c, e, pv) for (c, e), pv in g.items() if pv is not None and pv < 0.05]
+    if g:
+        if sig:
+            p4 = ("No VEC, os testes de causalidade de Granger, que combinam os desfasamentos de curto prazo com o termo de correcção do erro, "
+                  "indicam que " + _lista([f"{dvs[c]['nome']} ajuda a prever {dvs[e]['nome']} ({_tp(pv)})" for c, e, pv in sig[:5]]) + ".")
+        else:
+            p4 = "No VEC, nenhuma variável ajuda significativamente a prever as outras a 5%, segundo os testes de causalidade de Granger."
+        seccoes.append({"titulo": "Causalidade de Granger", "paragrafos": [p4 + " Causalidade de Granger significa capacidade de previsão, "
+                                                                          "e não causalidade em sentido económico."]})
+    if a0 > 0 and pa0 < 0.05:
+        qual.append(_q("problema", "Ajustamento com o sinal errado",
+                       f"O coeficiente de ajustamento da primeira variável é positivo e significativo. As causas habituais são uma ordem das "
+                       "variáveis que normaliza a relação na variável errada (a que não se ajusta), termos determinísticos mal escolhidos ou "
+                       "uma relação de cointegração espúria. Experimente pôr primeiro a variável que a teoria espera que se ajuste."))
+    if r_tr != r_me:
+        qual.append(_q("info", "Testes de Johansen divergentes",
+                       f"O traço indica {r_tr} e o máximo valor próprio {r_me} relações. Os dois testes divergem com frequência, sobretudo em "
+                       "amostras curtas; confirme se as conclusões resistem ao outro número de relações."))
+    _qual_integracao(info, dvs, qual)
+    wp = info.get("portmanteau_p")
+    if wp is not None and wp < 0.05:
+        qual.append(_q("atencao", "Autocorrelação nos resíduos",
+                       f"O teste de Portmanteau rejeita a ausência de autocorrelação nos resíduos ({_tp(wp)}). Os testes de Johansen supõem "
+                       "resíduos sem autocorrelação: acrescente desfasamentos, se a amostra o permitir.",
+                       {"rotulo": "Permitir mais desfasamentos",
+                        "passos": [{"tipo": "sel", "metodo": "vec", "valores": {"max_lags": str(info["kd"] + 2), "criterio": "aic"}}]}))
+    if info["n"] < 50:
+        qual.append(_q("atencao", "Amostra curta para Johansen",
+                       f"Com {info['n']} observações, os testes de Johansen têm pouca potência e tendem a sobrestimar o número de relações. "
+                       "Leia os resultados com prudência e confronte-os com a teoria económica."))
+    np_ = info.get("normalidade_p")
+    if np_ is not None and np_ < 0.05:
+        qual.append(_q("info", "Resíduos não normais",
+                       f"Os resíduos não seguem a normal multivariada ({_tp(np_)}). A máxima verosimilhança de Johansen continua consistente, mas "
+                       "os valores críticos e os intervalos de previsão podem estar mal calibrados; quebras de regime são a causa habitual."))
+    return {"sintese": _sintese(qual, "O modelo"), "seccoes": seccoes, "qualidade": qual}
+
+
+def _qual_integracao(info, dvs, qual):
+    integ = info.get("integ") or {}
+    i0 = [v for v, o in integ.items() if o == 0]
+    i2 = [v for v, o in integ.items() if o is not None and o >= 2]
+    if i0:
+        qual.append(_q("atencao", "Variáveis estacionárias no sistema",
+                       f"{_cap(_lista([dvs[v]['nome'] for v in i0]))} {'parece' if len(i0) == 1 else 'parecem'} estacionária{'s' if len(i0) > 1 else ''} "
+                       "(I(0)) pelos testes ADF e KPSS. O teste de Johansen supõe variáveis I(1): uma variável estacionária cria, por si só, uma "
+                       "«relação de cointegração» trivial e inflaciona o número de relações encontradas."))
+    if i2:
+        qual.append(_q("problema", "Variáveis integradas de ordem 2",
+                       f"{_cap(_lista([dvs[v]['nome'] for v in i2]))} {'parece' if len(i2) == 1 else 'parecem'} I(2). O VEC habitual supõe variáveis "
+                       "I(1); com variáveis I(2), use-as em diferenças ou em taxas de crescimento antes de testar a cointegração."))
+
+
+# ------------------------------------------------------------------- ARCH
+def _leitura_arch(meta, df, variavel, info):
+    dv = _dv(meta, variavel)
+    u = dv["unidade"]
+    seccoes, qual = [], []
+    rot_m = info["rotulo"]
+    _, pl = _palavras_freq(info.get("freq"))
+    p1 = (f"O modelo {rot_m} descreve a volatilidade {_com('de', dv['nome'])}: em vez de supor uma variância constante, deixa-a mudar ao longo do "
+          "tempo em função dos choques passados"
+          + (" (os termos ARCH). " if info["modelo"] == "arch" else " (termo ARCH) e da própria volatilidade passada (termo GARCH). ")
+          + "É o modelo habitual para séries financeiras e de preços, em que períodos calmos alternam com períodos turbulentos, um fenómeno "
+          "conhecido como agrupamento da volatilidade. ")
+    lmp = info["lm_p"]
+    p1 += (f"O teste ARCH-LM de Engle aos resíduos da equação da média, com {info['L']} desfasamentos, rejeita a homocedasticidade condicional "
+           f"({_tp(lmp)}): há efeitos ARCH, o que justifica o modelo." if lmp < 0.05 else
+           f"O teste ARCH-LM de Engle aos resíduos da equação da média, com {info['L']} desfasamentos, não rejeita a homocedasticidade condicional "
+           f"({_tp(lmp)}): a evidência de efeitos ARCH é fraca, e o modelo pode ser desnecessário.")
+    c, p = info["coef"], info["p"]
+    pers = info["pers"]
+    if info["modelo"] == "arch":
+        soma = sum(v for kk, v in c.items() if kk.startswith("α"))
+        p2 = (f"A soma dos coeficientes ARCH é de {_t(soma, 3)}: mede quanto da variância de um período se transmite, através dos choques "
+              "recentes, ao período seguinte. ")
+    else:
+        a, b = c.get("α"), c.get("β")
+        p2 = (f"O coeficiente ARCH, α = {_t(a, 3)} ({_tp(p.get('α'))}), mede a reacção da volatilidade às notícias do período anterior; o "
+              f"coeficiente GARCH, β = {_t(b, 3)} ({_tp(p.get('β'))}), mede a sua persistência. ")
+    p2 += f"A persistência total é de {_t(pers, 3)}"
+    if pers >= 0.99:
+        p2 += (": a volatilidade está muito perto de ser integrada (IGARCH), ou seja, os choques quase não se dissipam e a variância de longo "
+               "prazo fica mal definida. ")
+    elif info.get("meia_vida"):
+        p2 += (f": um choque leva cerca de {_t(info['meia_vida'], 1)} {pl} a perder metade do seu efeito sobre a variância"
+               + (", uma volatilidade muito persistente. " if pers >= 0.9 else ". "))
+    else:
+        p2 += ". "
+    if info["modelo"] == "gjr":
+        g, pg = c.get("γ"), p.get("γ")
+        if g is not None and pg is not None and pg < 0.05 and g > 0:
+            p2 += (f"O coeficiente de assimetria, γ = {_t(g, 3)} ({_tp(pg)}), é positivo e significativo: os choques negativos aumentam mais a "
+                   "volatilidade do que os positivos da mesma dimensão, o chamado efeito de alavanca. ")
+        else:
+            p2 += (f"O coeficiente de assimetria, γ = {_t(g, 3)} ({_tp(pg)}), não indica uma diferença significativa entre o efeito dos choques "
+                   "negativos e o dos positivos. ")
+    if info["dist"] == "t" and c.get("ν") is not None:
+        nu = c["ν"]
+        p2 += (f"Os graus de liberdade da distribuição t, ν = {_t(nu, 1)}, "
+               + ("indicam caudas muito pesadas: choques extremos são bem mais frequentes do que a normal prevê." if nu < 10 else
+                  "indicam caudas apenas ligeiramente mais pesadas do que as da normal."))
+    seccoes.append({"titulo": "Modelo e persistência da volatilidade", "paragrafos": [p1, p2]})
+    p3 = f"No último período da amostra, o desvio-padrão condicional estimado é de {_tdif(info['sig_ult'], u)}"
+    if info.get("var_lp"):
+        slp = math.sqrt(info["var_lp"])
+        p3 += (f", {'acima' if info['sig_ult'] > slp else 'abaixo'} do nível de longo prazo de {_tdif(slp, u)}. A previsão para {info['periodo']} "
+               f"é de {_tdif(info['prev_sig'], u)}: a volatilidade converge para o nível de longo prazo a um ritmo dado pela persistência.")
+    else:
+        p3 += f". A previsão para {info['periodo']} é de {_tdif(info['prev_sig'], u)}."
+    p3 += (" Estas previsões são úteis para medir o risco, por exemplo no cálculo do valor em risco ou de intervalos de previsão que alargam "
+           "nos períodos turbulentos e estreitam nos calmos.")
+    seccoes.append({"titulo": "Volatilidade actual e prevista", "paragrafos": [p3]})
+    if info.get("nivel"):
+        qual.append(_q("problema", "Modelar os rendimentos, não os níveis",
+                       f"{_cap(dv['nome'])} é uma série em nível, com tendência. Os modelos ARCH aplicam-se a séries estacionárias, como as taxas "
+                       "de variação ou os rendimentos logarítmicos: num nível com tendência, a «volatilidade» estimada mistura a tendência com o "
+                       "risco. Use o crescimento logarítmico (Δln × 100).",
+                       {"rotulo": "Estimar sobre o crescimento logarítmico",
+                        "passos": [{"tipo": "transf", "metodo": "arch", "variaveis": {info["orig"]: "dlog"}}]}))
+    if lmp >= 0.05:
+        qual.append(_q("atencao", "Sem efeitos ARCH significativos",
+                       "O teste ARCH-LM não encontra heterocedasticidade condicional. Os parâmetros do modelo de volatilidade ficam mal "
+                       "determinados, e uma variância constante pode bastar. Em dados anuais ou trimestrais, isto é frequente: o agrupamento "
+                       "da volatilidade é sobretudo um fenómeno de dados diários, semanais ou mensais."))
+    if info["lb_z2_p"] < 0.05:
+        acc = None
+        if info["modelo"] == "arch":
+            acc = {"rotulo": "Estimar um GARCH(1,1)", "passos": [{"tipo": "sel", "metodo": "arch", "valores": {"modelo": "garch"}}]}
+        qual.append(_q("atencao", "Volatilidade por explicar",
+                       f"Os resíduos padronizados ao quadrado ainda têm autocorrelação ({_tp(info['lb_z2_p'])}): o modelo não absorve todo o "
+                       "agrupamento da volatilidade. " + ("Um GARCH(1,1) capta a persistência com menos parâmetros do que um ARCH de ordem alta."
+                                                          if acc else "Experimente a versão assimétrica (GJR) ou a distribuição t."), acc))
+    if info["lb_z_p"] < 0.05 and info["media"] != "ar1":
+        qual.append(_q("info", "Dinâmica na média",
+                       f"Os resíduos padronizados têm autocorrelação ({_tp(info['lb_z_p'])}): a equação da média deixa dinâmica por explicar.",
+                       {"rotulo": "Usar uma média AR(1)", "passos": [{"tipo": "sel", "metodo": "arch", "valores": {"media": "ar1"}}]}))
+    if info["jb_p"] < 0.05 and info["dist"] == "normal":
+        qual.append(_q("info", "Caudas pesadas",
+                       f"Os resíduos padronizados não seguem a normal ({_tp(info['jb_p'])}). As estimativas continuam consistentes (os erros-padrão "
+                       "são robustos), mas a distribuição t de Student descreve melhor a frequência dos choques extremos.",
+                       {"rotulo": "Usar a distribuição t", "passos": [{"tipo": "sel", "metodo": "arch", "valores": {"distribuicao": "t"}}]}))
+    if info["n"] < 100:
+        qual.append(_q("atencao", "Amostra curta para um modelo de volatilidade",
+                       f"Com {info['n']} observações, os parâmetros da equação da variância são estimados com pouca precisão; a literatura "
+                       "recomenda várias centenas de observações. Use os resultados como indicação."))
+    if not info.get("convergiu", True):
+        qual.append(_q("atencao", "Convergência não confirmada",
+                       "O optimizador não confirmou a convergência. Simplifique o modelo (ARCH de ordem 1, distribuição normal) e compare."))
+    return {"sintese": _sintese(qual, "O modelo"), "seccoes": seccoes, "qualidade": qual}
+
+
+# ---------------------------------------------------------- logit e probit
+def _leitura_binario(meta, df, y, xs, info):
+    dvy = _dv(meta, y)
+    dvs = {x: _dv(meta, x) for x in xs}
+    seccoes, qual = [], []
+    ev = info["evento"]
+    if ev:
+        evento_txt = f"{dvy['nome']} ser {ev['txt']} {_tu(ev['valor'], dvy['unidade'])}"
+    else:
+        evento_txt = f"{dvy['nome']} ser igual a 1"
+    modelo = info["modelo"]
+    n, n1 = info["n"], info["n1"]
+    p1 = (f"O modelo {'logit (regressão logística)' if modelo == 'logit' else 'probit'} estima a probabilidade de {evento_txt}, um acontecimento "
+          f"que se verificou em {n1} das {n} observações ({_t(100 * n1 / n, 1)}%). Ao contrário da regressão linear, que aplicada a uma variável "
+          "binária (o modelo de probabilidade linear) pode dar probabilidades abaixo de 0 ou acima de 1, o "
+          + ("logit passa a combinação das variáveis explicativas pela função logística" if modelo == "logit" else
+             "probit passa a combinação das variáveis explicativas pela função de distribuição da normal")
+          + ", uma curva em forma de S que mantém as probabilidades entre 0 e 1. Por isso, o efeito de cada variável sobre a probabilidade não é "
+          "constante: é maior quando a probabilidade está perto de 50% e menor nos extremos.")
+    seccoes.append({"titulo": "Modelo", "paragrafos": [p1]})
+    frases, nsig = [], []
+    for x in xs:
+        ame, pme = info["ame"][x]
+        if pme < 0.05:
+            esc = 0
+            while abs(100 * ame) * 10 ** esc < 0.1 and esc < 9:
+                esc += 1
+            unid = "uma unidade" if esc == 0 else f"{_t(10 ** esc, 0)} unidades"
+            f_ = (f"um aumento de {unid} em {dvs[x]['nome']} {'aumenta' if ame > 0 else 'reduz'} a probabilidade do evento em "
+                  f"{_t(abs(100 * ame) * 10 ** esc, 1)} pontos percentuais, em média ({_tp(pme)})")
+            if info.get("or") and x in info["or"] and info.get("coef_x"):
+                orx = _exp(info["coef_x"][x] * 10 ** esc)
+                if orx is not None:
+                    f_ += f", e multiplica as chances do evento por {_t(orx, 3)}"
+            frases.append(f_)
+        else:
+            nsig.append(dvs[x]["nome"])
+    if frases:
+        p2 = "Pelos efeitos marginais médios, " + _lista_pv(frases) + "."
+        if nsig:
+            p2 += f" O efeito {_com('de', _lista(nsig))} não é significativo a 5%."
+    else:
+        p2 = "Nenhuma das variáveis explicativas tem um efeito significativo a 5% sobre a probabilidade do evento."
+    p2 += (" Os coeficientes da tabela principal não se lêem directamente como variações de probabilidade: medem efeitos sobre "
+           + ("o logaritmo das chances; " if modelo == "logit" else "um índice latente; ")
+           + "o seu sinal indica a direcção do efeito, e os efeitos marginais dão a magnitude.")
+    seccoes.append({"titulo": "Efeitos das variáveis", "paragrafos": [p2]})
+    ps = info["pseudo"]
+    if info.get("separacao"):
+        seccoes.append({"titulo": "Qualidade do ajustamento", "paragrafos": [
+            f"O ajustamento parece quase perfeito (pseudo-R² de {_t(ps, 3)} e {_t(100 * info['acc'], 1)}% de observações bem classificadas), mas "
+            "isso resulta da separação (quase) perfeita descrita abaixo e não de um bom modelo: quando uma combinação das variáveis explicativas "
+            "determina o evento sem erro, os coeficientes deixam de ter significado."]})
+    p3 = (f"O pseudo-R² de McFadden é de {_t(ps, 3)}. "
+          + ("Não se compara com o R² da regressão linear: valores entre 0,2 e 0,4 já indicam um ajustamento muito bom (McFadden, 1979). "
+             if ps < 0.4 else "É um valor elevado: acima de 0,4, o ajustamento é excelente pelos padrões habituais para modelos de escolha binária. ")
+          + f"O teste de razão de verosimilhanças {'rejeita' if info['lr_p'] < 0.05 else 'não rejeita'} que todas as variáveis explicativas sejam "
+          f"irrelevantes ({_tp(info['lr_p'])}). Com o limiar de 0,5, o modelo classifica correctamente {_t(100 * info['acc'], 1)}% das observações, "
+          f"com uma sensibilidade de {_t(100 * info['sens'], 1)}% (eventos bem identificados) e uma especificidade de {_t(100 * info['espec'], 1)}% "
+          "(não eventos bem identificados).")
+    auc = info.get("auc")
+    if auc is not None:
+        cl = ("excepcional" if auc >= 0.9 else "excelente" if auc >= 0.8 else "aceitável" if auc >= 0.7 else "fraco")
+        p3 += (f" A área sob a curva ROC, de {_t(auc, 3)}, mede a capacidade de ordenar as observações pela probabilidade do evento sem depender "
+               f"do limiar: é um poder discriminante {cl}, segundo a escala de Hosmer e Lemeshow.")
+    if not info.get("separacao"):
+        seccoes.append({"titulo": "Qualidade do ajustamento", "paragrafos": [p3]})
+    if info.get("separacao"):
+        qual.append(_q("problema", "Separação (quase) perfeita",
+                       "Algumas probabilidades estimadas estão praticamente em 0 ou em 1: uma variável explicativa, ou uma combinação delas, separa "
+                       "quase sem erro as observações com e sem evento. Nessa situação, os coeficientes e os erros-padrão perdem significado. Retire "
+                       "a variável responsável, agrupe categorias ou junte mais dados."))
+    epv = min(n1, n - n1) / max(1, info["k"])
+    if epv < 10:
+        qual.append(_q("atencao", "Poucos eventos por variável",
+                       f"Há {_t(epv, 1)} eventos (da classe menos frequente) por variável explicativa, abaixo da regra prática de 10 (Peduzzi e "
+                       "colegas, 1996). Com tão poucos casos, os coeficientes tendem a ser exagerados e os intervalos pouco fiáveis. Reduza o número "
+                       "de variáveis ou junte mais observações."))
+    vif = {x: v for x, v in (info.get("vif") or {}).items() if v is not None and v > 10}
+    if vif:
+        pior = max(vif, key=vif.get)
+        qual.append(_q("atencao", "Multicolinearidade",
+                       f"{_cap(_lista([dvs[x]['nome'] for x in vif]))} {'tem' if len(vif) == 1 else 'têm'} factores de inflação da variância acima de 10 "
+                       f"(o mais alto, {_com('de', dvs[pior]['nome'])}, é de {_t(vif[pior], 1)}): as variáveis explicativas estão tão relacionadas entre si "
+                       "que o modelo não consegue separar os seus efeitos, e os erros-padrão ficam inflacionados. Retire uma das variáveis redundantes "
+                       "ou combine-as num rácio."))
+    if info["hl_p"] < 0.05:
+        qual.append(_q("atencao", "Ajustamento deficiente por grupos",
+                       f"O teste de Hosmer-Lemeshow rejeita o ajustamento ({_tp(info['hl_p'])}): em alguns grupos de probabilidade, os eventos "
+                       "observados afastam-se dos previstos. As causas habituais são relações não lineares (experimente logaritmos ou quadrados das "
+                       "variáveis) ou variáveis relevantes omitidas."))
+    base = max(n1, n - n1) / n
+    if info["acc"] <= base + 0.01:
+        qual.append(_q("info", "Classificação sem ganho sobre a regra trivial",
+                       f"Prever sempre a classe mais frequente acertaria em {_t(100 * base, 1)}% dos casos, tanto quanto o modelo com o limiar de 0,5. "
+                       "Com eventos raros, o limiar de 0,5 é pouco adequado: a área sob a curva ROC é uma medida mais informativa."))
+    if info.get("tempo"):
+        qual.append(_q("info", "Dados temporais",
+                       "Com séries temporais, os eventos tendem a agrupar-se no tempo (por exemplo, recessões que duram vários períodos), o que viola "
+                       "a independência das observações suposta pelo modelo: os erros-padrão podem ser demasiado optimistas. Use desfasamentos das "
+                       "variáveis explicativas, que também evitam usar informação contemporânea do evento."))
     return {"sintese": _sintese(qual, "O modelo"), "seccoes": seccoes, "qualidade": qual}
 
 
@@ -3702,7 +5948,9 @@ def combinar(nome, base, parte, variaveis=None, agregacao="media", fonte=None, u
 FUNCOES = {"carregar_csv": carregar_csv, "combinar": combinar, "resumo": resumo, "resumo_ia": resumo_ia, "transformar": transformar,
            "preparar": preparar, "criar_especial": criar_especial, "exportar_csv": exportar_csv,
            "definir_fonte": definir_fonte, "descrever": descrever, "inferencia": inferencia, "mqo": mqo,
-           "raiz_unitaria": raiz_unitaria, "arima": arima, "var": var, "definir_contexto": definir_contexto}
+           "raiz_unitaria": raiz_unitaria, "arima": arima, "var": var, "medias_moveis": medias_moveis,
+           "alisamento": alisamento, "comparar_previsoes": comparar_previsoes, "vec": vec, "arch": arch,
+           "binario": binario, "dados_dashboard": dados_dashboard, "definir_contexto": definir_contexto}
 
 TRADUCOES = [("ConvergenceWarning", "A optimização não convergiu totalmente: confirme os resultados com outra especificação.")]
 
