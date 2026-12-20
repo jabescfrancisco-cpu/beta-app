@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beta · Data Kapital</title>
-<meta name="claude:search" content="Beta, a aplicação de estimação econométrica da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais: estatística descritiva com matriz de correlação, testes de hipóteses, regressão, raiz unitária, ARIMA e VAR. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e um relatório em Word com as tabelas em anexo no formato APA.">
+<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. Reúne análise de dados (estatística descritiva e testes de hipóteses), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial simples, de Holt e de Holt-Winters, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, logit e probit, raiz unitária, VAR com causalidade de Granger, VEC e ARCH/GARCH). Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema, manuais de apoio em PDF, gráficos exportáveis para Excel e um relatório em Word com as tabelas em anexo no formato APA.">
 <link rel="icon" href="assets/beta-emblema.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -14,7 +14,7 @@
   <div class="topo-in">
     <div class="marca-beta">
       <svg class="emblema" viewBox="-323 -796 1120 1120" aria-hidden="true" focusable="false"><circle cx="237" cy="-236" r="560"/><path transform="translate(-6 0) scale(1,-1)" d="M-9 -127 128 368Q141 416 155.5 454.5Q170 493 193.0 536.5Q216 580 243.0 609.5Q270 639 309.0 658.5Q348 678 393 678Q440 678 477.0 653.5Q514 629 514 577Q514 520 474.5 469.0Q435 418 386 396V395Q419 392 446.5 362.5Q474 333 474 284Q474 215 421.0 136.5Q368 58 297 19Q244 -11 173 -11Q144 -11 107 6L69 -127Q55 -176 38 -205H-40Q-24 -181 -9 -127ZM233 477 119 45Q119 29 132.5 18.5Q146 8 167 8Q249 8 317.0 110.0Q385 212 385 317Q385 376 345 376Q336 376 319.5 372.0Q303 368 295 368Q282 368 273.5 374.5Q265 381 265 390Q265 414 309 414Q312 414 328.0 411.0Q344 408 352 408Q383 408 412.5 464.0Q442 520 442 566Q442 619 424.0 638.0Q406 657 375 657Q325 657 288.5 604.0Q252 551 233 477Z"/></svg>
-      <div class="marca-texto"><p class="nome-app">Beta</p><p class="nome-sub">Estimação econométrica</p></div>
+      <div class="marca-texto"><p class="nome-app">Beta</p><p class="nome-sub" lang="en">We measure it!</p></div>
     </div>
     <span class="topo-sep" aria-hidden="true"></span>
     <img class="logo-dk" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
@@ -100,16 +100,16 @@
 
   <section id="pAnalise" class="painel p-analise" aria-labelledby="tAnalise" tabindex="-1">
     <h2 id="tAnalise" class="oculto">Análise</h2>
-    <div id="metodos" class="ciclo" role="tablist" aria-label="Ciclo de análise">
-      <button type="button" role="tab" data-metodo="explorar" aria-controls="fMetodo" aria-selected="true"><span class="passo">1</span>Descritiva</button>
-      <button type="button" role="tab" data-metodo="inferencia" aria-controls="fMetodo" aria-selected="false" tabindex="-1"><span class="passo">2</span>Inferência</button>
-      <button type="button" role="tab" data-metodo="raiz" aria-controls="fMetodo" aria-selected="false" tabindex="-1"><span class="passo">3</span>Raiz unitária</button>
-      <button type="button" role="tab" data-metodo="mqo" aria-controls="fMetodo" aria-selected="false" tabindex="-1"><span class="passo">4</span>Regressão</button>
-      <button type="button" role="tab" data-metodo="arima" aria-controls="fMetodo" aria-selected="false" tabindex="-1"><span class="passo">5</span>ARIMA</button>
-      <button type="button" role="tab" data-metodo="var" aria-controls="fMetodo" aria-selected="false" tabindex="-1"><span class="passo">6</span>VAR</button>
-      <button type="button" role="tab" data-metodo="relatorio" aria-controls="fMetodo" aria-selected="false" tabindex="-1"><span class="passo">7</span>Relatório</button>
+    <div id="seccoes" class="seccoes" role="tablist" aria-label="Secções do Beta">
+      <button type="button" role="tab" data-seccao="dados" aria-selected="true">Análise de dados</button>
+      <button type="button" role="tab" data-seccao="dashboard" aria-selected="false" tabindex="-1">Dashboards</button>
+      <button type="button" role="tab" data-seccao="previsao" aria-selected="false" tabindex="-1">Previsão</button>
+      <button type="button" role="tab" data-seccao="modelos" aria-selected="false" tabindex="-1">Modelos econométricos</button>
+      <button type="button" role="tab" data-seccao="relatorio" aria-selected="false" tabindex="-1">Relatório</button>
     </div>
+    <div id="metodos" class="metodos" role="tablist" aria-label="Métodos da secção"></div>
     <form id="fMetodo" class="formulario" role="tabpanel" aria-label="Opções do método" novalidate></form>
+    <div id="dashboard" class="dashboard" aria-live="polite"></div>
     <div id="avisos" class="avisos" aria-live="polite"></div>
     <div id="resultado" class="resultado">
       <p class="vazio-res">A preparar os dados…</p>
@@ -150,7 +150,7 @@
 <footer class="rodape">
   <img class="logo-rodape logo-claro" src="assets/dk-logo-claro.png" alt="Data Kapital" width="330" height="158">
   <img class="logo-rodape logo-escuro" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
-  <p>Beta, versão 0.4.1 (pré-visualização). Os cálculos correm neste navegador e os dados não saem dele. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
+  <p>Beta, versão 0.5.0 (pré-visualização). Os cálculos correm neste navegador e os dados não saem dele. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
   <p class="assinatura"><em>We measure it!</em></p>
 </footer>
 <script type="module" src="js/app.js"></script>

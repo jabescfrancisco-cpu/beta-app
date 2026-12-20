@@ -1,6 +1,6 @@
 # Beta · Data Kapital — site para o GitHub Pages
 
-Esta pasta é o site completo do Beta 0.4.1: a página (`index.html`), os estilos, os dados de Angola,
+Esta pasta é o site completo do Beta 0.5.0: a página (`index.html`), os estilos, os dados de Angola,
 o motor de cálculo e uma cópia própria do ambiente de cálculo (pasta `pyodide/`), para o site não depender
 de servidores externos. Os cálculos correm no navegador de quem visita; os dados não saem dele.
 
