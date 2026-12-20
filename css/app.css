@@ -4,7 +4,7 @@
    COR: faixa verde-noite (#0F2624, a do logótipo) com o β em menta; área de trabalho clara; verde-petróleo para a acção,
         laranja para a atenção, vermelho só para problemas. Tema escuro segundo o site da DK.
    LETRA: Calibri, com a Carlito (métrica idêntica, licença SIL OFL) servida com a app para quem não a tem.
-   ESTRUTURA: numeração só no ciclo de análise; filetes de cor só na gravidade da qualidade da amostra. */
+   ESTRUTURA: sem numeração nas secções; filetes de cor só na gravidade da qualidade da amostra. */
 
 @font-face { font-family: "Carlito"; font-style: normal; font-weight: 400; font-display: swap; src: url(../assets/fontes/carlito-latin-400-normal.woff2) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -236,32 +236,40 @@ legend { font-size: 14.5px; font-weight: 700; color: var(--tinta2); margin-botto
 .linha-dummy select { min-height: 38px; padding: 6px 8px; font-size: 15px; }
 .rodape-dados { margin-top: 6px; }
 
-/* ------------------------------------------------------ ciclo de análise */
-/* O ciclo da análise: sete passos ligados por um traço, que fica verde-petróleo à medida que os passos são feitos. */
-.ciclo { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: -4px 0 18px; border-bottom: 1px solid var(--linha); }
-.ciclo [role=tab] { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 66px; padding: 6px 2px 10px;
-  border: 0; border-bottom: 3px solid transparent; background: none; font: 700 14.5px/1.2 var(--letra); color: var(--tinta2); text-align: center; cursor: pointer; }
-.ciclo [role=tab]::before { content: ""; position: absolute; top: 19px; left: calc(-50% + 19px); right: calc(50% + 19px); height: 2px; border-radius: 2px; background: var(--linha); }
-.ciclo [role=tab]:first-child::before { display: none; }
-.ciclo [data-feito]::before, .ciclo [aria-selected=true]::before { background: color-mix(in srgb, var(--petroleo) 60%, var(--linha)); }
-.ciclo .passo { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--linha-forte);
-  background: var(--folha); font-size: 13.5px; color: var(--tinta2); }
+/* ------------------------------------------------------ secções e métodos */
+/* Primeira camada: as cinco secções do Beta, como separadores sublinhados a verde-petróleo.
+   Segunda camada: os métodos da secção, como pastilhas. Um ponto e um visto marcam o que já foi feito. */
+.seccoes { display: flex; gap: 2px; margin: -6px 0 14px; border-bottom: 1px solid var(--linha); overflow-x: auto; scrollbar-width: none; }
+.seccoes::-webkit-scrollbar { display: none; }
+.seccoes [role=tab] { position: relative; flex: none; padding: 12px 14px 11px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent;
+  background: none; font: 700 15.5px/1.2 var(--letra); color: var(--tinta2); white-space: nowrap; cursor: pointer; }
+.seccoes [role=tab]:hover { color: var(--tinta); }
+.seccoes [aria-selected=true] { color: var(--tinta); border-bottom-color: var(--petroleo); }
+.seccoes [data-feito]::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 2px 8px; border-radius: 50%;
+  background: var(--petroleo); vertical-align: middle; }
+.metodos { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 18px; }
+.metodos[hidden] { display: none; }
+.metodos [role=tab] { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--linha-forte);
+  border-radius: 999px; background: var(--folha); font: 600 14.5px/1.2 var(--letra); color: var(--tinta2); cursor: pointer; }
+.metodos [role=tab]:hover { border-color: var(--petroleo); color: var(--tinta); }
+.metodos [aria-selected=true] { background: var(--petroleo); border-color: var(--petroleo); color: var(--sobre-petroleo); }
+.metodos [data-feito]::before { content: "✓"; font-weight: 700; color: var(--petroleo-texto); }
+.metodos [data-feito][aria-selected=true]::before { color: var(--sobre-petroleo); }
+.metodos [data-indisponivel] { border-style: dashed; color: color-mix(in srgb, var(--tinta2) 55%, var(--folha)); }
+.metodos [data-indisponivel][aria-selected=true] { background: color-mix(in srgb, var(--tinta2) 18%, var(--folha)); border-color: var(--linha-forte); color: var(--tinta); }
 @media (max-width: 759.98px) {
-  .ciclo { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-  .ciclo [role=tab] { flex: none; flex-direction: row; gap: 8px; min-height: 50px; padding: 10px 10px 9px; font-size: 15px; }
-  .ciclo [role=tab]::before { display: none; }
-  .ciclo .passo { width: 24px; height: 24px; font-size: 13px; }
+  .seccoes [role=tab] { padding: 10px 11px 9px; font-size: 15px; }
+  .metodos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .metodos [role=tab] { flex: none; }
 }
-.ciclo [role=tab]:hover { color: var(--tinta); }
-.ciclo [role=tab]:hover .passo { border-color: var(--petroleo); }
-.ciclo [aria-selected=true] { color: var(--tinta); border-bottom-color: var(--petroleo); }
-.ciclo [aria-selected=true] .passo { background: var(--petroleo); border-color: var(--petroleo); color: var(--sobre-petroleo); }
-.ciclo [data-feito] .passo { border-color: var(--petroleo); color: var(--petroleo-texto); }
-.ciclo [data-feito][aria-selected=true] .passo { color: var(--sobre-petroleo); }
+.cabeca-metodo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; }
+.cabeca-metodo .ajuda-metodo { flex: 1 1 46ch; margin: 0; }
+.cabeca-metodo .manual { flex: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.cabeca-metodo .manual::before { content: ""; width: 12px; height: 15px; border: 1.6px solid currentColor; border-radius: 2px;
+  background: linear-gradient(currentColor, currentColor) 2px 4px / 6px 1.4px no-repeat, linear-gradient(currentColor, currentColor) 2px 7px / 6px 1.4px no-repeat,
+  linear-gradient(currentColor, currentColor) 2px 10px / 4px 1.4px no-repeat; }
+.parametros input { max-width: 9ch; }
 /* Passos que só se aplicam a séries temporais, num corte transversal ou num painel. */
-.ciclo [data-indisponivel] { color: color-mix(in srgb, var(--tinta2) 55%, var(--folha)); }
-.ciclo [data-indisponivel] .passo { border-style: dashed; background: none; color: inherit; }
-.ciclo [data-indisponivel][aria-selected=true] { border-bottom-color: var(--linha-forte); }
 .aviso-metodo { max-width: 74ch; padding: 12px 16px; border-left: 3px solid var(--laranja); border-radius: 0 8px 8px 0;
   background: color-mix(in srgb, var(--laranja) 9%, var(--folha)); font-size: 16px; }
 .aviso-metodo p { margin: 0; }
@@ -491,7 +499,6 @@ mark.nverif { background: color-mix(in srgb, var(--laranja) 24%, transparent); c
 @media (max-width: 600px) {
   table.quadro { font-size: 14px; }
   .quadro th, .quadro td { padding: 6px 8px; }
-  .ciclo [role=tab] { padding: 8px 8px; font-size: 15px; gap: 6px; }
   .metrica { flex-basis: 45%; }
   .sintese { font-size: 17px; }
   .l-sec p, .q-item p { font-size: 16px; }
@@ -519,3 +526,59 @@ mark.nverif { background: color-mix(in srgb, var(--laranja) 24%, transparent); c
 .j-vars input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--petroleo); }
 .j-vars small { grid-column: 2; color: var(--discreto); font-size: 13px; }
 .j-accoes { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ------------------------------------------------------------ dashboard */
+/* Cartões de indicadores com a cor da série, evolução com cursor partilhado e cartões de análise em grelha. */
+.dashboard { display: none; }
+body.em-dashboard .dashboard { display: block; margin-top: 4px; }
+body.em-dashboard #resultado { display: none; }
+.dash { display: grid; gap: 16px; }
+.dash-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.kpi { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 12px 14px 8px; border: 1px solid var(--linha); border-top: 3px solid var(--kpi-cor);
+  border-radius: 10px; background: var(--folha); font: inherit; color: var(--tinta); text-align: left; cursor: pointer; }
+.kpi:hover { border-color: var(--linha-forte); border-top-color: var(--kpi-cor); }
+.kpi[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--kpi-cor); }
+.kpi-nome { overflow: hidden; font-size: 13.5px; font-weight: 700; color: var(--tinta2); text-overflow: ellipsis; white-space: nowrap; }
+.kpi-valor { font-size: 23px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi-periodo, .kpi-var, .kpi-ext { font-size: 13px; color: var(--tinta2); }
+.kpi-var:empty, .kpi-periodo:empty { display: none; }
+.kpi-spark svg { display: block; width: 100%; height: 28px; overflow: visible; }
+.kpi-spark polyline { fill: none; stroke: var(--kpi-cor); stroke-width: 1.6; }
+.kpi-spark circle { fill: var(--kpi-cor); }
+.dash-cartao { min-width: 0; padding: 14px 16px 12px; border: 1px solid var(--linha); border-radius: 12px; background: var(--folha); }
+.dash-cartao > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 8px; }
+.dash-cartao h3 { margin: 0; font-size: 17px; }
+.dash-sub { flex: 1 1 40ch; margin: 0; font-size: 13.5px; color: var(--tinta2); }
+.dash-graf { position: relative; border-radius: 8px; touch-action: pan-y; }
+.dash-graf:focus-visible { outline: 2px solid var(--petroleo); outline-offset: 4px; }
+.dash-svg svg { display: block; width: 100%; height: auto; }
+.dash-cursor { stroke: var(--tinta2); stroke-width: 1; stroke-dasharray: 3 3; }
+.dash-dica { position: absolute; top: 6px; z-index: 2; display: grid; gap: 3px; min-width: 170px; max-width: 300px; padding: 8px 10px;
+  border: 1px solid var(--linha-forte); border-radius: 8px; background: var(--folha); box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); font-size: 13px; pointer-events: none; }
+.dash-dica[hidden] { display: none; }
+.dash-dica i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+.dash-legenda { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dash-leg { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 4px 11px; border: 1px solid var(--linha); border-radius: 999px;
+  background: none; font: inherit; font-size: 13.5px; color: var(--tinta); cursor: pointer; }
+.dash-leg::before { content: ""; width: 14px; height: 3px; border-radius: 2px; background: var(--kpi-cor); }
+.dash-leg[aria-pressed=true] { border-color: var(--kpi-cor); background: color-mix(in srgb, var(--kpi-cor) 10%, var(--folha)); }
+.dash-dupla { display: grid; gap: 16px; }
+@media (min-width: 1180px) { .dash-dupla { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dash-xy { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.dash-xy label { display: grid; gap: 2px; font-size: 13px; color: var(--tinta2); }
+.dash-xy select { min-height: 34px; max-width: 220px; }
+.dash-disp svg { display: block; width: 100%; height: auto; }
+.dash-disp circle.foco { fill: var(--c-contraste) !important; fill-opacity: 1; stroke: var(--folha); stroke-width: 2; }
+.dash-nota, .dash-fonte { margin: 6px 0 0; font-size: 13px; color: var(--tinta2); }
+.dash-cartao .figura .fig-titulo { display: none; }
+.dash-cartao .fig-rodape { display: none; }
+.dash-tab { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.dash-tab th, .dash-tab td { padding: 7px 10px; border-bottom: 1px solid var(--linha); text-align: right; white-space: nowrap; }
+.dash-tab th[scope=row], .dash-tab thead th:first-child { text-align: left; white-space: normal; font-weight: 600; }
+.dash-tab thead th { font-size: 13px; color: var(--tinta2); font-weight: 700; }
+.dash-tab td.sobe { color: var(--petroleo-texto); font-weight: 700; }
+.dash-tab td.desce { color: var(--laranja); font-weight: 700; }
+.dash-per { font-size: 12px; color: var(--tinta2); }
+.campos label.largo { grid-column: 1 / -1; }
+.campos textarea { width: 100%; min-height: 64px; padding: 9px 12px; border: 1px solid var(--linha-forte); border-radius: 8px; background: var(--folha);
+  font: inherit; color: var(--tinta); resize: vertical; }
