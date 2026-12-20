@@ -112,28 +112,22 @@ code, pre { font-family: var(--mono); }
 .vistas button { flex: 1; border: 0; background: none; min-height: 44px; border-radius: 10px; font: 700 15.5px var(--letra); color: var(--tinta2); cursor: pointer; }
 .vistas button[aria-pressed=true] { background: var(--petroleo); color: var(--sobre-petroleo); }
 @media (min-width: 1280px) {
-  .grelha { grid-template-columns: 300px minmax(0, 1fr) 372px; }
+  .grelha { grid-template-columns: 300px minmax(0, 1fr); }
   .vistas { display: none; }
   .p-analise { border-left: 1px solid var(--linha); border-right: 1px solid var(--linha); }
-  .p-dados, .p-copiloto { position: sticky; top: var(--alto-topo, 74px); max-height: calc(100vh - var(--alto-topo, 74px)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  .p-copiloto { display: flex; flex-direction: column; }
-  #copCorpo:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-  .p-copiloto .conversa { flex: 1; max-height: none; min-height: 140px; }
+  .p-dados { position: sticky; top: var(--alto-topo, 74px); max-height: calc(100vh - var(--alto-topo, 74px)); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }
-@media (min-width: 1600px) { .grelha { grid-template-columns: 320px minmax(0, 1fr) 420px; } }
+@media (min-width: 1600px) { .grelha { grid-template-columns: 320px minmax(0, 1fr); } }
 @media (min-width: 900px) and (max-width: 1279.98px) {
-  .grelha { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .vistas { grid-column: 1; grid-row: 1; background: transparent; border-bottom: 0; padding: 12px 14px 0; }
-  .vistas [data-vista=analise] { display: none; }
-  body[data-vista=analise] .vistas [data-vista=dados] { background: var(--petroleo); color: var(--sobre-petroleo); }
-  .p-dados, .p-copiloto { grid-column: 1; grid-row: 2; position: sticky; top: 0; max-height: calc(100vh - 60px); overflow: auto; }
-  .p-analise { grid-column: 2; grid-row: 1 / span 2; border-left: 1px solid var(--linha); }
-  body[data-vista=copiloto] .p-dados, body:not([data-vista=copiloto]) .p-copiloto { display: none; }
+  .grelha { grid-template-columns: 320px minmax(0, 1fr); }
+  .vistas { display: none; }
+  .p-dados { position: sticky; top: 0; max-height: 100vh; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .p-analise { border-left: 1px solid var(--linha); }
 }
 @media (max-width: 899.98px) {
   .vistas { position: sticky; top: 0; z-index: 6; box-shadow: 0 6px 16px rgba(16, 32, 31, 0.1); }
   .painel { display: none; }
-  body[data-vista=dados] .p-dados, body[data-vista=analise] .p-analise, body[data-vista=copiloto] .p-copiloto { display: block; }
+  body[data-vista=dados] .p-dados, body[data-vista=analise] .p-analise { display: block; }
   .p-analise { min-height: 0; }
   .topo-in { min-height: 0; gap: 10px 12px; }
   .nome-sub, .topo-sep { display: none; }
@@ -455,6 +449,19 @@ table.quadro { width: 100%; border-collapse: collapse; font-size: 15px; }
 .h-espec { font-size: 14px; color: var(--tinta2); overflow-wrap: anywhere; }
 
 /* --------------------------------------------------------------- assistente */
+.p-copiloto { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column;
+  padding: 18px clamp(14px, 1.6vw, 22px); background: var(--folha); border-left: 1px solid var(--linha); box-shadow: -18px 0 40px rgba(16, 32, 31, 0.18);
+  overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.p-copiloto[hidden] { display: none; }
+.gaveta-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.gaveta-topo .painel-titulo { margin: 0; }
+.gaveta-topo .painel-titulo:focus { outline: none; }
+.fechar { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--linha-forte); border-radius: 999px;
+  background: var(--folha); color: var(--tinta2); cursor: pointer; }
+.fechar svg { width: 18px; height: 18px; }
+.fechar:hover { color: var(--petroleo-texto); border-color: var(--petroleo); }
+#copCorpo:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.p-copiloto .conversa { flex: 1; max-height: none; min-height: 140px; }
 .cop-estado { margin: 0 0 14px; font-size: 15px; color: var(--tinta2); }
 .cop-tarefas { display: grid; gap: 6px; margin-bottom: 14px; }
 .cop-tarefas button { justify-content: flex-start; min-height: 42px; padding: 7px 14px; font-size: 15px; text-align: left; }
