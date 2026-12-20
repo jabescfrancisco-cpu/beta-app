@@ -40,6 +40,7 @@ export function fmtCel(v, f) {
   if (f === 'p') return typeof v === 'number' ? fmtP(v) : String(v);
   if (f === 'int') return typeof v === 'number' ? fmtInt(v) : String(v);
   if (f === 'num') return typeof v === 'number' ? fmtNum(v) : String(v);
+  if (f === 'pct') return typeof v === 'number' ? `${v.toLocaleString(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : String(v);
   return String(v);
 }
 

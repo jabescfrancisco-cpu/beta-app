@@ -48,6 +48,37 @@ export const METODOS = {
   granger: A(['Granger, C. W. J.'], 1969, 'Investigating causal relations by econometric models and cross-spectral methods', 'Econometrica', '37', '3', '424–438', '10.2307/1912791'),
   lutkepohl: L(['Lütkepohl, H.'], 2005, 'New introduction to multiple time series analysis', 'Springer', { doi: '10.1007/978-3-540-27752-1' }),
   hodrickprescott: A(['Hodrick, R. J.', 'Prescott, E. C.'], 1997, 'Postwar U.S. business cycles: An empirical investigation', 'Journal of Money, Credit and Banking', '29', '1', '1–16', '10.2307/2953682'),
+  // manuais de referência
+  gujarati: L(['Gujarati, D. N.', 'Porter, D. C.'], 2009, 'Basic econometrics', 'McGraw-Hill/Irwin', { edicao: '5.ª ed.' }),
+  pindyck: L(['Pindyck, R. S.', 'Rubinfeld, D. L.'], 1998, 'Econometric models and economic forecasts', 'Irwin/McGraw-Hill', { edicao: '4.ª ed.' }),
+  hyndmanathanasopoulos: L(['Hyndman, R. J.', 'Athanasopoulos, G.'], 2021, 'Forecasting: Principles and practice', 'OTexts', { edicao: '3.ª ed.', url: 'https://otexts.com/fpp3/' }),
+  // previsão
+  brown: L(['Brown, R. G.'], 1959, 'Statistical forecasting for inventory control', 'McGraw-Hill'),
+  holt: A(['Holt, C. C.'], 2004, 'Forecasting seasonals and trends by exponentially weighted moving averages', 'International Journal of Forecasting', '20', '1', '5–10', '10.1016/j.ijforecast.2003.09.015'),
+  winters: A(['Winters, P. R.'], 1960, 'Forecasting sales by exponentially weighted moving averages', 'Management Science', '6', '3', '324–342', '10.1287/mnsc.6.3.324'),
+  gardnermckenzie: A(['Gardner, E. S., Jr.', 'McKenzie, E.'], 1985, 'Forecasting trends in time series', 'Management Science', '31', '10', '1237–1246', '10.1287/mnsc.31.10.1237'),
+  hyndmanets: A(['Hyndman, R. J.', 'Koehler, A. B.', 'Snyder, R. D.', 'Grose, S.'], 2002, 'A state space framework for automatic forecasting using exponential smoothing methods', 'International Journal of Forecasting', '18', '3', '439–454', '10.1016/S0169-2070(01)00110-8'),
+  hurvichtsai: A(['Hurvich, C. M.', 'Tsai, C.-L.'], 1989, 'Regression and time series model selection in small samples', 'Biometrika', '76', '2', '297–307', '10.1093/biomet/76.2.297'),
+  hyndmankoehler: A(['Hyndman, R. J.', 'Koehler, A. B.'], 2006, 'Another look at measures of forecast accuracy', 'International Journal of Forecasting', '22', '4', '679–688', '10.1016/j.ijforecast.2006.03.001'),
+  theta: A(['Assimakopoulos, V.', 'Nikolopoulos, K.'], 2000, 'The theta model: A decomposition approach to forecasting', 'International Journal of Forecasting', '16', '4', '521–530', '10.1016/S0169-2070(00)00066-2'),
+  hyndmanbillah: A(['Hyndman, R. J.', 'Billah, B.'], 2003, 'Unmasking the Theta method', 'International Journal of Forecasting', '19', '2', '287–290', '10.1016/S0169-2070(01)00143-1'),
+  batesgranger: A(['Bates, J. M.', 'Granger, C. W. J.'], 1969, 'The combination of forecasts', 'Operational Research Quarterly', '20', '4', '451–468'),
+  // cointegração e causalidade
+  johansen88: A(['Johansen, S.'], 1988, 'Statistical analysis of cointegration vectors', 'Journal of Economic Dynamics and Control', '12', '2–3', '231–254', '10.1016/0165-1889(88)90041-3'),
+  johansen91: A(['Johansen, S.'], 1991, 'Estimation and hypothesis testing of cointegration vectors in Gaussian vector autoregressive models', 'Econometrica', '59', '6', '1551–1580', '10.2307/2938278'),
+  todayamamoto: A(['Toda, H. Y.', 'Yamamoto, T.'], 1995, 'Statistical inference in vector autoregressions with possibly integrated processes', 'Journal of Econometrics', '66', '1–2', '225–250', '10.1016/0304-4076(94)01616-8'),
+  simsstockwatson: A(['Sims, C. A.', 'Stock, J. H.', 'Watson, M. W.'], 1990, 'Inference in linear time series models with some unit roots', 'Econometrica', '58', '1', '113–144', '10.2307/2938337'),
+  // volatilidade
+  engle: A(['Engle, R. F.'], 1982, 'Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation', 'Econometrica', '50', '4', '987–1007', '10.2307/1912773'),
+  bollerslev: A(['Bollerslev, T.'], 1986, 'Generalized autoregressive conditional heteroskedasticity', 'Journal of Econometrics', '31', '3', '307–327', '10.1016/0304-4076(86)90063-1'),
+  gjr: A(['Glosten, L. R.', 'Jagannathan, R.', 'Runkle, D. E.'], 1993, 'On the relation between the expected value and the volatility of the nominal excess return on stocks', 'The Journal of Finance', '48', '5', '1779–1801', '10.1111/j.1540-6261.1993.tb05128.x'),
+  bollerslevwooldridge: A(['Bollerslev, T.', 'Wooldridge, J. M.'], 1992, 'Quasi-maximum likelihood estimation and inference in dynamic models with time-varying covariances', 'Econometric Reviews', '11', '2', '143–172', '10.1080/07474939208800229'),
+  // escolha binária
+  mcfadden: { autores: ['McFadden, D.'], ano: 1974, titulo: 'Conditional logit analysis of qualitative choice behavior', tipo: 'capitulo', editores: 'P. Zarembka', livro: 'Frontiers in econometrics', paginas: '105–142', editora: 'Academic Press' },
+  amemiya: A(['Amemiya, T.'], 1981, 'Qualitative response models: A survey', 'Journal of Economic Literature', '19', '4', '1483–1536'),
+  hosmerlemeshow: A(['Hosmer, D. W.', 'Lemeshow, S.'], 1980, 'Goodness of fit tests for the multiple logistic regression model', 'Communications in Statistics: Theory and Methods', '9', '10', '1043–1069', '10.1080/03610928008827941'),
+  hosmer: L(['Hosmer, D. W.', 'Lemeshow, S.', 'Sturdivant, R. X.'], 2013, 'Applied logistic regression', 'Wiley', { edicao: '3.ª ed.', doi: '10.1002/9781118548387' }),
+  peduzzi: A(['Peduzzi, P.', 'Concato, J.', 'Kemper, E.', 'Holford, T. R.', 'Feinstein, A. R.'], 1996, 'A simulation study of the number of events per variable in logistic regression analysis', 'Journal of Clinical Epidemiology', '49', '12', '1373–1379', '10.1016/S0895-4356(96)00236-3'),
 };
 
 // Métodos usados num resultado: frases nominais com artigo, para a secção de métodos do relatório
@@ -55,7 +86,10 @@ export const METODOS = {
 export const SUJEITO = {
   descrever: 'A estatística descritiva recorre', inferencia: 'Os testes de hipóteses recorrem', raiz: 'A análise da estacionaridade recorre',
   mqo: 'A regressão recorre', arima: 'A modelação univariada recorre', var: 'A modelação multivariada recorre',
+  medias_moveis: 'A previsão por médias móveis recorre', alisamento: 'O alisamento exponencial recorre', comparar: 'A comparação de métodos de previsão recorre',
+  vec: 'A análise de cointegração recorre', arch: 'A modelação da volatilidade recorre', binario: 'A modelação da probabilidade do evento recorre',
 };
+export const ORDEM_TIPOS = ['descrever', 'inferencia', 'raiz', 'mqo', 'binario', 'medias_moveis', 'alisamento', 'arima', 'comparar', 'var', 'vec', 'arch'];
 
 export function metodosDoResultado(r) {
   const e = r.especificacao || {};
@@ -99,6 +133,33 @@ export function metodosDoResultado(r) {
   } else if (r.tipo === 'var') {
     usa.push(['um modelo VAR, com os desfasamentos escolhidos por critérios de informação', ['sims', 'lutkepohl', 'akaike', 'schwarz']],
       ['a causalidade de Granger, as funções impulso-resposta e a decomposição da variância', ['granger']]);
+    if (Object.keys(f).some((k) => k.startsWith('granger_ty_p.'))) usa.push(['o procedimento de Toda e Yamamoto, que torna os testes de causalidade válidos com variáveis integradas', ['todayamamoto', 'simsstockwatson']]);
+  } else if (r.tipo === 'medias_moveis') {
+    usa.push(['a previsão por médias móveis, com a janela escolhida pelo menor erro de previsão a um passo e intervalos construídos com os erros passados', ['pindyck', 'hyndmanathanasopoulos']]);
+  } else if (r.tipo === 'alisamento') {
+    const ets = String(e.ets || '');
+    const chaves = ['brown', 'holt'];
+    if (/,A[d]?,[AM]\)/.test(ets) || /M\)$/.test(ets)) chaves.push('winters');
+    if (/Ad/.test(ets)) chaves.push('gardnermckenzie');
+    usa.push(['o alisamento exponencial (simples, de Holt e de Holt-Winters), na formulação de espaço de estados, que dá intervalos de previsão', [...chaves, 'hyndmanets']]);
+    if (e.automatico) usa.push(['o critério de informação de Akaike corrigido para amostras pequenas, na escolha do método', ['hurvichtsai']]);
+  } else if (r.tipo === 'comparar') {
+    usa.push(['a comparação de métodos numa amostra de teste, com a raiz do erro quadrático médio e o erro absoluto escalado (MASE)', ['hyndmankoehler']],
+      ['os métodos de referência, o alisamento exponencial, o ARIMA e o método Theta', ['hyndmanathanasopoulos', 'boxjenkins', 'theta', 'hyndmanbillah']]);
+  } else if (r.tipo === 'vec') {
+    usa.push(['o teste de cointegração de Johansen, pelo traço e pelo máximo valor próprio', ['johansen88', 'johansen91']]);
+    if ((e.rank || 0) > 0) usa.push(['o modelo vectorial de correcção do erro, com a relação de longo prazo e a velocidade de ajustamento', ['englegranger', 'johansen91', 'lutkepohl']],
+      ['a causalidade de Granger no modelo de correcção do erro', ['granger']]);
+  } else if (r.tipo === 'arch') {
+    const m = e.modelo;
+    usa.push([m === 'arch' ? 'um modelo ARCH' : m === 'gjr' ? 'um modelo GJR-GARCH, que admite efeitos assimétricos dos choques' : 'um modelo GARCH(1,1)',
+      m === 'arch' ? ['engle'] : m === 'gjr' ? ['engle', 'bollerslev', 'gjr'] : ['engle', 'bollerslev']],
+    ['a estimação por quase máxima verosimilhança, com erros-padrão robustos', ['bollerslevwooldridge']],
+    ['o teste ARCH-LM de Engle e o teste de Ljung-Box aos resíduos padronizados', ['engle', 'ljungbox']]);
+  } else if (r.tipo === 'binario') {
+    usa.push([e.modelo === 'probit' ? 'um modelo probit, estimado por máxima verosimilhança, com efeitos marginais médios' : 'um modelo logit (regressão logística), estimado por máxima verosimilhança, com rácios de chances e efeitos marginais médios',
+      ['mcfadden', 'amemiya']],
+    ['o teste de Hosmer e Lemeshow e a área sob a curva ROC, para a qualidade do ajustamento', ['hosmerlemeshow', 'hosmer']]);
   }
   return usa;
 }

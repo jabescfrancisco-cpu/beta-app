@@ -524,3 +524,6 @@ export async function graficoPng(spec, largura = 900) {
     host.remove();
   }
 }
+
+// Utilitários partilhados com o dashboard interactivo (mesmas escalas, grelhas e cores dos restantes gráficos).
+export const auxiliar = { escala, valido, limites, marcas, fmtEixo, fmtRotulo, margemEsq, cortar, caminho, eixoX, grelhaY, COR, LARG_DIGITO };

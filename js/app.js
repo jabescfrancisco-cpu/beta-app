@@ -2,6 +2,8 @@
 import { CONFIG } from './config.js';
 import { esc, fmtNum, fmtP, fmtInt, fmtCel, casasPara, hora, arred } from './formato.js';
 import { desenhar, figuraHtml, sparkline } from './charts.js';
+import { livroExcel, folhaDoGrafico, folhaDosQuadros, folhaResumo } from './xlsx.js';
+import { criarDashboard } from './dashboard.js';
 import { IA, detectarIA, perguntarIA, textoParaHtml } from './ai.js';
 import { PEDIDOS, FERRAMENTAS } from './copiloto-regras.js';
 import { carregarEstudos, escolherEstudos, temasDe, variaveisDoResultado, htmlEstudos, referenciaApa, citacao, TEMAS } from './estudos.js';
@@ -14,27 +16,52 @@ const S = {
   metodo: 'explorar', sel: {}, amostra: { inicio: '', fim: '' }, resultado: null, mostrado: null, historico: [],
   modo: 'aprender', detalhe: false, conversa: [], controlador: null, aPedir: false,
   motorPronto: false, motorFalhou: false, downloads: undefined, carregados: 0, combinados: 0, juntar: null, estudos: [], filtro: '',
-  rel: { titulo: '', autor: '', instituicao: '', figuras: true, detalhe: false, estudos: true, fora: new Set(), aGerar: false, feito: null },
+  rel: { titulo: '', autor: '', instituicao: '', objectivo: '', figuras: true, detalhe: false, estudos: true, fora: new Set(), aGerar: false, feito: null },
 };
 
 const METODOS = {
-  explorar: { nome: 'Descritiva', fn: 'descrever', accao: 'Analisar as variáveis',
-    ajuda: 'Medidas de tendência central e de dispersão, forma da distribuição, matriz de correlação e gráficos, com a leitura da qualidade da amostra. É o primeiro passo do ciclo: conhecer as unidades, a escala e a evolução das séries antes de testar ou estimar.' },
-  inferencia: { nome: 'Inferência', fn: 'inferencia', accao: 'Testar',
+  explorar: { nome: 'Descritiva', fn: 'descrever', accao: 'Analisar as variáveis', manual: 'descritiva',
+    ajuda: 'Medidas de tendência central e de dispersão, forma da distribuição, matriz de correlação e gráficos, com a leitura da qualidade da amostra. É o primeiro passo de qualquer análise: conhecer as unidades, a escala e a evolução das variáveis antes de testar, prever ou estimar.' },
+  inferencia: { nome: 'Inferência', fn: 'inferencia', accao: 'Testar', manual: 'inferencia',
     ajuda: 'Testes de hipóteses: dizem se uma diferença ou uma relação observada na amostra é grande demais para ser obra do acaso.' },
-  raiz: { nome: 'Raiz unitária', fn: 'raiz_unitaria', accao: 'Testar',
-    ajuda: 'Verifica se a série é estacionária. Uma série com raiz unitária pede diferenças ou cointegração; sem isso, a regressão pode ser espúria.' },
-  mqo: { nome: 'Regressão', fn: 'mqo', accao: 'Estimar',
-    ajuda: 'Mede a associação entre a variável dependente e cada explicativa, mantendo as restantes constantes. Use as transformações para estimar elasticidades (logaritmos) ou relações entre taxas de crescimento.' },
-  arima: { nome: 'ARIMA', fn: 'arima', accao: 'Estimar e prever',
+  dashboard: { nome: 'Dashboard', fn: null, accao: 'Actualizar', manual: null,
+    ajuda: 'Painel interactivo com as variáveis escolhidas: indicadores-chave, evolução, correlações e dispersão, ligados entre si. Mude as variáveis, o período ou a transformação e todos os gráficos se actualizam.' },
+  medias_moveis: { nome: 'Médias móveis', fn: 'medias_moveis', accao: 'Prever', manual: 'medias-moveis',
+    ajuda: 'Prevê com a média das últimas observações. É o método de previsão mais simples e uma referência para avaliar os outros; adequa-se a séries sem tendência nem sazonalidade.' },
+  alisamento: { nome: 'Alisamento exponencial', fn: 'alisamento', accao: 'Prever', manual: 'alisamento-exponencial',
+    ajuda: 'Médias ponderadas em que as observações recentes pesam mais. O alisamento simples estima o nível, o método de Holt acrescenta a tendência e o de Holt-Winters a sazonalidade; a escolha automática compara as variantes pelo AICc.' },
+  arima: { nome: 'ARIMA', fn: 'arima', accao: 'Estimar e prever', manual: 'arima',
     ajuda: 'Modela uma série com base no seu próprio passado e produz previsões com intervalos de confiança de 95%.' },
-  var: { nome: 'VAR', fn: 'var', accao: 'Estimar',
-    ajuda: 'Modela várias séries em conjunto: cada uma depende do passado de todas. Dá a causalidade de Granger, as respostas a impulsos e as previsões.' },
-  relatorio: { nome: 'Relatório', fn: null, accao: 'Gerar o relatório em Word',
-    ajuda: 'Junta as análises desta sessão num documento Word: interpretação de cada resultado, qualidade da amostra, enquadramento na literatura e referências, com todas as tabelas e figuras em anexo no formato da APA (7.ª edição).' },
+  comparar: { nome: 'Comparar métodos', fn: 'comparar_previsoes', accao: 'Comparar', manual: 'comparar-previsoes',
+    ajuda: 'Reserva o fim da série como amostra de teste, prevê-o com cada método (ingénuo, deriva, médias móveis, alisamento exponencial, ARIMA e Theta) e ordena-os pelo erro. O melhor método é depois usado para prever o futuro.' },
+  mqo: { nome: 'Regressão linear', fn: 'mqo', accao: 'Estimar', manual: 'regressao-linear',
+    ajuda: 'Mede a associação entre a variável dependente e cada explicativa, mantendo as restantes constantes. Use as transformações para estimar elasticidades (logaritmos) ou relações entre taxas de crescimento.' },
+  binario: { nome: 'Logit e probit', fn: 'binario', accao: 'Estimar', manual: 'logit-probit',
+    ajuda: 'Modela a probabilidade de um acontecimento, como uma recessão ou uma inflação acima da meta. A regressão logística é o modelo logit; o probit usa a distribuição normal. Se a variável não for binária, defina o evento com uma condição.' },
+  raiz: { nome: 'Raiz unitária', fn: 'raiz_unitaria', accao: 'Testar', manual: 'raiz-unitaria',
+    ajuda: 'Verifica se a série é estacionária. Uma série com raiz unitária pede diferenças ou cointegração; sem isso, a regressão pode ser espúria.' },
+  var: { nome: 'VAR e Granger', fn: 'var', accao: 'Estimar', manual: 'var-granger',
+    ajuda: 'Modela várias séries em conjunto: cada uma depende do passado de todas. Inclui os testes de causalidade de Granger (par a par, em bloco e, com variáveis não estacionárias, de Toda e Yamamoto), as respostas a impulsos e as previsões.' },
+  vec: { nome: 'VEC', fn: 'vec', accao: 'Testar e estimar', manual: 'vec-cointegracao',
+    ajuda: 'Testa a cointegração entre séries não estacionárias (Johansen) e, se houver uma relação de longo prazo, estima o modelo vectorial de correcção do erro: o equilíbrio, a velocidade de ajustamento e a dinâmica de curto prazo.' },
+  arch: { nome: 'ARCH/GARCH', fn: 'arch', accao: 'Estimar', manual: 'arch-garch',
+    ajuda: 'Modela a volatilidade: a variância muda no tempo em função dos choques passados. Aplica-se a rendimentos e taxas de variação de preços, câmbios ou índices, de preferência em dados mensais ou de maior frequência.' },
+  relatorio: { nome: 'Relatório', fn: null, accao: 'Gerar o relatório em Word', manual: null,
+    ajuda: 'Junta as análises desta sessão num documento Word com introdução, aspectos metodológicos, estudos comparativos, apresentação e discussão dos resultados à luz desses estudos e bibliografia, com todas as tabelas e figuras em anexo no formato da APA (7.ª edição).' },
 };
-const TIPO_METODO = { descrever: 'explorar', inferencia: 'inferencia', mqo: 'mqo', raiz: 'raiz', arima: 'arima', var: 'var' };
-const NOME_TIPO = { descrever: 'Estatística descritiva', inferencia: 'Inferência estatística', mqo: 'Regressão', raiz: 'Raiz unitária', arima: 'Séries temporais', var: 'Séries temporais' };
+const SECOES = [
+  { id: 'dados', nome: 'Análise de dados', metodos: ['explorar', 'inferencia'] },
+  { id: 'dashboard', nome: 'Dashboards', metodos: ['dashboard'] },
+  { id: 'previsao', nome: 'Previsão', metodos: ['medias_moveis', 'alisamento', 'arima', 'comparar'] },
+  { id: 'modelos', nome: 'Modelos econométricos', metodos: ['mqo', 'binario', 'raiz', 'var', 'vec', 'arch'] },
+  { id: 'relatorio', nome: 'Relatório', metodos: ['relatorio'] },
+];
+const SECAO_DE = Object.fromEntries(SECOES.flatMap((x) => x.metodos.map((m) => [m, x.id])));
+const TIPO_METODO = { descrever: 'explorar', inferencia: 'inferencia', mqo: 'mqo', raiz: 'raiz', arima: 'arima', var: 'var',
+  medias_moveis: 'medias_moveis', alisamento: 'alisamento', comparar: 'comparar', vec: 'vec', arch: 'arch', binario: 'binario' };
+const NOME_TIPO = { descrever: 'Estatística descritiva', inferencia: 'Inferência estatística', mqo: 'Regressão linear', raiz: 'Raiz unitária',
+  arima: 'Previsão', var: 'Séries temporais multivariadas', medias_moveis: 'Previsão', alisamento: 'Previsão', comparar: 'Previsão',
+  vec: 'Cointegração', arch: 'Volatilidade', binario: 'Escolha binária' };
 const TRANSF = [
   ['nivel', 'Nível'], ['log', 'Logaritmo (ln)'], ['dlog', 'Crescimento (Δln × 100)'], ['pct', 'Variação (%)'],
   ['homologa', 'Variação homóloga (%)'], ['diff', 'Diferença (Δ)'], ['diff2', 'Segunda diferença (Δ²)'],
@@ -211,6 +238,39 @@ async function descarregar({ nome, alternativo, dados, mime, botao }) {
   }
 }
 
+function nomeFicheiro(base, ext) {
+  const limpo = String(base || 'Beta').normalize('NFC').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+  return `${limpo || 'Beta'}.${ext}`;
+}
+
+async function exportarExcelResultado(r, botao) {
+  try {
+    const folhas = [];
+    (r.graficos || []).forEach((g, i) => {
+      const f = folhaDoGrafico(g, `Gráfico ${i + 1}`);
+      if (f) folhas.push({ ...f, titulo: g.titulo });
+    });
+    const resumo = folhaResumo({ titulo: r.titulo, especificacao: linhaEspec(r), fonte: (r.graficos[0] || {}).fonte || (S.resumo && S.resumo.fonte),
+      conjunto: S.entrada && S.entrada.titulo, sintese: r.leitura && r.leitura.sintese, graficos: folhas.map((f) => ({ nome: f.nome, titulo: f.titulo })) });
+    const blob = livroExcel([resumo, ...folhas, folhaDosQuadros(r.quadros || [])], { titulo: r.titulo });
+    await descarregar({ nome: nomeFicheiro(`Beta - ${r.titulo}`, 'xlsx'), dados: blob, mime: blob.type, botao });
+  } catch (e) {
+    aviso(`Não foi possível criar o ficheiro Excel: ${e.message}`, 'erro');
+  }
+}
+
+async function descarregarManual(slug, botao) {
+  const m = Object.values(METODOS).find((x) => x.manual === slug);
+  try {
+    const r = await fetch(`assets/manuais/${slug}.pdf`);
+    if (!r.ok) throw new Error(String(r.status));
+    const dados = await r.blob();
+    await descarregar({ nome: `Manual Beta - ${m ? m.nome.replace('/', ' e ') : slug}.pdf`, dados, mime: 'application/pdf', botao });
+  } catch {
+    aviso('Não foi possível obter o manual. Verifique a ligação e tente de novo.', 'erro');
+  }
+}
+
 function numSemGrupo(v, f) {
   if (v === null || v === undefined) return '';
   if (typeof v !== 'number') return String(v);
@@ -250,7 +310,7 @@ function variaveisTexto(maximo = 25) {
 }
 
 // Métodos que pedem uma série ordenada no tempo; ficam indisponíveis num corte transversal ou num painel.
-const SO_TEMPO = new Set(['raiz', 'arima', 'var']);
+const SO_TEMPO = new Set(['raiz', 'arima', 'var', 'medias_moveis', 'alisamento', 'comparar', 'vec', 'arch']);
 const semTempo = () => !!(S.resumo && !S.resumo.local && !S.resumo.tempo);
 
 function estruturaTexto() {
@@ -350,7 +410,47 @@ function sugestoesPadrao() {
     raiz: { variavel: r.variavel, regressao: 'c', transf: r.transf },
     arima: { variavel: a.variavel, automatico: true, p: 1, d: '', q: 0, passos: 8, transf: a.transf },
     var: { variaveis: varv, criterio: 'aic', max_lags: '', passos: 8, transf: { ...(vv.transf || {}) } },
+    medias_moveis: { variavel: a.variavel, janela: 'auto', ponderada: false, passos: 8, transf: { ...a.transf } },
+    alisamento: { variavel: a.variavel, metodo: 'auto', fixar: false, alpha: '0.3', beta: '0.1', gamma: '0.1', phi: '0.9', passos: 8, transf: { ...a.transf } },
+    comparar: { variavel: a.variavel, teste: '', passos: 8, transf: { ...a.transf } },
+    vec: { ...vecInicial(series, vv, varv), deterministico: 'co', rank: '', criterio: 'aic', max_lags: '', passos: 8 },
+    arch: archInicial(series),
+    binario: { y, xs: xs.length ? xs : series.filter((v) => v !== y).slice(0, 1), modelo: 'logit', condicao: '>', valor: '', transf: {} },
   };
+}
+
+// VEC: variáveis em nível positivas e com tendência (candidatas a I(1)), em logaritmo; as taxas ficam de fora.
+function vecInicial(series, vv, varv) {
+  const cols = (S.resumo && S.resumo.colunas) || [];
+  const col = (n) => cols.find((c) => c.nome === n) || {};
+  const taxa = (n) => /(_pct|pct_|cresc|infla|taxa|var_|homologa|luibor|juro|spread|dolariza|rate|racio|rácio)/i.test(n);
+  const nivel = (n) => col(n).min > 0 && !col(n).derivada && !taxa(n);
+  const tendencia = (n) => {
+    const v = (col(n).spark || []).filter((x) => x !== null && x !== undefined);
+    const k = v.length;
+    if (k < 8) return 0;
+    const mx = (k - 1) / 2, my = v.reduce((a, b) => a + b, 0) / k;
+    let sxy = 0, sxx = 0, syy = 0;
+    v.forEach((y, i) => { sxy += (i - mx) * (y - my); sxx += (i - mx) ** 2; syy += (y - my) ** 2; });
+    return syy ? Math.abs(sxy / Math.sqrt(sxx * syy)) : 0;
+  };
+  const daVar = (vv.variaveis || []).filter((n) => series.includes(n) && nivel(n));
+  const outras = series.filter((n) => nivel(n) && !daVar.includes(n)).map((n) => [n, tendencia(n)])
+    .filter(([, r]) => r >= 0.7).sort((a, b) => b[1] - a[1]).map(([n]) => n);
+  const escolhidas = [...daVar, ...outras].slice(0, 3);
+  if (escolhidas.length < 2) return { variaveis: varv.slice(0, 5), transf: { ...(vv.transf || {}) } };
+  return { variaveis: escolhidas, transf: Object.fromEntries(escolhidas.map((n) => [n, 'log'])) };
+}
+
+// ARCH: série de preços ou índices positivos entra como crescimento logarítmico (rendimentos); taxas ficam em nível.
+function archInicial(series) {
+  const cols = (S.resumo && S.resumo.colunas) || [];
+  const col = (n) => cols.find((c) => c.nome === n) || {};
+  const precos = series.filter((n) => /brent|wti|petr|cambio|câmbio|ipc|preco|preço|indice|índice/i.test(n) && col(n).min > 0 && !col(n).derivada);
+  const v = precos[0] || series[0];
+  const c = col(v);
+  const nivelPositivo = c.min > 0 && !c.derivada && !/(_pct|cresc|infla|taxa|var_|homologa)/i.test(v);
+  return { variavel: v, modelo: 'garch', q: 1, distribuicao: 'normal', media: 'constante', passos: 10, transf: nivelPositivo ? { [v]: 'dlog' } : {} };
 }
 
 async function escolherConjunto(id) {
@@ -674,23 +774,62 @@ function formInferencia(s, series) {
     <p class="ajuda-metodo ajuda-teste">${esc(TESTES[s.teste].ajuda)}</p>${campos}`;
 }
 
+// Duas camadas de navegação: as secções do Beta e, dentro de cada uma, os métodos.
+function renderNavegacao() {
+  const sec = SECAO_DE[S.metodo] || 'dados';
+  S.ultimo = { ...(S.ultimo || {}), [sec]: S.metodo };
+  $$('#seccoes [role=tab]').forEach((b) => {
+    const on = b.dataset.seccao === sec;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  document.body.dataset.seccao = sec;
+  const pills = $('#metodos');
+  const grupo = SECOES.find((x) => x.id === sec);
+  if (!grupo || grupo.metodos.length < 2) { pills.hidden = true; pills.innerHTML = ''; marcarCiclo(); return; }
+  const indisp = semTempo();
+  pills.hidden = false;
+  pills.setAttribute('aria-label', `Métodos: ${grupo.nome}`);
+  pills.innerHTML = grupo.metodos.map((m) => {
+    const on = m === S.metodo, fora = indisp && SO_TEMPO.has(m);
+    return `<button type="button" role="tab" data-metodo="${m}" aria-controls="fMetodo" aria-selected="${on}" tabindex="${on ? 0 : -1}"`
+      + `${fora ? ' data-indisponivel title="Só para séries temporais"' : ''}>${esc(METODOS[m].nome)}</button>`;
+  }).join('');
+  marcarCiclo();
+}
+
+function irPara(metodo) {
+  S.metodo = metodo;
+  renderFormulario();
+}
+
+// O dashboard é criado na primeira utilização, quando o motor e o estado já existem.
+let Dash = null;
+function dash() {
+  if (!Dash) Dash = criarDashboard({ S, Motor, aviso, descarregar, nomeFicheiro, chips, cabecaMetodo, campoAmostra, variaveisSeries });
+  return Dash;
+}
+function formDashboard() {
+  setTimeout(() => dash().render(), 0);
+  return dash().form();
+}
+
+function cabecaMetodo(m) {
+  const man = m.manual ? `<button type="button" class="ligacao manual" data-acao="manual" data-manual="${m.manual}">Manual de apoio (PDF)</button>` : '';
+  return `<div class="cabeca-metodo"><p class="ajuda-metodo">${esc(m.ajuda)}</p>${man}</div>`;
+}
+
 function renderFormulario() {
   const f = $('#fMetodo');
   if (!f) return;
   const indisp = semTempo();
-  $$('#metodos [role=tab]').forEach((b) => {
-    const on = b.dataset.metodo === S.metodo;
-    b.setAttribute('aria-selected', String(on));
-    b.tabIndex = on ? 0 : -1;
-    const fora = indisp && SO_TEMPO.has(b.dataset.metodo);
-    b.toggleAttribute('data-indisponivel', fora);
-    if (fora) b.title = 'Só para séries temporais'; else b.removeAttribute('title');
-  });
-  marcarCiclo();
+  renderNavegacao();
+  document.body.classList.toggle('em-dashboard', S.metodo === 'dashboard');
   if (!S.resumo || !S.sel.mqo) { f.innerHTML = ''; return; }
   if (S.metodo === 'relatorio') { f.innerHTML = formRelatorio(); return; }
+  if (S.metodo === 'dashboard') { f.innerHTML = formDashboard(); return; }
   if (indisp && SO_TEMPO.has(S.metodo)) {
-    f.innerHTML = `<p class="ajuda-metodo">${esc(METODOS[S.metodo].ajuda)}</p>
+    f.innerHTML = `${cabecaMetodo(METODOS[S.metodo])}
       <div class="aviso-metodo" role="note"><p><strong>Este passo não se aplica a este conjunto.</strong> ${esc(METODOS[S.metodo].nome)} trabalha com séries
       ordenadas no tempo, e «${esc(S.entrada ? S.entrada.titulo : '')}» é ${esc(estruturaTexto())}. Use a Descritiva, a Inferência e a Regressão, ou escolha
       um conjunto com uma coluna de tempo (ano, trimestre ou mês).</p></div>`;
@@ -739,9 +878,72 @@ function renderFormulario() {
         ${['aic', 'bic', 'hqic'].map((c) => `<option value="${c}"${s.criterio === c ? ' selected' : ''}>${c.toUpperCase()}</option>`).join('')}</select></label>
       <label>Máximo de desfasamentos<input type="number" name="max_lags" min="1" max="12" value="${esc(s.max_lags)}" placeholder="automático" inputmode="numeric"></label>
       <label>Períodos a prever<input type="number" name="passos" min="1" max="24" value="${esc(s.passos)}" inputmode="numeric"></label></div>`;
+  } else if (S.metodo === 'medias_moveis') {
+    const s = sel.medias_moveis;
+    corpo = `${campoVar('Série', 'variavel', series, s.variavel, s.transf)}
+      <div class="campos"><label>Janela (períodos)<select name="janela"><option value="auto"${s.janela === 'auto' ? ' selected' : ''}>Automática (menor erro a um passo)</option>
+        ${[2, 3, 4, 5, 6, 8, 12].map((k) => `<option value="${k}"${String(s.janela) === String(k) ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label>Períodos a prever<input type="number" name="passos" min="1" max="24" value="${esc(s.passos)}" inputmode="numeric"></label></div>
+      <label class="caixa"><input type="checkbox" name="ponderada"${s.ponderada ? ' checked' : ''}> Média ponderada (mais peso às observações recentes)</label>`;
+  } else if (S.metodo === 'alisamento') {
+    const s = sel.alisamento;
+    const saz = ['mensal', 'trimestral'].includes(S.resumo.frequencia);
+    const ops = [['auto', 'Escolha automática (menor AICc)'], ['simples', 'Alisamento exponencial simples'], ['holt', 'Holt (nível e tendência)'],
+      ['holt_amortecido', 'Holt com tendência amortecida'], ...(saz ? [['hw_aditivo', 'Holt-Winters aditivo'], ['hw_multiplicativo', 'Holt-Winters multiplicativo']] : [])];
+    if (!ops.some(([v]) => v === s.metodo)) s.metodo = 'auto';
+    const tend = ['holt', 'holt_amortecido', 'hw_aditivo', 'hw_multiplicativo'].includes(s.metodo);
+    const num = (nome, rot, v, min) => `<label>${rot}<input type="number" name="${nome}" min="${min}" max="0.99" step="0.01" value="${esc(v)}" inputmode="decimal"></label>`;
+    corpo = `${campoVar('Série', 'variavel', series, s.variavel, s.transf)}
+      <div class="campos"><label>Método<select name="metodo">${ops.map(([v, t]) => `<option value="${v}"${s.metodo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Períodos a prever<input type="number" name="passos" min="1" max="24" value="${esc(s.passos)}" inputmode="numeric"></label></div>
+      ${s.metodo === 'auto' ? '' : `<label class="caixa"><input type="checkbox" name="fixar"${s.fixar ? ' checked' : ''}> Fixar os parâmetros de alisamento, em vez de os estimar</label>
+      ${s.fixar ? `<div class="campos parametros">${num('alpha', 'α (nível)', s.alpha, 0.01)}${tend ? num('beta', 'β (tendência)', s.beta, 0) : ''}${s.metodo === 'holt_amortecido' ? num('phi', 'φ (amortecimento)', s.phi, 0.5) : ''}${s.metodo.startsWith('hw_') ? num('gamma', 'γ (sazonalidade)', s.gamma, 0) : ''}</div>` : ''}`}`;
+  } else if (S.metodo === 'comparar') {
+    const s = sel.comparar;
+    corpo = `${campoVar('Série', 'variavel', series, s.variavel, s.transf)}
+      <div class="campos"><label>Períodos de teste<input type="number" name="teste" min="2" max="60" value="${esc(s.teste)}" placeholder="automático" inputmode="numeric"></label>
+      <label>Períodos a prever<input type="number" name="passos" min="1" max="24" value="${esc(s.passos)}" inputmode="numeric"></label></div>`;
+  } else if (S.metodo === 'vec') {
+    const s = sel.vec;
+    const k = s.variaveis.length;
+    corpo = `<fieldset><legend>Variáveis (de 2 a 5), pela ordem de entrada: a primeira normaliza a relação de longo prazo</legend>${chips('variaveis', series, s.variaveis, true)}</fieldset>
+      ${linhasTransf(s.variaveis, s.transf)}
+      <div class="campos"><label>Termos determinísticos<select name="deterministico">
+        ${[['co', 'Constante não restrita (dados com tendência)'], ['ci', 'Constante na relação de longo prazo'], ['coli', 'Constante não restrita e tendência na relação de longo prazo']]
+          .map(([v, t]) => `<option value="${v}"${s.deterministico === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Relações de cointegração<select name="rank"><option value="">Pelo teste de Johansen</option>
+        ${Array.from({ length: Math.max(0, k - 1) }, (_, i) => i + 1).map((r) => `<option value="${r}"${String(s.rank) === String(r) ? ' selected' : ''}>${r}</option>`).join('')}</select></label></div>
+      <div class="campos"><label>Critério para os desfasamentos<select name="criterio">
+        ${['aic', 'bic', 'hqic'].map((c) => `<option value="${c}"${s.criterio === c ? ' selected' : ''}>${c.toUpperCase()}</option>`).join('')}</select></label>
+      <label>Máximo de desfasamentos<input type="number" name="max_lags" min="1" max="12" value="${esc(s.max_lags)}" placeholder="automático" inputmode="numeric"></label>
+      <label>Períodos a prever<input type="number" name="passos" min="1" max="24" value="${esc(s.passos)}" inputmode="numeric"></label></div>`;
+  } else if (S.metodo === 'arch') {
+    const s = sel.arch;
+    corpo = `${campoVar('Série (rendimentos ou taxas de variação)', 'variavel', series, s.variavel, s.transf)}
+      <div class="campos"><label>Modelo<select name="modelo">${[['garch', 'GARCH(1,1)'], ['gjr', 'GJR-GARCH(1,1), assimétrico'], ['arch', 'ARCH(q)']]
+        .map(([v, t]) => `<option value="${v}"${s.modelo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${s.modelo === 'arch' ? `<label>Ordem q<input type="number" name="q" min="1" max="4" value="${esc(s.q)}" inputmode="numeric"></label>` : ''}
+      <label>Distribuição dos choques<select name="distribuicao">${[['normal', 'Normal'], ['t', 't de Student']]
+        .map(([v, t]) => `<option value="${v}"${s.distribuicao === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Equação da média<select name="media">${[['constante', 'Constante'], ['ar1', 'Constante e AR(1)'], ['zero', 'Sem constante']]
+        .map(([v, t]) => `<option value="${v}"${s.media === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Períodos a prever<input type="number" name="passos" min="1" max="36" value="${esc(s.passos)}" inputmode="numeric"></label></div>`;
+  } else if (S.metodo === 'binario') {
+    const s = sel.binario;
+    const col = S.resumo.colunas.find((c) => c.nome === s.y) || {};
+    const binaria = col.min === 0 && col.max === 1 && (col.spark || []).every((v) => v === null || v === 0 || v === 1) && !(s.transf || {})[s.y];
+    corpo = `${campoVar('Variável dependente', 'y', series, s.y, s.transf)}
+      ${binaria ? '<p class="ajuda">A variável já é binária (0 ou 1) e entra directamente no modelo.</p>' : `<div class="campos evento">
+        <label>O evento ocorre quando a variável é<select name="condicao">${[['>', 'maior do que'], ['>=', 'maior ou igual a'], ['<', 'menor do que'], ['<=', 'menor ou igual a'], ['==', 'igual a']]
+          .map(([v, t]) => `<option value="${v}"${s.condicao === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Valor de referência<input type="text" name="valor" value="${esc(s.valor)}" placeholder="mediana" inputmode="decimal"></label></div>`}
+      <fieldset><legend>Variáveis explicativas</legend>${chips('xs', regress.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      ${linhasTransf(s.xs, s.transf)}
+      <div class="campos"><label>Modelo<select name="modelo">${[['logit', 'Logit (regressão logística)'], ['probit', 'Probit']]
+        .map(([v, t]) => `<option value="${v}"${s.modelo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
   }
   const pronto = S.motorPronto;
-  f.innerHTML = `${S.metodo !== 'inferencia' ? `<p class="ajuda-metodo">${esc(m.ajuda)}</p>` : `<p class="ajuda-metodo">${esc(m.ajuda)}</p>`}${corpo}${campoAmostra()}
+  f.innerHTML = `${cabecaMetodo(m)}${corpo}${campoAmostra()}
     <div class="linha-accoes"><button type="submit" class="primario" ${pronto ? '' : 'disabled'}>${pronto ? esc(m.accao) : S.motorFalhou ? 'Motor indisponível' : 'A preparar o motor…'}</button></div>`;
 }
 
@@ -756,6 +958,16 @@ function lerFormulario(alvo) {
     const rot = S.resumo.rotulos;
     const ini = val('amostra_inicio'), fim = val('amostra_fim');
     S.amostra = { inicio: ini === rot[0] ? '' : ini, fim: fim === rot[rot.length - 1] ? '' : fim };
+  }
+  if (S.metodo === 'dashboard') {
+    const redesenhar = dash().ler(f, alvo);
+    if (redesenhar) {
+      const v = alvo.value;
+      renderFormulario();
+      const el = $(`#fMetodo input[name="dvars"][value="${CSS.escape(v)}"]`);
+      if (el) el.focus();
+    } else dash().render();
+    return;
   }
   if (S.metodo === 'explorar') {
     sel.explorar = { vars: ordenarPorClique(sel.explorar.vars, marcados('variaveis')), transf: { ...sel.explorar.transf, ...transf } };
@@ -786,8 +998,30 @@ function lerFormulario(alvo) {
   } else if (S.metodo === 'var') {
     sel.var = { variaveis: ordenarPorClique(sel.var.variaveis, marcados('variaveis')), criterio: val('criterio'), max_lags: val('max_lags'),
       passos: val('passos'), transf: { ...sel.var.transf, ...transf } };
+  } else if (S.metodo === 'medias_moveis') {
+    sel.medias_moveis = { variavel: val('variavel'), janela: val('janela'), ponderada: f.elements.ponderada.checked, passos: val('passos'),
+      transf: { ...sel.medias_moveis.transf, ...transf } };
+  } else if (S.metodo === 'alisamento') {
+    const a = sel.alisamento;
+    sel.alisamento = { ...a, variavel: val('variavel'), metodo: val('metodo'), passos: val('passos'), transf: { ...a.transf, ...transf } };
+    if (f.elements.fixar) sel.alisamento.fixar = f.elements.fixar.checked;
+    for (const k of ['alpha', 'beta', 'gamma', 'phi']) if (f.elements[k]) sel.alisamento[k] = val(k);
+  } else if (S.metodo === 'comparar') {
+    sel.comparar = { variavel: val('variavel'), teste: val('teste'), passos: val('passos'), transf: { ...sel.comparar.transf, ...transf } };
+  } else if (S.metodo === 'vec') {
+    sel.vec = { variaveis: ordenarPorClique(sel.vec.variaveis, marcados('variaveis')).slice(0, 5), deterministico: val('deterministico'), rank: val('rank'),
+      criterio: val('criterio'), max_lags: val('max_lags'), passos: val('passos'), transf: { ...sel.vec.transf, ...transf } };
+  } else if (S.metodo === 'arch') {
+    sel.arch = { variavel: val('variavel'), modelo: val('modelo'), q: f.elements.q ? val('q') : sel.arch.q, distribuicao: val('distribuicao'),
+      media: val('media'), passos: val('passos'), transf: { ...sel.arch.transf, ...transf } };
+  } else if (S.metodo === 'binario') {
+    const y = val('y');
+    sel.binario = { ...sel.binario, y, xs: ordenarPorClique(sel.binario.xs, marcados('xs')).filter((v) => v !== y), modelo: val('modelo'),
+      transf: { ...sel.binario.transf, ...transf } };
+    if (f.elements.condicao) { sel.binario.condicao = val('condicao'); sel.binario.valor = val('valor'); }
   }
-  const redesenhar = alvo && (alvo.type === 'checkbox' || ['y', 'variavel', 'var_a', 'var_b', 'teste', 'grupo', 'automatico'].includes(alvo.name));
+  const redesenhar = alvo && (alvo.type === 'checkbox' || ['y', 'variavel', 'var_a', 'var_b', 'teste', 'grupo', 'automatico', 'metodo', 'modelo'].includes(alvo.name)
+    || (alvo.classList && alvo.classList.contains('transf') && S.metodo === 'binario'));
   if (redesenhar) {
     const chave = alvo.name, valor = alvo.value;
     renderFormulario();
@@ -826,13 +1060,29 @@ function argumentos(metodo) {
     return s.automatico ? { variavel: s.variavel, automatico: true, passos, ...am }
       : { variavel: s.variavel, automatico: false, p: inteiro(s.p, 1), d: s.d === '' ? null : inteiro(s.d, null), q: inteiro(s.q, 0), passos, ...am };
   }
+  const passos = (max = 24, padrao = 8) => Math.min(max, Math.max(1, inteiro(s.passos, padrao)));
+  if (metodo === 'medias_moveis') return { variavel: s.variavel, janela: s.janela === 'auto' ? 'auto' : inteiro(s.janela, 3), ponderada: !!s.ponderada, passos: passos(), ...am };
+  if (metodo === 'alisamento') {
+    const base = { variavel: s.variavel, metodo: s.metodo || 'auto', passos: passos(), ...am };
+    if (!s.fixar || base.metodo === 'auto') return base;
+    const n = (v) => Number(String(v).replace(',', '.'));
+    return { ...base, fixar: true, alpha: n(s.alpha), beta: n(s.beta), gamma: n(s.gamma), phi: n(s.phi) };
+  }
+  if (metodo === 'comparar') return { variavel: s.variavel, teste: s.teste === '' ? null : inteiro(s.teste, null), passos: passos(), ...am };
+  if (metodo === 'vec') return { variaveis: s.variaveis, deterministico: s.deterministico || 'co', rank: s.rank === '' ? null : inteiro(s.rank, null),
+    criterio: s.criterio, max_lags: s.max_lags === '' ? null : inteiro(s.max_lags, null), passos: passos(), ...am };
+  if (metodo === 'arch') return { variavel: s.variavel, modelo: s.modelo, q: inteiro(s.q, 1), distribuicao: s.distribuicao, media: s.media, passos: passos(36, 10), ...am };
+  if (metodo === 'binario') {
+    const v = String(s.valor ?? '').trim().replace(',', '.');
+    return { y: s.y, xs: s.xs, modelo: s.modelo, condicao: s.condicao, valor: v === '' || !Number.isFinite(Number(v)) ? null : Number(v), ...am };
+  }
   return { variaveis: s.variaveis, criterio: s.criterio, max_lags: s.max_lags === '' ? null : inteiro(s.max_lags, null),
-    passos: Math.min(24, Math.max(1, inteiro(s.passos, 8))), ...am };
+    passos: passos(), ...am };
 }
 
 function variaveisDe(metodo, a) {
-  if (metodo === 'explorar' || metodo === 'var') return [...a.variaveis];
-  if (metodo === 'mqo') return [a.y, ...a.xs];
+  if (metodo === 'explorar' || metodo === 'var' || metodo === 'vec') return [...a.variaveis];
+  if (metodo === 'mqo' || metodo === 'binario') return [a.y, ...a.xs];
   if (metodo === 'inferencia') return a.teste === 'quiquadrado' ? [] : [...(a.variavel ? [a.variavel] : []), ...(a.variaveis || [])];
   return [a.variavel];
 }
@@ -873,6 +1123,15 @@ function sincronizar(metodo, a) {
   if (metodo === 'raiz') s.raiz = { variavel: a.variavel, regressao: a.regressao || 'c', transf: {} };
   if (metodo === 'arima') s.arima = { variavel: a.variavel, automatico: a.automatico !== false, p: a.p ?? 1, d: a.d ?? '', q: a.q ?? 0, passos: a.passos ?? 8, transf: {} };
   if (metodo === 'var') s.var = { variaveis: [...a.variaveis], criterio: a.criterio || 'aic', max_lags: a.max_lags ?? '', passos: a.passos ?? 8, transf: {} };
+  if (metodo === 'medias_moveis') s.medias_moveis = { variavel: a.variavel, janela: a.janela ?? 'auto', ponderada: !!a.ponderada, passos: a.passos ?? 8, transf: {} };
+  if (metodo === 'alisamento') s.alisamento = { ...s.alisamento, variavel: a.variavel, metodo: a.metodo || 'auto', fixar: !!a.fixar, passos: a.passos ?? 8, transf: {},
+    ...Object.fromEntries(['alpha', 'beta', 'gamma', 'phi'].filter((k) => a[k] !== undefined && a[k] !== null).map((k) => [k, String(a[k])])) };
+  if (metodo === 'comparar') s.comparar = { variavel: a.variavel, teste: a.teste ?? '', passos: a.passos ?? 8, transf: {} };
+  if (metodo === 'vec') s.vec = { variaveis: [...a.variaveis], deterministico: a.deterministico || 'co', rank: a.rank ?? '', criterio: a.criterio || 'aic',
+    max_lags: a.max_lags ?? '', passos: a.passos ?? 8, transf: {} };
+  if (metodo === 'arch') s.arch = { variavel: a.variavel, modelo: a.modelo || 'garch', q: a.q ?? 1, distribuicao: a.distribuicao || 'normal', media: a.media || 'constante',
+    passos: a.passos ?? 10, transf: {} };
+  if (metodo === 'binario') s.binario = { y: a.y, xs: [...a.xs], modelo: a.modelo || 'logit', condicao: a.condicao || '>', valor: a.valor ?? '', transf: {} };
   S.amostra = a.amostra ? { inicio: a.amostra.inicio || '', fim: a.amostra.fim || '' } : { inicio: '', fim: '' };
   renderFormulario();
 }
@@ -911,6 +1170,12 @@ function linhaEspec(r) {
     case 'raiz': return `${e.variavel} · termos determinísticos: ${e.regressao === 'ct' ? 'constante e tendência' : 'constante'}${am}${n}`;
     case 'arima': return `${e.variavel} · ordem escolhida ${e.automatico ? 'pelos testes e pelo AIC' : 'pelo utilizador'} · previsão a ${e.passos} períodos${am}${n}`;
     case 'var': return `${(e.variaveis || []).join(', ')} · desfasamentos pelo ${String(e.criterio || '').toUpperCase()}${am}${n}`;
+    case 'medias_moveis': return `${e.variavel} · janela de ${e.janela} períodos${e.automatico ? ' (automática)' : ''}${e.ponderada ? ' · ponderada' : ''} · previsão a ${e.passos} períodos${am}${n}`;
+    case 'alisamento': return `${e.variavel} · ${e.ets}${e.automatico ? ' escolhido pelo AICc' : ''}${e.fixar ? ' · parâmetros fixados' : ''} · previsão a ${e.passos} períodos${am}${n}`;
+    case 'comparar': return `${e.variavel} · ${e.metodos} métodos · treino de ${e.treino} e teste de ${e.teste} períodos${am}${n}`;
+    case 'vec': return `${(e.variaveis || []).join(', ')} · ${e.rank} ${e.rank === 1 ? 'relação' : 'relações'} de cointegração${e.rank_auto ? ' (Johansen)' : ''} · ${e.k_ar_diff} ${e.k_ar_diff === 1 ? 'desfasamento' : 'desfasamentos'} das diferenças${am}${n}`;
+    case 'arch': return `${e.variavel} · distribuição ${e.distribuicao === 't' ? 't de Student' : 'normal'} · média ${({ constante: 'constante', ar1: 'AR(1)', zero: 'nula' })[e.media] || e.media}${am}${n}`;
+    case 'binario': return `${e.y}${e.evento ? ` ${e.evento.op} ${fmtNum(e.evento.valor)}` : ''} = f(${(e.xs || []).join(', ')}) · ${e.modelo === 'probit' ? 'probit' : 'logit'} · ${e.eventos} eventos${am}${n}`;
     case 'inferencia': return `${TESTES[e.teste] ? TESTES[e.teste].nome : e.teste} · nível de significância ${String((e.alfa || 0.05) * 100).replace('.', ',')}%${e.alternativa && e.alternativa !== 'bilateral' ? ` · alternativa unilateral (${e.alternativa})` : ''}${am}`;
     case 'descrever': return `${(e.variaveis || []).join(', ')}${am}`;
     default: return '';
@@ -1051,7 +1316,7 @@ function htmlResultado(r, novo = false) {
   const idx = (g) => r.graficos.indexOf(g);
   return `<article class="cartao-res${novo ? ' novo' : ''}" data-tipo="${esc(r.tipo)}">
     <header class="res-topo"><div><p class="res-tipo">${esc(NOME_TIPO[r.tipo] || '')}</p><h2>${esc(r.titulo)}</h2>${espec ? `<p class="res-espec">${esc(espec)}</p>` : ''}</div>
-      <div class="res-accoes">${vista}${IA.provedor ? '<button type="button" class="secundario" data-acao="interpretar">Pedir ao assistente Beta</button>' : ''}</div></header>
+      <div class="res-accoes">${vista}${(r.graficos || []).length ? '<button type="button" class="secundario" data-acao="excel" title="Gráficos nativos do Excel, com os dados, para editar e personalizar">Gráficos em Excel</button>' : ''}${IA.provedor ? '<button type="button" class="secundario" data-acao="interpretar">Pedir ao assistente Beta</button>' : ''}</div></header>
     ${metricas ? `<dl class="metricas">${metricas}</dl>` : ''}${avisos}
     ${L && L.sintese ? `<p class="sintese">${esc(L.sintese)}</p>` : ''}
     ${q0 ? htmlQuadro(q0, 0, fonte) : ''}
@@ -1111,10 +1376,12 @@ const ORIGEM = { copiloto: 'pedido pelo assistente Beta', arranque: 'análise in
 
 function marcarCiclo() {
   const feitos = new Set(S.historico.filter((h) => h.conjunto === S.conjunto).map((h) => h.metodo));
-  $$('#metodos [role=tab]').forEach((b) => {
-    const m = b.dataset.metodo;
-    const feito = m === 'relatorio' ? !!S.rel.feito : feitos.has(m);
-    if (feito) b.dataset.feito = ''; else delete b.dataset.feito;
+  if (S.rel && S.rel.feito) feitos.add('relatorio');
+  if (S.dashFeito) feitos.add('dashboard');
+  $$('#metodos [role=tab]').forEach((b) => { if (feitos.has(b.dataset.metodo)) b.dataset.feito = ''; else delete b.dataset.feito; });
+  $$('#seccoes [role=tab]').forEach((b) => {
+    const g = SECOES.find((x) => x.id === b.dataset.seccao);
+    if (g && g.metodos.some((m) => feitos.has(m))) b.dataset.feito = ''; else delete b.dataset.feito;
   });
 }
 
@@ -1257,26 +1524,28 @@ function formRelatorio() {
     ? `<fieldset><legend>Análises a incluir, pela ordem em que foram feitas</legend><ul class="rel-lista">${todas.map((h) => `<li><label>
         <input type="checkbox" name="rel_analise" value="${h.n}"${R.fora.has(h.n) ? '' : ' checked'}><strong>${esc(h.titulo)}</strong>
         <span>${esc(h.espec)} · ${esc(h.hora)}${ORIGEM[h.origem] ? ` · ${esc(ORIGEM[h.origem])}` : ''}</span></label></li>`).join('')}</ul></fieldset>`
-    : '<p class="ajuda">Ainda não há análises deste conjunto de dados. Faça pelo menos uma análise nos passos 1 a 6; cada resultado entra no relatório.</p>';
+    : '<p class="ajuda">Ainda não há análises deste conjunto de dados. Faça pelo menos uma análise nas secções Análise de dados, Previsão ou Modelos econométricos; cada resultado entra no relatório.</p>';
   const caixa = (nome, on, texto) => `<label class="caixa"><input type="checkbox" name="${nome}"${on ? ' checked' : ''}> ${texto}</label>`;
   const feito = R.feito ? `<p class="rel-feito" role="status">${esc(R.feito.texto)}${R.feito.guardado ? '' : ' <button type="button" class="mini" data-acao="rel-descarregar">Descarregar de novo</button>'}</p>` : '';
   return `<p class="ajuda-metodo">${esc(METODOS.relatorio.ajuda)}</p>
     <div class="campos"><label>Título<input type="text" name="rel_titulo" maxlength="160" value="${esc(R.titulo)}" placeholder="${esc(`Relatório de análise: ${S.entrada ? S.entrada.titulo : ''}`)}"></label></div>
     <div class="campos"><label>Autor<input type="text" name="rel_autor" maxlength="120" value="${esc(R.autor)}" placeholder="Nome de quem assina"></label>
       <label>Instituição<input type="text" name="rel_instituicao" maxlength="160" value="${esc(R.instituicao)}" placeholder="Opcional"></label></div>
+    <div class="campos"><label class="largo">Objectivo do estudo (opcional, entra na introdução)<textarea name="rel_objectivo" rows="2" maxlength="600" placeholder="Ex.: avaliar se a depreciação do kwanza explica a inflação em Angola depois de 2015">${esc(R.objectivo || '')}</textarea></label></div>
     ${lista}
     ${outras > 0 ? `<p class="ajuda">${outras === 1 ? 'Uma análise feita com outro conjunto de dados fica' : `${outras} análises feitas com outros conjuntos de dados ficam`} de fora; escolha esse conjunto no painel de dados para as incluir.</p>` : ''}
     <div class="rel-opcoes">
       ${caixa('rel_figuras', R.figuras, 'Incluir as figuras (Anexo B)')}
       ${caixa('rel_detalhe', R.detalhe, 'Incluir no Anexo A os quadros do detalhe estatístico')}
-      ${caixa('rel_estudos', R.estudos, 'Incluir o enquadramento na literatura, com as referências dos estudos')}
+      ${caixa('rel_estudos', R.estudos, 'Incluir os estudos comparativos e confrontar os resultados com eles')}
     </div>
     <ol class="rel-plano">
       <li>Folha de rosto, com o logótipo da Data Kapital</li>
-      <li>Dados e métodos, com as citações de cada teste e estimador</li>
-      <li>Resultados: a leitura de cada análise e a qualidade da amostra</li>
-      ${R.estudos ? '<li>Enquadramento na literatura</li>' : ''}
-      <li>Referências, no formato da APA</li>
+      <li>Introdução: contexto, objectivo e estrutura do relatório</li>
+      <li>Aspectos metodológicos: dados e métodos, com as citações de cada teste e estimador</li>
+      ${R.estudos ? '<li>Estudos comparativos: o que a literatura encontrou sobre os mesmos temas</li>' : ''}
+      <li>Apresentação e discussão dos resultados${R.estudos ? ', com a indicação de se se verificou a mesma situação dos estudos' : ''}</li>
+      <li>Bibliografia, no formato da APA</li>
       <li>Anexo A: tabelas${R.figuras ? '; Anexo B: figuras' : ''}</li>
     </ol>
     ${feito}
@@ -1290,7 +1559,7 @@ function lerRelatorio() {
   const val = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
   const marcado = (n) => !!(f.elements[n] && f.elements[n].checked);
   if (!f.elements.rel_titulo) return;
-  Object.assign(R, { titulo: val('rel_titulo'), autor: val('rel_autor'), instituicao: val('rel_instituicao'),
+  Object.assign(R, { titulo: val('rel_titulo'), autor: val('rel_autor'), instituicao: val('rel_instituicao'), objectivo: val('rel_objectivo'),
     figuras: marcado('rel_figuras'), detalhe: marcado('rel_detalhe'), estudos: marcado('rel_estudos') });
   for (const i of $$('input[name="rel_analise"]', f)) {
     const n = Number(i.value);
@@ -1322,7 +1591,7 @@ async function gerarRelatorioWord(botao) {
     const { gerarRelatorio } = await import('./relatorio.js');
     const logotipo = await fetch('assets/dk-logo-claro.png').then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => (b ? new Uint8Array(b) : null)).catch(() => null);
     const out = await gerarRelatorio({ analises, entrada: S.entrada, resumo: S.resumo, estudos: S.estudos, rotulos: rotulosConjunto(), logotipo, progresso,
-      opcoes: { titulo: R.titulo, autor: R.autor, instituicao: R.instituicao, figuras: R.figuras, detalhe: R.detalhe, estudos: R.estudos } });
+      opcoes: { titulo: R.titulo, autor: R.autor, instituicao: R.instituicao, objectivo: R.objectivo, figuras: R.figuras, detalhe: R.detalhe, estudos: R.estudos } });
     R.ultimo = out;
     progresso('A guardar o ficheiro');
     const guardado = await descarregar({ nome: nomeRelatorio(), dados: out.blob, mime: MIME_DOCX, botao });
@@ -1344,7 +1613,7 @@ function irParaRelatorio() {
   mostrarVista('analise');
   const f = $('#fMetodo');
   f.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  $('#metodos [data-metodo="relatorio"]').focus({ preventScroll: true });
+  $('#seccoes [data-seccao="relatorio"]').focus({ preventScroll: true });
 }
 
 // ------------------------------------------------------------------ tema
@@ -1492,6 +1761,19 @@ function ferramentas(permitidos, bolha) {
       return { estudos: escolhidos.map(({ e }) => ({ citacao: citacao(e, true), referencia_apa: referenciaApa(e).map((x) => x.t).join(''),
         regiao: e.regiao, geografia: e.geografia, periodo: e.periodo, frequencia: e.frequencia, metodo: e.metodo, tipologia: e.tipologia, conclusao: e.conclusao })) };
     },
+    prever_alisamento: (i) => corre('alisamento', { variavel: String(i.variavel),
+      metodo: ['auto', 'simples', 'holt', 'holt_amortecido', 'hw_aditivo', 'hw_multiplicativo'].includes(i.metodo) ? i.metodo : 'auto',
+      passos: Math.min(24, Math.max(1, inteiro(i.passos, 8))) }),
+    prever_medias_moveis: (i) => corre('medias_moveis', { variavel: String(i.variavel), janela: i.janela ? inteiro(i.janela, 3) : 'auto', ponderada: false,
+      passos: Math.min(24, Math.max(1, inteiro(i.passos, 8))) }),
+    comparar_previsoes: (i) => corre('comparar', { variavel: String(i.variavel), teste: i.teste ? inteiro(i.teste, null) : null,
+      passos: Math.min(24, Math.max(1, inteiro(i.passos, 8))) }),
+    estimar_vec: (i) => corre('vec', { variaveis: lista(i.variaveis).slice(0, 5), deterministico: ['co', 'ci', 'coli'].includes(i.deterministico) ? i.deterministico : 'co',
+      rank: null, criterio: 'aic', max_lags: null, passos: Math.min(24, Math.max(1, inteiro(i.passos, 8))) }),
+    estimar_arch: (i) => corre('arch', { variavel: String(i.variavel), modelo: ['garch', 'gjr', 'arch'].includes(i.modelo) ? i.modelo : 'garch',
+      q: Math.min(4, Math.max(1, inteiro(i.q, 1))), distribuicao: i.distribuicao === 't' ? 't' : 'normal', media: 'constante', passos: 10 }),
+    estimar_logit_probit: (i) => corre('binario', { y: String(i.y), xs: lista(i.xs), modelo: i.modelo === 'probit' ? 'probit' : 'logit',
+      condicao: ['>', '>=', '<', '<=', '=='].includes(i.condicao) ? i.condicao : '>', valor: Number.isFinite(Number(i.valor)) && i.valor !== null && i.valor !== undefined ? Number(i.valor) : null }),
     estimar_var: (i) => corre('var', { variaveis: lista(i.variaveis), criterio: ['aic', 'bic', 'hqic'].includes(i.criterio) ? i.criterio : 'aic', max_lags: null, passos: Math.min(24, Math.max(1, inteiro(i.passos, 8))) }),
   };
   return FERRAMENTAS.map((f) => ({
@@ -1889,22 +2171,40 @@ function ligarEventos() {
     } catch (err) { aviso(err.message, 'erro'); }
   });
 
+  const seccoes = $('#seccoes');
+  const abrirSeccao = (id) => {
+    const g = SECOES.find((x) => x.id === id);
+    if (!g) return;
+    irPara((S.ultimo && S.ultimo[id]) || g.metodos[0]);
+  };
+  seccoes.addEventListener('click', (e) => {
+    const b = e.target.closest('[role=tab]');
+    if (b) abrirSeccao(b.dataset.seccao);
+  });
+  const passoTecla = (e, lista, actual) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return null;
+    e.preventDefault();
+    let i = lista.indexOf(actual);
+    i = e.key === 'Home' ? 0 : e.key === 'End' ? lista.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + lista.length) % lista.length;
+    return lista[i];
+  };
+  seccoes.addEventListener('keydown', (e) => {
+    const id = passoTecla(e, SECOES.map((x) => x.id), SECAO_DE[S.metodo]);
+    if (!id) return;
+    abrirSeccao(id);
+    $(`#seccoes [data-seccao="${id}"]`).focus();
+  });
   const tabs = $('#metodos');
   tabs.addEventListener('click', (e) => {
     const b = e.target.closest('[role=tab]');
-    if (!b) return;
-    S.metodo = b.dataset.metodo;
-    renderFormulario();
+    if (b) irPara(b.dataset.metodo);
   });
   tabs.addEventListener('keydown', (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    const ids = Object.keys(METODOS);
-    let i = ids.indexOf(S.metodo);
-    i = e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
-    S.metodo = ids[i];
-    renderFormulario();
-    $(`#metodos [data-metodo="${S.metodo}"]`).focus();
-    e.preventDefault();
+    const g = SECOES.find((x) => x.id === SECAO_DE[S.metodo]);
+    const m = g && passoTecla(e, g.metodos, S.metodo);
+    if (!m) return;
+    irPara(m);
+    $(`#metodos [data-metodo="${m}"]`).focus();
   });
   const f = $('#fMetodo');
   f.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('escolha-vars')) S.chipsAbertos = e.target.open; }, true);
@@ -1913,6 +2213,7 @@ function ligarEventos() {
     e.preventDefault();
     lerFormulario();
     if (S.metodo === 'relatorio') { gerarRelatorioWord(e.submitter || $('button[type=submit]', f)); return; }
+    if (S.metodo === 'dashboard') { dash().render(); return; }
     executarMetodo(S.metodo, argumentos(S.metodo)).catch(() => {});
   });
 
@@ -1920,6 +2221,21 @@ function ligarEventos() {
     const b = e.target.closest('[data-acao]');
     if (!b) return;
     const acao = b.dataset.acao;
+    if (acao === 'excel-dash') {
+      e.preventDefault();
+      dash().exportar(b).catch((err) => aviso(`Não foi possível criar o ficheiro Excel: ${err.message}`, 'erro'));
+      return;
+    }
+    if (acao === 'excel' && S.mostrado) {
+      e.preventDefault();
+      exportarExcelResultado(S.mostrado, b);
+      return;
+    }
+    if (acao === 'manual') {
+      e.preventDefault();
+      descarregarManual(b.dataset.manual, b);
+      return;
+    }
     if (acao === 'copiar-quadro') {
       e.preventDefault();
       const q = S.mostrado && quadroPorId(S.mostrado, b.dataset.q);

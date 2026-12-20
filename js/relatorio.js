@@ -1,10 +1,12 @@
-// Relatório em Word (.docx), gerado no navegador: texto com as leituras, enquadramento na literatura,
-// referências e, em anexo, todas as tabelas e figuras no formato da APA (7.ª edição).
+// Relatório em Word (.docx), gerado no navegador: introdução, aspectos metodológicos, estudos comparativos,
+// apresentação e discussão dos resultados à luz desses estudos, bibliografia e, em anexo, todas as tabelas
+// e figuras no formato da APA (7.ª edição).
 // A biblioteca docx (licença MIT) só é carregada quando o utilizador pede o relatório.
 import { fmtNum, fmtInt, fmtP } from './formato.js';
 import { graficoPng } from './charts.js';
 import { referenciaApa, citacao, ordenarReferencias, escolherEstudos, temasDe, variaveisDoResultado, TEMAS } from './estudos.js';
-import { METODOS, DADOS, SUJEITO, metodosDoResultado, aArtigo } from './referencias.js';
+import { METODOS, DADOS, SUJEITO, ORDEM_TIPOS, metodosDoResultado, aArtigo } from './referencias.js';
+import { achadosDoResultado, compararComEstudos, discussaoResultado, ondeEstudo } from './comparacao.js';
 
 const LARGURA_TEXTO = 9026; // A4 (11 906 DXA) menos margens de 2,54 cm
 const PX_TEXTO = 600; // largura útil em píxeis, para as figuras
@@ -289,14 +291,66 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
   const texto = [];
   texto.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { line: 480, lineRule: 'auto' }, children: [B.run(tituloRel, { bold: true })] }));
   const nA = analises.length;
-  texto.push(B.corpo(`Este relatório reúne ${nA === 1 ? 'uma análise' : `${nA} análises`} do conjunto de dados «${entrada ? entrada.titulo : ''}», feitas com o Beta, a aplicação de estimação econométrica da Data Kapital. `
-    + 'Para cada análise, apresenta-se a especificação, a interpretação dos resultados e a avaliação da qualidade da amostra e dos pressupostos, com as causas prováveis de cada problema e a forma de o corrigir. '
-    + `Todas as tabelas estão no Anexo A${anexoB.length ? ' e as figuras no Anexo B' : ''}, no formato da APA (7.ª edição).`));
-
-  // Dados
-  texto.push(B.titulo('Dados', 1));
   const r0 = resumo || {};
   const freq = (entrada && entrada.frequencia) || r0.frequencia;
+  // Nome para o texto corrido: «Rótulo» nas variáveis originais; «o logaritmo de «Rótulo»» nas transformadas, com artigo.
+  const FEMININOS = /^(variação|diferença|segunda diferença|raiz|padronização|tendência|média|taxa)/;
+  const nomeVar = (v) => {
+    const rot = rotulos[v];
+    if (!rot) return v;
+    const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(rot);
+    const n = m ? m[1] : rot;
+    if (!n.includes('«')) return `«${n}»`;
+    const t = (n.charAt(0).toLowerCase() + n.slice(1)).replace(/\s*\(%\)/g, '');
+    return `${FEMININOS.test(t) ? 'a' : 'o'} ${t}`;
+  };
+  const textoVar = (v) => `${v} ${rotulos[v] || ''}`;
+  const listaNomes = (vs) => {
+    const a = (vs || []).map(nomeVar);
+    return a.length > 1 ? `${a.slice(0, -1).join(', ')} e ${a[a.length - 1]}` : a[0] || '';
+  };
+  const juntar = (a) => (a.length > 1 ? `${a.slice(0, -1).join(a.some((x) => x.includes(',')) ? '; ' : ', ')}${a.some((x) => x.includes(',')) ? '; e' : ' e'} ${a[a.length - 1]}` : a[0] || '');
+
+  // ---- comparações com os estudos (precisam de ser conhecidas antes da secção de estudos comparativos)
+  const comEstudos = !!(opcoes.estudos && estudos && estudos.length);
+  const achadosPorAnalise = porAnalise.map(({ r }) => (comEstudos ? achadosDoResultado(r, r0.colunas || [], rotulos) : []));
+  const comparacoes = achadosPorAnalise.map((a) => (comEstudos ? compararComEstudos(a, estudos, textoVar) : []));
+  const METODO_TXT = { mqo: 'uma regressão linear por mínimos quadrados', binario: e0 => (e0.modelo === 'probit' ? 'um modelo probit' : 'um modelo logit'),
+    var: 'um VAR', vec: 'um modelo vectorial de correcção do erro', descrever: 'correlações simples' };
+  const metodoTexto = (r) => { const m = METODO_TXT[r.tipo]; return typeof m === 'function' ? m(r.especificacao || {}) : m || 'o método deste relatório'; };
+
+  // Introdução
+  texto.push(B.titulo('Introdução', 1));
+  const partesObj = [];
+  const juntaObj = (t) => { if (t && !partesObj.includes(t)) partesObj.push(t); };
+  for (const { r } of porAnalise) {
+    const e = r.especificacao || {};
+    if (r.tipo === 'descrever') juntaObj(`caracterizar ${listaNomes((e.variaveis || []).slice(0, 4))}${(e.variaveis || []).length > 4 ? ', entre outras variáveis' : ''}`);
+    else if (r.tipo === 'inferencia') juntaObj('testar hipóteses sobre o comportamento das variáveis');
+    else if (['medias_moveis', 'alisamento', 'arima', 'comparar'].includes(r.tipo)) juntaObj(`prever ${nomeVar(e.variavel)}`);
+    else if (r.tipo === 'mqo') juntaObj(`estimar a relação entre ${nomeVar(e.y)} e ${listaNomes(e.xs)}`);
+    else if (r.tipo === 'binario') juntaObj(`modelar a probabilidade de ${nomeVar(e.y)}${e.evento ? ` ser ${({ '>': 'superior a', '>=': 'igual ou superior a', '<': 'inferior a', '<=': 'igual ou inferior a', '==': 'igual a' })[e.evento.op] || e.evento.op} ${fmtNum(e.evento.valor)}` : ' assumir o valor 1'}`);
+    else if (r.tipo === 'raiz') juntaObj(`avaliar a estacionaridade de ${nomeVar(e.variavel)}`);
+    else if (r.tipo === 'var') juntaObj(`estudar a dinâmica conjunta e a causalidade de Granger entre ${listaNomes(e.variaveis)}`);
+    else if (r.tipo === 'vec') juntaObj(`testar a existência de um equilíbrio de longo prazo entre ${listaNomes(e.variaveis)}`);
+    else if (r.tipo === 'arch') juntaObj(`medir a volatilidade de ${nomeVar(e.variavel)}`);
+  }
+  const conj = entrada ? `«${entrada.titulo}»` : 'fornecido pelo autor';
+  const periodo = r0.estrutura === 'temporal' && r0.inicio ? `, que cobre o período de ${r0.inicio} a ${r0.fim}` : '';
+  let intro = `Este relatório analisa o conjunto de dados ${conj}${periodo}${fonte ? ` (fonte: ${fonte.replace(/\.$/, '')})` : ''}. `;
+  intro += opcoes.objectivo
+    ? `${/^[a-zà-ú]/.test(opcoes.objectivo) ? `O estudo tem como objectivo ${opcoes.objectivo.replace(/[.\s]+$/, '')}.` : opcoes.objectivo.replace(/\s+$/, '').replace(/([^.?!])$/, '$1.')} `
+    : (partesObj.length ? `O objectivo é ${juntar(partesObj.slice(0, 5))}. ` : '');
+  intro += `Para isso, ${nA === 1 ? 'foi feita uma análise' : `foram feitas ${nA} análises`} com o Beta, a aplicação de análise de dados da Data Kapital, que combina a estimação com a leitura dos resultados e a avaliação da qualidade da amostra e dos pressupostos.`;
+  texto.push(B.corpo(intro));
+  texto.push(B.corpo('Para além desta introdução, o relatório apresenta, nos aspectos metodológicos, os dados e os métodos usados'
+    + (comEstudos ? '; nos estudos comparativos, a literatura empírica que serve de termo de comparação; e, na apresentação e discussão dos resultados, a leitura de cada análise, confrontada com esses estudos para verificar se se observa a mesma situação. '
+      : '; e, na apresentação e discussão dos resultados, a leitura de cada análise. ')
+    + `A bibliografia e os anexos completam o documento: as tabelas estão no Anexo A${anexoB.length ? ' e as figuras no Anexo B' : ''}, no formato da APA (7.ª edição).`));
+
+  // Aspectos metodológicos
+  texto.push(B.titulo('Aspectos metodológicos', 1));
+  texto.push(B.titulo('Dados', 2));
   const usadas = [...new Set(analises.flatMap((h) => variaveisDoResultado(h.resultado)))];
   const descrVar = (v) => {
     const col = (r0.colunas || []).find((c) => c.nome === v);
@@ -324,10 +378,9 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
   if (entrada && entrada.partes && entrada.nota) abertura += ` ${entrada.nota}`;
   texto.push(B.corpo(`${abertura} ${fonte ? `Fonte: ${fonte}.` : 'Fonte: dados fornecidos pelo autor do relatório.'} `
     + (descr.length ? `As análises usam ${descr.length === 1 ? 'a variável' : 'as variáveis'} ${descr.length > 1 ? `${descr.slice(0, -1).join(', ')} e ${descr[descr.length - 1]}` : descr[0]}${usadas.length > 14 ? ', entre outras' : ''}.` : '')));
-  if (entrada && entrada.nota) texto.push(B.corpo(entrada.nota));
+  if (entrada && entrada.nota && !entrada.partes) texto.push(B.corpo(entrada.nota));
 
-  // Métodos
-  texto.push(B.titulo('Métodos', 1));
+  texto.push(B.titulo('Métodos', 2));
   const porTipo = new Map();
   for (const { r } of porAnalise) {
     if (!porTipo.has(r.tipo)) porTipo.set(r.tipo, []);
@@ -335,7 +388,7 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
     for (const [frase, chaves] of metodosDoResultado(r)) if (!lista.some((x) => x[0] === frase)) lista.push([frase, chaves]);
   }
   const frasesMetodo = [];
-  for (const tipo of ['descrever', 'inferencia', 'raiz', 'mqo', 'arima', 'var']) {
+  for (const tipo of ORDEM_TIPOS) {
     const itens = (porTipo.get(tipo) || []).map(([frase, chaves]) => {
       const refs = chaves.map((k) => METODOS[k]).filter(Boolean);
       refs.forEach(juntaRef);
@@ -345,36 +398,14 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
     const sep = itens.some((i) => i.includes(',')) ? '; ' : ', ';
     frasesMetodo.push(`${SUJEITO[tipo]} ${itens.length > 1 ? `${itens.slice(0, -1).join(sep)}${sep.trim() === ';' ? '; e' : ' e'} ${itens[itens.length - 1]}` : itens[0]}.`);
   }
-  if (frasesMetodo.length) {
-    texto.push(B.corpo(frasesMetodo.join(' ')));
-    texto.push(B.corpo('As interpretações e a avaliação da qualidade da amostra resultam de regras explícitas aplicadas aos resultados de cada teste, '
-      + 'e todos os números citados foram calculados pelo motor da aplicação. Os níveis de significância seguem a convenção de 5%, salvo indicação em contrário.'));
-  }
+  [METODOS.gujarati, METODOS.pindyck].forEach(juntaRef);
+  if (frasesMetodo.length) texto.push(B.corpo(frasesMetodo.join(' ')));
+  texto.push(B.corpo(`Os procedimentos seguem os manuais de referência de ${citacao(METODOS.gujarati, true)} e de ${citacao(METODOS.pindyck, true)}. `
+    + 'As interpretações e a avaliação da qualidade da amostra resultam de regras explícitas aplicadas aos resultados de cada teste, '
+    + 'e todos os números citados foram calculados pelo motor da aplicação. Os níveis de significância seguem a convenção de 5%, salvo indicação em contrário.'));
 
-  // Resultados
-  texto.push(B.titulo('Resultados', 1));
-  for (const { h, r, tabs, figs } of porAnalise) {
-    texto.push(B.titulo(capTitulo(r.titulo), 2));
-    if (h.espec) texto.push(B.corpo(`Especificação: ${h.espec.replace(/ · /g, '; ')}.`.replace(/\.\.$/, '.')));
-    const L = r.leitura || {};
-    if (L.sintese) texto.push(B.corpo(L.sintese));
-    for (const s of L.seccoes || []) {
-      if (/^Como ler$/.test(s.titulo)) continue;
-      texto.push(B.titulo(s.titulo, 3));
-      for (const p of s.paragrafos || []) texto.push(B.corpo(p));
-    }
-    if ((L.qualidade || []).length) {
-      texto.push(B.titulo('Qualidade da amostra e dos pressupostos', 3));
-      for (const q of L.qualidade) texto.push(B.corpo([B.run(`${q.titulo}${/[.?!]$/.test(q.titulo) ? '' : '.'} `, { bold: true }), B.run(q.texto)]));
-    }
-    const remissao = [];
-    if (tabs.length) remissao.push(`${tabs.length === 1 ? 'na Tabela' : 'nas Tabelas'} ${sequencia(tabs)}, no Anexo A`);
-    if (figs.length) remissao.push(`${figs.length === 1 ? 'na Figura' : 'nas Figuras'} ${sequencia(figs)}, no Anexo B`);
-    if (remissao.length) texto.push(B.corpo(`Os resultados completos estão ${remissao.join(', e ')}.`));
-  }
-
-  // Enquadramento na literatura
-  if (opcoes.estudos && estudos && estudos.length) {
+  // Estudos comparativos
+  if (comEstudos) {
     const escolhidos = new Map();
     for (const { r } of porAnalise) {
       const temas = temasDe(variaveisDoResultado(r), r0.colunas || [], rotulos);
@@ -382,14 +413,17 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
         if (!escolhidos.has(x.e.id)) escolhidos.set(x.e.id, x);
       }
     }
+    for (const cs of comparacoes) for (const { casos } of cs) for (const c of casos) {
+      if (!escolhidos.has(c.e.id)) escolhidos.set(c.e.id, { e: c.e, comuns: [c.rel.de, c.rel.para].filter((t) => c.e.temas.includes(t)) });
+    }
     if (escolhidos.size) {
-      texto.push(B.titulo('Enquadramento na literatura', 1));
+      texto.push(B.titulo('Estudos comparativos', 1));
       const lista = [...escolhidos.values()];
-      const temasTodos = [...new Set(lista.flatMap((x) => x.comuns))].map((t) => TEMAS[t]);
+      const temasTodos = [...new Set(lista.flatMap((x) => x.comuns || []))].map((t) => TEMAS[t]).filter(Boolean);
       const t4 = temasTodos.slice(0, 4);
-      texto.push(B.corpo(`A literatura empírica sobre ${t4.length > 1 ? `${t4.slice(0, -1).join(', ')} e ${t4[t4.length - 1]}` : t4[0]} oferece pontos de comparação para os resultados deste relatório. `
-        + 'Os estudos seguintes foram escolhidos na base verificada do Beta por partilharem os temas e, quando possível, o tipo de modelo das análises feitas; '
-        + 'as diferenças de período, de frequência dos dados e de método devem ser tidas em conta na comparação.'));
+      texto.push(B.corpo(`A literatura empírica sobre ${t4.length > 1 ? `${t4.slice(0, -1).join(', ')} e ${t4[t4.length - 1]}` : t4[0] || 'estes temas'} oferece pontos de comparação para os resultados deste relatório. `
+        + 'Os estudos seguintes foram escolhidos na base verificada do Beta por partilharem os temas e, quando possível, o tipo de modelo das análises feitas, '
+        + 'e são retomados na discussão dos resultados. As diferenças de geografia, de período, de frequência dos dados e de método devem ser tidas em conta na comparação.'));
       const grupos = [['Angola', (e) => e.regiao === 'Angola'],
         ['África Subsariana e outros exportadores de petróleo', (e) => ['África Subsariana', 'África', 'Exportadores de petróleo'].includes(e.regiao)],
         ['Outras geografias', () => true]];
@@ -397,20 +431,89 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
       for (const [nome, filtro] of grupos) {
         const sel = lista.filter((x) => !usados.has(x.e.id) && filtro(x.e));
         if (!sel.length) continue;
-        texto.push(B.titulo(nome, 3));
+        texto.push(B.titulo(nome, 2));
         for (const { e } of sel) {
           usados.add(e.id);
           juntaRef(e);
-          const periodo = /^\d{4}–\d{4}$/.test(e.periodo || '') ? `, de ${e.periodo.replace('–', ' a ')}` : e.periodo ? `, ${minuscula(e.periodo)}` : '';
-          texto.push(B.corpo(`Segundo ${citacao(e, true)}, ${minuscula(e.conclusao)} Âmbito: ${e.geografia}${periodo}. Método: ${minuscula(e.metodo)}.`));
+          const periodoE = /^\d{4}–\d{4}$/.test(e.periodo || '') ? `, de ${e.periodo.replace('–', ' a ')}` : e.periodo ? `, ${minuscula(e.periodo)}` : '';
+          texto.push(B.corpo(`Segundo ${citacao(e, true)}, ${minuscula(e.conclusao)} Âmbito: ${e.geografia}${periodoE}. Método: ${minuscula(e.metodo)}.`));
         }
       }
     }
   }
 
+  // Apresentação e discussão dos resultados
+  texto.push(B.titulo('Apresentação e discussão dos resultados', 1));
+  const contaTotal = { confirma: 0, diverge: 0, misto: 0, matiza: 0 };
+  const jaCitados = new Set();
+  const semRelacoes = new Set(['medias_moveis', 'alisamento', 'arima', 'comparar', 'arch', 'raiz', 'inferencia']);
+  porAnalise.forEach(({ h, r, tabs, figs }, k) => {
+    texto.push(B.titulo(capTitulo(r.titulo), 2));
+    if (h.espec) texto.push(B.corpo(`Especificação: ${h.espec.replace(/ · /g, '; ')}.`.replace(/\.\.$/, '.')));
+    const L = r.leitura || {};
+    if (L.sintese) texto.push(B.corpo(L.sintese));
+    for (const sec of L.seccoes || []) {
+      if (/^Como ler$/.test(sec.titulo)) continue;
+      texto.push(B.titulo(sec.titulo, 3));
+      for (const par of sec.paragrafos || []) texto.push(B.corpo(par));
+    }
+    if ((L.qualidade || []).length) {
+      texto.push(B.titulo('Qualidade da amostra e dos pressupostos', 3));
+      for (const q of L.qualidade) texto.push(B.corpo([B.run(`${q.titulo}${/[.?!]$/.test(q.titulo) ? '' : '.'} `, { bold: true }), B.run(q.texto)]));
+    }
+    if (comEstudos) {
+      texto.push(B.titulo('Comparação com os estudos', 3));
+      const d = discussaoResultado(r, comparacoes[k], nomeVar, metodoTexto(r), jaCitados);
+      Object.keys(contaTotal).forEach((c) => { contaTotal[c] += d.conta[c]; });
+      d.citados.forEach(juntaRef);
+      if (d.paragrafos.length) d.paragrafos.forEach((par) => texto.push(B.corpo(par)));
+      else if (semRelacoes.has(r.tipo) || !achadosPorAnalise[k].length) {
+        texto.push(B.corpo((({ medias_moveis: 'Esta análise é uma previsão', alisamento: 'Esta análise é uma previsão', arima: 'Esta análise é uma previsão',
+          comparar: 'Esta análise compara métodos de previsão', arch: 'Esta análise mede a volatilidade de uma série', raiz: 'Esta análise testa a estacionaridade de uma série',
+          inferencia: 'Esta análise testa hipóteses sobre as variáveis', descrever: 'Esta análise descreve as variáveis' })[r.tipo] || 'Esta análise')
+          + ' e não estima relações entre variáveis que possam ser confrontadas directamente com as conclusões dos estudos comparativos. '
+          + (r.tipo === 'descrever' ? 'As correlações simples não controlam outras variáveis nem distinguem níveis de taxas de variação, pelo que não se comparam com as conclusões de modelos. ' : '')
+          + 'O seu contributo é de outra natureza: prepara ou complementa as análises de relações entre variáveis e informa a leitura dos estudos citados.'));
+      } else {
+        const temas = temasDe(variaveisDoResultado(r), r0.colunas || [], rotulos).map((t) => TEMAS[t]).filter(Boolean);
+        texto.push(B.corpo(`Nenhum dos estudos da base do Beta estima directamente as relações desta análise${temas.length ? `, embora vários tratem de ${juntar(temas.slice(0, 3))}` : ''}. `
+          + 'A comparação fica, por isso, no plano qualitativo, apresentado na secção de estudos comparativos.'));
+      }
+    }
+    const remissao = [];
+    if (tabs.length) remissao.push(`${tabs.length === 1 ? 'na Tabela' : 'nas Tabelas'} ${sequencia(tabs)}, no Anexo A`);
+    if (figs.length) remissao.push(`${figs.length === 1 ? 'na Figura' : 'nas Figuras'} ${sequencia(figs)}, no Anexo B`);
+    if (remissao.length) texto.push(B.corpo(`Os resultados completos estão ${remissao.join(', e ')}.`));
+  });
+  if (comEstudos) {
+    texto.push(B.titulo('Síntese da discussão', 2));
+    const total = Object.values(contaTotal).reduce((a, b) => a + b, 0);
+    if (!total) {
+      texto.push(B.corpo('As análises deste relatório não estimaram relações directamente comparáveis com as conclusões dos estudos da base do Beta. '
+        + 'A discussão fica, por isso, no plano qualitativo: os estudos comparativos indicam o que a literatura encontrou noutros contextos, '
+        + 'e uma análise de relações entre as variáveis, como uma regressão, um VAR ou um VEC, permitiria verificar se os dados deste relatório reproduzem essas conclusões.'));
+    } else {
+      const fr = [];
+      if (contaTotal.confirma) fr.push(`${contaTotal.confirma} ${contaTotal.confirma === 1 ? 'está' : 'estão'} em linha com o que os estudos encontraram`);
+      if (contaTotal.diverge) fr.push(`${contaTotal.diverge} ${contaTotal.diverge === 1 ? 'diverge' : 'divergem'} da literatura`);
+      if (contaTotal.misto) fr.push(`${contaTotal.misto} ${contaTotal.misto === 1 ? 'confirma' : 'confirmam'} alguns estudos e ${contaTotal.misto === 1 ? 'contraria' : 'contrariam'} outros`);
+      if (contaTotal.matiza) fr.push(`${contaTotal.matiza} ${contaTotal.matiza === 1 ? 'é matizada' : 'são matizadas'} por estudos que mostram relações não lineares`);
+      const diverg = contaTotal.diverge;
+      const unica = Object.values(contaTotal).filter(Boolean).length === 1;
+      const abre = unica
+        ? (total === 1 ? `A única relação estimada que os estudos também analisaram ${fr[0].replace(/^1 /, '')}. `
+          : `As ${total} relações estimadas que os estudos também analisaram ${fr[0].replace(new RegExp(`^${total} `), '')}. `)
+        : `No conjunto, das ${total} relações estimadas que os estudos também analisaram, ${juntar(fr)}. `;
+      texto.push(B.corpo(abre
+        + (diverg === 0 ? 'Os resultados estão, assim, em linha com a literatura, o que reforça a sua credibilidade, sem dispensar a leitura das limitações apontadas na qualidade da amostra.'
+          : contaTotal.confirma >= diverg ? 'Predominam as concordâncias; as divergências merecem atenção particular, porque podem reflectir especificidades do período ou da economia em estudo, ou limitações da amostra e da especificação.'
+            : 'Predominam as divergências, o que pede prudência: antes de as atribuir a especificidades da economia em estudo, convém confirmar a especificação, a estacionaridade das variáveis e a robustez a outras amostras.')));
+    }
+  }
+
   // Referências
   const refs = ordenarReferencias([...referencias.values()]);
-  const final = [B.quebra(), B.titulo('Referências', 1), ...refs.map(B.referencia)];
+  const final = [B.quebra(), B.titulo('Bibliografia', 1), ...refs.map(B.referencia)];
 
   // Anexos
   const anexos = [];

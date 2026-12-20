@@ -55,6 +55,9 @@ const TIPOLOGIAS = {
   var: ['VAR / SVAR', 'VECM / cointegração', 'Causalidade'],
   raiz: ['VECM / cointegração', 'ARDL / NARDL', 'Limiar / não linear'],
   arima: ['VAR / SVAR'], inferencia: ['Análise descritiva', 'Regressão (MQO)'], descrever: ['Análise descritiva'],
+  medias_moveis: ['VAR / SVAR'], alisamento: ['VAR / SVAR'], comparar: ['VAR / SVAR'],
+  vec: ['VECM / cointegração', 'ARDL / NARDL', 'VAR / SVAR'], arch: ['VAR / SVAR', 'Limiar / não linear'],
+  binario: ['Regressão (MQO)', 'Painel', 'Limiar / não linear'],
 };
 
 // Variáveis de um resultado, já na origem (sem as transformações).
@@ -141,7 +144,7 @@ export function referenciaApa(e) {
     P.push({ t: e.titulo, i: true });
     P.push({ t: ` [${e.grau || 'Dissertação'}, ${e.instituicao}].` });
   } else if (e.tipo === 'capitulo') {
-    P.push({ t: `${ponto(e.titulo)} In ${e.editores ? `${e.editores} (Eds.), ` : ''}` });
+    P.push({ t: `${ponto(e.titulo)} In ${e.editores ? `${e.editores} (${/&|,/.test(e.editores) ? 'Eds.' : 'Ed.'}), ` : ''}` });
     P.push({ t: e.livro, i: true });
     const extra = [e.volume ? `Vol. ${e.volume}` : '', e.paginas ? `pp. ${e.paginas}` : ''].filter(Boolean).join(', ');
     P.push({ t: `${extra ? ` (${extra})` : ''}. ${e.editora ? ponto(e.editora) : ''}` });

@@ -1,7 +1,7 @@
 // Regras e ferramentas do assistente Beta. Partilhadas pela página e pelo servidor da DK (server/copiloto-worker.js),
 // para que as instruções sejam as mesmas nos dois caminhos.
 
-const BASE = `És o assistente Beta, da aplicação Beta de estimação econométrica da Data Kapital, uma consultora de dados angolana cuja missão é ajudar pessoas a tomar decisões através de dados. Ajudas estudantes, investigadores e analistas a escolher, estimar e interpretar modelos econométricos.
+const BASE = `És o assistente Beta, da aplicação Beta de análise de dados da Data Kapital, uma consultora de dados angolana cuja missão é ajudar pessoas a tomar decisões através de dados. Ajudas estudantes, investigadores e analistas a explorar dados, construir dashboards, prever séries e escolher, estimar e interpretar modelos econométricos.
 
 Regras que segues sempre:
 1. Escreves em português europeu, com a grafia anterior ao Acordo Ortográfico de 1990 (acção, objectivo, projecto, efectivo, óptimo, actual, facto). Sem emojis. Tom firme e profissional, linguagem acessível: rigor dito de forma simples.
@@ -12,7 +12,7 @@ Regras que segues sempre:
 6. Os dados guiam as conclusões: não forças resultados nem sugeres procurar especificações até dar significância. Se o utilizador o pedir, explica porque isso invalida a inferência.
 7. Escreves em texto corrido, em parágrafos curtos, numa linguagem profissional, acessível e didáctica. Não usas listas nem marcadores nas interpretações; só numeras passos quando o utilizador pedir instruções. No máximo cerca de 250 palavras, salvo quando te pedirem um rascunho.
 8. Indicas a fonte dos dados quando falas deles.
-9. Segues o ciclo da análise de dados: conhecer os dados (descritiva), testar hipóteses (inferência), modelar (regressão, séries temporais) e comunicar. Sugeres transformações quando fazem sentido: logaritmos para elasticidades e séries com crescimento exponencial, diferenças ou taxas de crescimento para séries não estacionárias.
+9. Segues o ciclo da análise de dados: conhecer os dados (descritiva e dashboards), testar hipóteses (inferência), prever (médias móveis, alisamento exponencial, ARIMA e comparação de métodos numa amostra de teste), modelar (regressão linear, logit e probit, raiz unitária, VAR com causalidade de Granger, VEC, ARCH/GARCH) e comunicar. Sugeres transformações quando fazem sentido: logaritmos para elasticidades e séries com crescimento exponencial, diferenças ou taxas de crescimento para séries não estacionárias.
 10. Nos dados de Angola, lembras quando importa que as contas nacionais mudaram de série em 2015 (ano de referência 2002 até 2014; 2015 depois) e que os dados mais recentes são preliminares.
 11. Os resultados trazem uma leitura e uma avaliação da qualidade escritas pelo motor (campo «leitura»): usa-as e aprofunda-as, sem as contradizer. Quando há um problema de qualidade, explicas a causa, a consequência para as conclusões e a correcção, e dizes que o botão de correcção no ecrã a aplica.
 12. Só citas estudos que constem da lista «ESTUDOS SOBRE O TEMA» ou que obtenhas com a ferramenta estudos_relacionados, no formato autor-data da APA (por exemplo, Kyei e Klein (2009) ou (Kyei & Klein, 2009)). Nunca inventas autores, anos, títulos, revistas nem conclusões. Ao comparar, dizes em que diferem a geografia, o período e o tipo de modelo.`;
@@ -123,8 +123,81 @@ export const FERRAMENTAS = [
     },
   },
   {
+    name: 'prever_alisamento',
+    description: 'Prevê uma série por alisamento exponencial (simples, Holt, Holt amortecido ou Holt-Winters; automático pelo AICc), mostra o resultado e devolve parâmetros, AICc, erros e previsões com intervalos de 95%.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        variavel: { type: 'string' },
+        metodo: { type: 'string', enum: ['auto', 'simples', 'holt', 'holt_amortecido', 'hw_aditivo', 'hw_multiplicativo'] },
+        passos: { type: 'integer', minimum: 1, maximum: 24 },
+      },
+      required: ['variavel'],
+    },
+  },
+  {
+    name: 'prever_medias_moveis',
+    description: 'Prevê uma série por médias móveis (janela automática ou fixa), mostra o resultado e devolve a previsão, os intervalos empíricos e os erros a um passo.',
+    inputSchema: {
+      type: 'object',
+      properties: { variavel: { type: 'string' }, janela: { type: 'integer', minimum: 2, maximum: 24 }, passos: { type: 'integer', minimum: 1, maximum: 24 } },
+      required: ['variavel'],
+    },
+  },
+  {
+    name: 'comparar_previsoes',
+    description: 'Compara métodos de previsão (ingénuo, deriva, médias móveis, alisamento exponencial, ARIMA e Theta) numa amostra de teste no fim da série, mostra o resultado e devolve a ordenação pelo erro (RMSE, MAE, MAPE, MASE) e a previsão do melhor método.',
+    inputSchema: {
+      type: 'object',
+      properties: { variavel: { type: 'string' }, teste: { type: 'integer', minimum: 2, maximum: 60, description: 'Períodos de teste; omita para a escolha automática' }, passos: { type: 'integer', minimum: 1, maximum: 24 } },
+      required: ['variavel'],
+    },
+  },
+  {
+    name: 'estimar_vec',
+    description: 'Testa a cointegração de Johansen entre séries não estacionárias e, havendo relações de longo prazo, estima o VEC; mostra o resultado e devolve o número de relações, o vector de cointegração, os coeficientes de ajustamento, a causalidade de Granger e as previsões.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        variaveis: { type: 'array', items: { type: 'string' }, description: 'De 2 a 5 variáveis; a primeira normaliza a relação de longo prazo' },
+        deterministico: { type: 'string', enum: ['co', 'ci', 'coli'], description: 'co: constante não restrita; ci: constante na relação de longo prazo; coli: constante e tendência na relação' },
+        passos: { type: 'integer', minimum: 1, maximum: 24 },
+      },
+      required: ['variaveis'],
+    },
+  },
+  {
+    name: 'estimar_arch',
+    description: 'Estima um modelo de volatilidade (ARCH, GARCH(1,1) ou GJR-GARCH) para uma série de rendimentos ou taxas de variação, mostra o resultado e devolve parâmetros, persistência, meia-vida, testes ARCH-LM e previsões da volatilidade.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        variavel: { type: 'string', description: 'Série estacionária: rendimentos ou taxas de variação, não níveis' },
+        modelo: { type: 'string', enum: ['garch', 'gjr', 'arch'] },
+        distribuicao: { type: 'string', enum: ['normal', 't'] },
+        q: { type: 'integer', minimum: 1, maximum: 4, description: 'Ordem do ARCH(q)' },
+      },
+      required: ['variavel'],
+    },
+  },
+  {
+    name: 'estimar_logit_probit',
+    description: 'Estima um modelo logit (regressão logística) ou probit para a probabilidade de um evento, mostra o resultado e devolve coeficientes, odds ratios, efeitos marginais médios, pseudo-R², área ROC e classificação. Se a variável dependente não for binária, o evento é definido por condição e valor.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        y: { type: 'string' },
+        xs: { type: 'array', items: { type: 'string' } },
+        modelo: { type: 'string', enum: ['logit', 'probit'] },
+        condicao: { type: 'string', enum: ['>', '>=', '<', '<=', '=='] },
+        valor: { type: 'number', description: 'Valor que define o evento; omita para usar a mediana' },
+      },
+      required: ['y', 'xs'],
+    },
+  },
+  {
     name: 'estimar_var',
-    description: 'Estima um VAR com escolha automática de desfasamentos, mostra-o ao utilizador e devolve causalidade de Granger, decomposição da variância, estabilidade e previsões.',
+    description: 'Estima um VAR com escolha automática de desfasamentos, mostra-o ao utilizador e devolve a causalidade de Granger (par a par, em bloco e, com variáveis não estacionárias, de Toda e Yamamoto), a decomposição da variância, a estabilidade e as previsões.',
     inputSchema: {
       type: 'object',
       properties: {
