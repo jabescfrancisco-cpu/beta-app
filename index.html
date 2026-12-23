@@ -45,15 +45,15 @@
 
   <aside id="pDados" class="painel p-dados" aria-labelledby="tDados">
     <h2 id="tDados" class="painel-titulo">Dados</h2>
-    <label class="rot" for="selConjunto">Conjunto de dados</label>
-    <select id="selConjunto"><option>A carregar o catálogo…</option></select>
-    <label class="botao secundario carregar">Carregar ficheiro CSV<input id="inFicheiro" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
-    <p class="ajuda">Também pode arrastar o ficheiro para este painel. É lido neste navegador e não sai dele.</p>
+    <button id="btCatalogo" type="button" class="pesquisa-dados" aria-haspopup="dialog" aria-controls="dlgCatalogo">
+      <svg class="lupa" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Pesquisar dados</span><kbd aria-hidden="true">/</kbd>
+    </button>
     <div id="infoConjunto" class="info-conjunto"></div>
-    <div class="juntar">
-      <button id="btJuntar" type="button" class="secundario" disabled>Juntar dados de outro conjunto</button>
-      <p class="ajuda">Acrescente a este conjunto variáveis de outra base (por exemplo, inflação do INE com moeda do BNA) e analise-as em conjunto.</p>
+    <div class="accoes-dados">
+      <label class="ligacao carregar">Carregar ficheiro CSV<input id="inFicheiro" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+      <button id="btJuntar" type="button" class="ligacao" disabled>Juntar dados de outro conjunto</button>
     </div>
+    <p class="ajuda">Um ficheiro também pode ser arrastado para este painel: é lido neste navegador e não sai dele. Juntar dados acrescenta variáveis de outra base, por exemplo a inflação do INE à moeda do BNA.</p>
     <div class="var-cabeca">
       <h3 class="sub">Variáveis</h3>
       <label class="oculto" for="inFiltro">Procurar variável</label>
@@ -154,16 +154,36 @@
 <footer class="rodape">
   <img class="logo-rodape logo-claro" src="assets/dk-logo-claro.png" alt="Data Kapital" width="330" height="158">
   <img class="logo-rodape logo-escuro" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
-  <p>Beta, versão 0.5.1 (pré-visualização). Os cálculos correm neste navegador e os dados não saem dele. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
+  <p>Beta, versão 0.6.0 (pré-visualização). Os cálculos correm neste navegador e os dados não saem dele. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
   <p class="assinatura"><em>We measure it!</em></p>
 </footer>
 <script type="module" src="js/app.js"></script>
+<dialog id="dlgCatalogo" class="dialogo catalogo" aria-labelledby="tCatalogo">
+  <header class="cat-topo">
+    <h2 id="tCatalogo">Escolher dados</h2>
+    <button id="btFecharCatalogo" type="button" class="fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </header>
+  <div class="cat-pesquisa">
+    <svg class="lupa" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <label class="oculto" for="inCatalogo">Pesquisar dados pelo nome</label>
+    <input id="inCatalogo" type="search" autocomplete="off" spellcheck="false" placeholder="Nome do conjunto ou da variável: inflação, M2, Brent, câmbio…">
+  </div>
+  <div class="cat-corpo">
+    <nav class="cat-classes" aria-label="Classes de dados"><ul id="catClasses"></ul>
+      <p class="cat-seus">Tem os seus dados? <label class="ligacao carregar">Carregar ficheiro CSV<input id="inFicheiroCat" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label></p></nav>
+    <section class="cat-lista" aria-labelledby="tCatalogo">
+      <p id="catResumo" class="cat-resumo" role="status"></p>
+      <div id="catLista"></div>
+    </section>
+  </div>
+</dialog>
+
 <dialog id="dlgJuntar" class="dialogo" aria-labelledby="tJuntar">
   <form id="fJuntar" method="dialog">
     <h2 id="tJuntar">Juntar dados de outro conjunto</h2>
     <p class="ajuda" id="jBase"></p>
-    <label class="rot" for="jConjunto">Conjunto de onde vêm as variáveis</label>
-    <select id="jConjunto"></select>
+    <p class="rot">Conjunto de onde vêm as variáveis</p>
+    <div class="j-parte"><p id="jParte" class="j-parte-nome">Nenhum conjunto escolhido</p><button id="jMudar" type="button" class="ligacao">Escolher outro conjunto</button></div>
     <p id="jInfo" class="j-info" aria-live="polite"></p>
     <label id="jAgregWrap" class="rot" for="jAgreg" hidden>Conversão das frequências
       <select id="jAgreg">
