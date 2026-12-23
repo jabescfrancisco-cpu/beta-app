@@ -1,7 +1,7 @@
 [
  {
   "id": "angola-pib-anual",
-  "grupo": "Angola · Contas nacionais (INE)",
+  "grupo": "Contas nacionais",
   "titulo": "PIB de Angola e componentes, 2002–2025",
   "ficheiro": "data/angola-pib-anual.csv",
   "frequencia": "anual",
@@ -77,7 +77,7 @@
  },
  {
   "id": "angola-pib-trimestral",
-  "grupo": "Angola · Contas nacionais (INE)",
+  "grupo": "Contas nacionais",
   "titulo": "PIB trimestral de Angola por actividade, 2002T1–2026T3",
   "ficheiro": "data/angola-pib-trimestral.csv",
   "frequencia": "trimestral",
@@ -155,7 +155,7 @@
  },
  {
   "id": "angola-crescimento-actividade",
-  "grupo": "Angola · Contas nacionais (INE)",
+  "grupo": "Contas nacionais",
   "titulo": "Crescimento real por actividade em Angola, 2003–2025",
   "ficheiro": "data/angola-crescimento-actividade.csv",
   "frequencia": "anual",
@@ -229,7 +229,7 @@
  },
  {
   "id": "angola-estrutura-pib",
-  "grupo": "Angola · Contas nacionais (INE)",
+  "grupo": "Contas nacionais",
   "titulo": "Estrutura do PIB de Angola por actividade, 2002–2025",
   "ficheiro": "data/angola-estrutura-pib.csv",
   "frequencia": "anual",
@@ -304,7 +304,7 @@
  },
  {
   "id": "angola-crescimento-trimestral",
-  "grupo": "Angola · Contas nacionais (INE)",
+  "grupo": "Contas nacionais",
   "titulo": "Crescimento real homólogo por actividade em Angola, 2010T1–2026T3",
   "ficheiro": "data/angola-crescimento-trimestral.csv",
   "frequencia": "trimestral",
@@ -374,7 +374,7 @@
  },
  {
   "id": "ine-pib-trimestral-real",
-  "grupo": "Angola · Contas nacionais (INE)",
+  "grupo": "Contas nacionais",
   "titulo": "PIB trimestral real por actividade, 2002T1–2026T3",
   "ficheiro": "data/ine-pib-trimestral-real.csv",
   "frequencia": "trimestral",
@@ -487,7 +487,7 @@
  },
  {
   "id": "ine-contas-anuais-despesa",
-  "grupo": "Angola · Contas nacionais (INE)",
+  "grupo": "Contas nacionais",
   "titulo": "PIB pela despesa, deflatores, investimento e rendimento nacional, 2002–2025",
   "ficheiro": "data/ine-contas-anuais-despesa.csv",
   "frequencia": "anual",
@@ -601,7 +601,7 @@
  },
  {
   "id": "ine-contribuicoes-actividade",
-  "grupo": "Angola · Contas nacionais (INE)",
+  "grupo": "Contas nacionais",
   "titulo": "Contribuições para o crescimento e deflatores por actividade, 2003–2025",
   "ficheiro": "data/ine-contribuicoes-actividade.csv",
   "frequencia": "anual",
@@ -695,7 +695,7 @@
  },
  {
   "id": "ine-ipc-provincias",
-  "grupo": "Angola · Preços (INE)",
+  "grupo": "Preços",
   "titulo": "Inflação nacional e por província, 2014–2026 (mensal)",
   "ficheiro": "data/ine-ipc-provincias.csv",
   "frequencia": "mensal",
@@ -781,7 +781,7 @@
  },
  {
   "id": "ine-ipc-luanda-longo",
-  "grupo": "Angola · Preços (INE)",
+  "grupo": "Preços",
   "titulo": "Inflação em Luanda, 1991–2026 (mensal)",
   "ficheiro": "data/ine-ipc-luanda-longo.csv",
   "frequencia": "mensal",
@@ -829,8 +829,1185 @@
   }
  },
  {
+  "id": "angola-painel-monetario-mensal",
+  "grupo": "Moeda e crédito",
+  "titulo": "Painel de preços, moeda e juros, 2014–2026 (mensal)",
+  "ficheiro": "data/angola-painel-monetario-mensal.csv",
+  "frequencia": "mensal",
+  "fonte": "INE Angola, Índice de Preços no Consumidor Nacional; Banco Nacional de Angola, agregados monetários, base monetária, síntese monetária, reservas internacionais e taxas de juro; U.S. Energy Information Administration (EIA), preço spot do Brent; compilação Data Kapital",
+  "nota": "Junta, mês a mês, as séries principais dos conjuntos do IPC e do BNA, de Dezembro de 2014 a Outubro de 2026, para análises conjuntas, como a regressão e o VAR. Agregados, base monetária e crédito em saldos de fim do mês, em milhões de kwanzas; reservas em milhões de dólares; taxas em percentagem ao ano. A taxa de câmbio foi calculada pela Data Kapital como o quociente entre os activos de reserva em kwanzas e as reservas em dólares, isto é, a taxa a que o BNA converte as reservas no fim de cada mês. O conjunto termina no último mês com dados do BNA; o IPC mais recente está no conjunto da inflação nacional e por província. Valores do BNA de Outubro de 2026 preliminares.",
+  "variaveis": {
+   "mes": "Mês",
+   "ipc": "Índice de preços no consumidor nacional (Dezembro de 2020 = 100)",
+   "inflacao_mensal": "Inflação mensal nacional (%)",
+   "inflacao_homologa": "Inflação homóloga nacional (%)",
+   "m1": "M1 (milhões de Kz)",
+   "m2": "M2: M1 e quase-moeda (milhões de Kz)",
+   "m3": "M3: M2 e outros instrumentos equiparáveis a depósitos (milhões de Kz)",
+   "dolarizacao": "Nível de dolarização da economia: depósitos em moeda estrangeira no total dos depósitos (%)",
+   "base_monetaria": "Base monetária (milhões de Kz)",
+   "credito_privado": "Crédito ao sector privado (milhões de Kz)",
+   "reservas_usd": "Reservas internacionais (milhões de USD)",
+   "taxa_bna": "Taxa básica do BNA (% ao ano)",
+   "luibor_overnight": "LUIBOR overnight (% ao ano)",
+   "luibor_3m": "LUIBOR a 3 meses (% ao ano)",
+   "cambio_kz_usd": "Taxa de câmbio implícita nas reservas (Kz por USD)",
+   "brent": "Preço do petróleo Brent (USD por barril)"
+  },
+  "pais": "Angola",
+  "sugestoes": {
+   "explorar": [
+    "inflacao_homologa",
+    "m2",
+    "taxa_bna"
+   ],
+   "inferencia": {
+    "teste": "correlacao",
+    "variaveis": [
+     "inflacao_homologa",
+     "taxa_bna"
+    ]
+   },
+   "mqo": {
+    "y": "ipc",
+    "xs": [
+     "cambio_kz_usd"
+    ],
+    "transf": {
+     "ipc": "log",
+     "cambio_kz_usd": "log"
+    }
+   },
+   "raiz": {
+    "variavel": "ipc",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "inflacao_mensal"
+   },
+   "var": {
+    "variaveis": [
+     "cambio_kz_usd",
+     "inflacao_mensal"
+    ],
+    "transf": {
+     "cambio_kz_usd": "dlog"
+    }
+   }
+  },
+  "preliminar": "2026-10"
+ },
+ {
+  "id": "bna-sintese-monetaria",
+  "grupo": "Moeda e crédito",
+  "titulo": "Síntese monetária, 2012–2026 (mensal)",
+  "ficheiro": "data/bna-sintese-monetaria.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro I.A.1 (BNA e outras sociedades de depósitos)",
+  "nota": "Saldos em fim do mês, em milhões de kwanzas. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. Valores de Outubro de 2026 preliminares.",
+  "variaveis": {
+   "aex_liquidos": "Activos externos líquidos (milhões de Kz)",
+   "activos_externos": "Activos externos (milhões de Kz)",
+   "passivos_externos": "Passivos externos (milhões de Kz)",
+   "cred_adm_central_liq": "Crédito líquido à administração central (milhões de Kz)",
+   "cred_adm_central": "Crédito à administração central (milhões de Kz)",
+   "resp_adm_central": "Responsabilidades face à administração central (milhões de Kz)",
+   "resp_adm_central_me": "Responsabilidades face à administração central, em moeda externa (milhões de Kz)",
+   "cred_outros_residentes": "Crédito a outros sectores residentes (milhões de Kz)",
+   "cred_inst_fin_nao_monet": "Crédito a instituições financeiras não monetárias (milhões de Kz)",
+   "cred_inst_fin_nao_monet_me": "Crédito a instituições financeiras não monetárias, em moeda externa (milhões de Kz)",
+   "cred_sector_publico": "Crédito ao sector público, excepto administração central (milhões de Kz)",
+   "cred_sector_publico_me": "Crédito ao sector público, excepto administração central, em moeda externa (milhões de Kz)",
+   "cred_privado": "Crédito ao sector privado (milhões de Kz)",
+   "cred_privado_me": "Crédito ao sector privado, em moeda externa (milhões de Kz)",
+   "capital_reservas": "Capital e reservas (milhões de Kz)",
+   "outros_activos_liq": "Outros activos e passivos líquidos (milhões de Kz)",
+   "m3": "Massa monetária, M3 (milhões de Kz)",
+   "notas_moedas_publico": "Notas e moedas em poder do público (milhões de Kz)",
+   "depositos_transferiveis": "Depósitos transferíveis (milhões de Kz)",
+   "outros_depositos": "Outros depósitos (milhões de Kz)",
+   "titulos_excepto_accoes": "Títulos excepto acções (milhões de Kz)",
+   "acordos_recompra": "Acordos de recompra (milhões de Kz)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "m3",
+    "cred_privado",
+    "aex_liquidos"
+   ],
+   "inferencia": {
+    "teste": "normalidade",
+    "variavel": "m3",
+    "transf": "homologa"
+   },
+   "mqo": {
+    "y": "m3",
+    "xs": [
+     "cred_privado",
+     "aex_liquidos"
+    ],
+    "transf": {
+     "m3": "dlog",
+     "cred_privado": "dlog",
+     "aex_liquidos": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "m3",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "m3",
+    "transf": "homologa"
+   },
+   "var": {
+    "variaveis": [
+     "m3",
+     "cred_privado"
+    ],
+    "transf": {
+     "m3": "dlog",
+     "cred_privado": "dlog"
+    }
+   }
+  },
+  "pais": "Angola",
+  "preliminar": "2026-10"
+ },
+ {
+  "id": "bna-agregados-monetarios",
+  "grupo": "Moeda e crédito",
+  "titulo": "Agregados monetários M1, M2 e M3, 2012–2026 (mensal)",
+  "ficheiro": "data/bna-agregados-monetarios.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro I.A.2",
+  "nota": "Saldos em fim do mês, em milhões de kwanzas, salvo indicação em contrário. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. Os outros instrumentos equiparáveis a depósitos incluem títulos excepto acções e acordos de recompra. Valores de Outubro de 2026 preliminares.",
+  "variaveis": {
+   "m3": "M3: M2 e outros instrumentos equiparáveis a depósitos (milhões de Kz)",
+   "m2": "M2: M1 e quase-moeda (milhões de Kz)",
+   "m1": "M1 (milhões de Kz)",
+   "notas_moedas_publico": "Notas e moedas em poder do público (milhões de Kz)",
+   "depositos_transferiveis": "Depósitos transferíveis (milhões de Kz)",
+   "dep_transferiveis_mn": "Depósitos transferíveis em moeda nacional (milhões de Kz)",
+   "dep_transferiveis_me": "Depósitos transferíveis em moeda externa (milhões de Kz)",
+   "quase_moeda": "Quase-moeda (milhões de Kz)",
+   "outros_depositos": "Outros depósitos (milhões de Kz)",
+   "outros_depositos_mn": "Outros depósitos em moeda nacional (milhões de Kz)",
+   "outros_depositos_me": "Outros depósitos em moeda externa (milhões de Kz)",
+   "outros_instrumentos": "Outros instrumentos equiparáveis a depósitos (milhões de Kz)",
+   "depositos_me": "Total dos depósitos em moeda externa (milhões de Kz)",
+   "dolarizacao": "Nível de dolarização da economia: depósitos em moeda estrangeira no total dos depósitos (%)",
+   "m3_mn": "M3 em moeda nacional (milhões de Kz)",
+   "m2_mn": "M2 em moeda nacional (milhões de Kz)",
+   "m1_mn": "M1 em moeda nacional (milhões de Kz)",
+   "me_m3": "Moeda estrangeira em M3 (fracção do total)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "m1",
+    "m2",
+    "dolarizacao"
+   ],
+   "inferencia": {
+    "teste": "normalidade",
+    "variavel": "m2",
+    "transf": "homologa"
+   },
+   "mqo": {
+    "y": "m2",
+    "xs": [
+     "depositos_me"
+    ],
+    "transf": {
+     "m2": "dlog",
+     "depositos_me": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "m2",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "m2",
+    "transf": "homologa"
+   },
+   "var": {
+    "variaveis": [
+     "m2",
+     "dolarizacao"
+    ],
+    "transf": {
+     "m2": "dlog",
+     "dolarizacao": "diff"
+    }
+   }
+  },
+  "pais": "Angola",
+  "preliminar": "2026-10"
+ },
+ {
+  "id": "bna-base-monetaria",
+  "grupo": "Moeda e crédito",
+  "titulo": "Base monetária, 2012–2026 (mensal)",
+  "ficheiro": "data/bna-base-monetaria.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro I.B.3",
+  "nota": "Saldos em fim do mês, em milhões de kwanzas. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. As outras operações de absorção incluem acordos de recompra com as outras sociedades de depósitos. Valores de Outubro de 2026 preliminares.",
+  "variaveis": {
+   "base_monetaria": "Base monetária (milhões de Kz)",
+   "notas_moedas_circulacao": "Notas e moedas em circulação (milhões de Kz)",
+   "reserva_bancaria": "Reserva bancária (milhões de Kz)",
+   "reservas_obrigatorias": "Reservas obrigatórias (milhões de Kz)",
+   "reservas_obrig_mn": "Reservas obrigatórias em moeda nacional (milhões de Kz)",
+   "reservas_obrig_me": "Reservas obrigatórias em moeda estrangeira (milhões de Kz)",
+   "reservas_excedentarias": "Reservas excedentárias (milhões de Kz)",
+   "reservas_exced_mn": "Reservas excedentárias em moeda nacional (milhões de Kz)",
+   "reservas_exced_cativos": "Reservas excedentárias em moeda nacional: cativos (milhões de Kz)",
+   "reservas_exced_me": "Reservas excedentárias em moeda estrangeira (milhões de Kz)",
+   "outras_obrig_osd": "Outras obrigações face a outras sociedades de depósitos (milhões de Kz)",
+   "titulos_bna": "Títulos do BNA (milhões de Kz)",
+   "outras_absorcao": "Outras operações de absorção (milhões de Kz)",
+   "garantias_spa": "Garantias SPA (milhões de Kz)",
+   "saldos_governo_osd": "Saldos do governo central nas outras sociedades de depósitos (milhões de Kz)",
+   "base_monetaria_mn": "Base monetária em moeda nacional (milhões de Kz)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "base_monetaria",
+    "notas_moedas_circulacao",
+    "reserva_bancaria"
+   ],
+   "inferencia": {
+    "teste": "normalidade",
+    "variavel": "base_monetaria",
+    "transf": "homologa"
+   },
+   "mqo": {
+    "y": "base_monetaria",
+    "xs": [
+     "reservas_obrigatorias"
+    ],
+    "transf": {
+     "base_monetaria": "dlog",
+     "reservas_obrigatorias": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "base_monetaria",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "base_monetaria",
+    "transf": "homologa"
+   },
+   "var": {
+    "variaveis": [
+     "base_monetaria",
+     "notas_moedas_circulacao"
+    ],
+    "transf": {
+     "base_monetaria": "dlog",
+     "notas_moedas_circulacao": "dlog"
+    }
+   }
+  },
+  "pais": "Angola",
+  "preliminar": "2026-10"
+ },
+ {
+  "id": "bna-sintese-bna",
+  "grupo": "Moeda e crédito",
+  "titulo": "Síntese do Banco Nacional de Angola, 2012–2026 (mensal)",
+  "ficheiro": "data/bna-sintese-bna.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro I.B.1",
+  "nota": "Saldos em fim do mês, em milhões de kwanzas. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. Os outros passivos face a outras sociedades de depósitos incluem títulos do BNA e acordos de recompra. Valores de Outubro de 2026 preliminares.",
+  "variaveis": {
+   "aex_liquidos": "Activos externos líquidos (milhões de Kz)",
+   "reservas_internacionais": "Reservas internacionais (milhões de Kz)",
+   "passivos_reservas": "Passivos relacionados com reservas (milhões de Kz)",
+   "outros_aex_liquidos": "Outros activos externos líquidos (milhões de Kz)",
+   "cred_adm_central_liq": "Crédito líquido à administração central (milhões de Kz)",
+   "cred_adm_central": "Crédito à administração central (milhões de Kz)",
+   "cred_adm_central_mn": "Crédito à administração central em moeda nacional (milhões de Kz)",
+   "cred_adm_central_me": "Crédito à administração central em moeda estrangeira (milhões de Kz)",
+   "resp_adm_central": "Responsabilidades face à administração central (milhões de Kz)",
+   "resp_adm_central_mn": "Responsabilidades face à administração central em moeda nacional (milhões de Kz)",
+   "resp_adm_central_me": "Responsabilidades face à administração central em moeda estrangeira (milhões de Kz)",
+   "fsdea": "Responsabilidades face à administração central: das quais FSDEA (milhões de Kz)",
+   "cred_osd": "Crédito a outras sociedades de depósitos (milhões de Kz)",
+   "cred_osd_mn": "Crédito a outras sociedades de depósitos em moeda nacional (milhões de Kz)",
+   "cred_osd_me": "Crédito a outras sociedades de depósitos em moeda estrangeira (milhões de Kz)",
+   "cred_outros_residentes": "Crédito a outros sectores residentes (milhões de Kz)",
+   "cred_inst_fin_nao_monet": "Crédito a instituições financeiras não monetárias (milhões de Kz)",
+   "cred_sector_publico": "Crédito ao sector público, excepto administração central (milhões de Kz)",
+   "cred_privado": "Crédito ao sector privado (milhões de Kz)",
+   "base_monetaria": "Base monetária (milhões de Kz)",
+   "notas_moedas_circulacao": "Notas e moedas em circulação (milhões de Kz)",
+   "reserva_bancaria": "Reserva bancária (milhões de Kz)",
+   "reserva_bancaria_mn": "Reserva bancária em moeda nacional (milhões de Kz)",
+   "reserva_bancaria_me": "Reserva bancária em moeda estrangeira (milhões de Kz)",
+   "outros_passivos_osd": "Outros passivos face a outras sociedades de depósitos (milhões de Kz)",
+   "capital_reservas": "Capital e reservas (milhões de Kz)",
+   "outros_activos_liq": "Outros activos e passivos líquidos (milhões de Kz)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "reservas_internacionais",
+    "base_monetaria",
+    "cred_adm_central_liq"
+   ],
+   "inferencia": {
+    "teste": "normalidade",
+    "variavel": "base_monetaria",
+    "transf": "homologa"
+   },
+   "mqo": {
+    "y": "base_monetaria",
+    "xs": [
+     "aex_liquidos",
+     "cred_adm_central"
+    ],
+    "transf": {
+     "base_monetaria": "dlog",
+     "aex_liquidos": "dlog",
+     "cred_adm_central": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "reservas_internacionais",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "base_monetaria",
+    "transf": "homologa"
+   },
+   "var": {
+    "variaveis": [
+     "reservas_internacionais",
+     "base_monetaria"
+    ],
+    "transf": {
+     "reservas_internacionais": "dlog",
+     "base_monetaria": "dlog"
+    }
+   }
+  },
+  "pais": "Angola",
+  "preliminar": "2026-10"
+ },
+ {
+  "id": "bna-taxas-juro",
+  "grupo": "Moeda e crédito",
+  "titulo": "Taxas de juro do BNA e do mercado interbancário, 2012–2026 (mensal)",
+  "ficheiro": "data/bna-taxas-juro.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro I.D.1",
+  "nota": "Taxas em percentagem ao ano; coeficientes de reservas obrigatórias em percentagem. A LUIBOR (Luanda Interbank Offered Rate) é a taxa média ponderada da cedência de fundos não garantidos entre as instituições financeiras monetárias. As taxas dos títulos do Tesouro só existem nos meses com emissões, por isso as séries têm falhas.",
+  "variaveis": {
+   "taxa_bna": "Taxa básica do BNA (% ao ano)",
+   "fpc_liquidez": "Facilidade permanente de cedência de liquidez, overnight (% ao ano)",
+   "fpa_overnight": "Facilidade permanente de absorção de liquidez, overnight (% ao ano)",
+   "fpa_7dias": "Facilidade permanente de absorção de liquidez, 7 dias (% ao ano)",
+   "taxa_redesconto": "Taxa de redesconto (% ao ano)",
+   "coef_reservas_mn": "Coeficiente de reservas obrigatórias em moeda nacional (%)",
+   "coef_reservas_me": "Coeficiente de reservas obrigatórias em moeda estrangeira (%)",
+   "bt_91": "Bilhetes do Tesouro a 91 dias (% ao ano)",
+   "bt_182": "Bilhetes do Tesouro a 182 dias (% ao ano)",
+   "bt_364": "Bilhetes do Tesouro a 364 dias (% ao ano)",
+   "ot_2": "Obrigações do Tesouro a 2 anos (% ao ano)",
+   "ot_3": "Obrigações do Tesouro a 3 anos (% ao ano)",
+   "ot_4": "Obrigações do Tesouro a 4 anos (% ao ano)",
+   "ot_5": "Obrigações do Tesouro a 5 anos (% ao ano)",
+   "ot_6": "Obrigações do Tesouro a 6 anos (% ao ano)",
+   "ot_7": "Obrigações do Tesouro a 7 anos (% ao ano)",
+   "ot_8": "Obrigações do Tesouro a 8 anos (% ao ano)",
+   "ot_9": "Obrigações do Tesouro a 9 anos (% ao ano)",
+   "ot_10": "Obrigações do Tesouro a 10 anos (% ao ano)",
+   "otmn_nr_2": "Obrigações do Tesouro em moeda nacional não reajustáveis a 2 anos (% ao ano)",
+   "otmn_nr_3": "Obrigações do Tesouro em moeda nacional não reajustáveis a 3 anos (% ao ano)",
+   "otmn_nr_4": "Obrigações do Tesouro em moeda nacional não reajustáveis a 4 anos (% ao ano)",
+   "luibor_overnight": "LUIBOR overnight (% ao ano)",
+   "luibor_3m": "LUIBOR a 3 meses (% ao ano)",
+   "luibor_9m": "LUIBOR a 9 meses (% ao ano)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "taxa_bna",
+    "luibor_overnight",
+    "luibor_3m"
+   ],
+   "inferencia": {
+    "teste": "duas_variaveis",
+    "variaveis": [
+     "taxa_bna",
+     "luibor_overnight"
+    ],
+    "emparelhado": true
+   },
+   "mqo": {
+    "y": "luibor_3m",
+    "xs": [
+     "taxa_bna"
+    ]
+   },
+   "raiz": {
+    "variavel": "luibor_overnight"
+   },
+   "arima": {
+    "variavel": "luibor_3m"
+   },
+   "var": {
+    "variaveis": [
+     "taxa_bna",
+     "luibor_overnight"
+    ]
+   }
+  },
+  "pais": "Angola"
+ },
+ {
+  "id": "bna-reservas-internacionais",
+  "grupo": "Moeda e crédito",
+  "titulo": "Reservas internacionais e liquidez em moeda estrangeira, 2012–2026 (mensal)",
+  "ficheiro": "data/bna-reservas-internacionais.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro II.D.1",
+  "nota": "Saldos em fim do mês, em milhões de kwanzas, salvo as reservas internacionais em dólares. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. Em Janeiro de 2011 há uma quebra metodológica nas séries das outras sociedades de depósitos, por melhor classificação e sectorização das contas. A partir de Janeiro de 2022, as reservas internacionais excluem os títulos colateralizados em operações de financiamento, segundo a nota do BNA. A posição líquida em moeda estrangeira soma os activos externos líquidos e a posição com residentes. Valores de Outubro de 2026 preliminares.",
+  "variaveis": {
+   "bna_aex_liquidos": "BNA: activos externos líquidos (milhões de Kz)",
+   "bna_activos_externos": "BNA: activos externos (milhões de Kz)",
+   "activos_reserva": "BNA: activos de reserva (milhões de Kz)",
+   "ouro_monetario": "BNA: ouro monetário (milhões de Kz)",
+   "haveres_dse": "BNA: haveres em direitos de saque especiais (milhões de Kz)",
+   "moeda_estrangeira": "BNA: moeda estrangeira (milhões de Kz)",
+   "depositos": "BNA: depósitos (milhões de Kz)",
+   "titulos": "BNA: títulos (milhões de Kz)",
+   "posicao_fmi": "BNA: posição de reserva no FMI (milhões de Kz)",
+   "accoes_participacoes": "BNA: acções e outras participações (milhões de Kz)",
+   "outros_activos_externos": "BNA: outros activos externos (milhões de Kz)",
+   "bna_passivos_externos": "BNA: passivos externos (milhões de Kz)",
+   "passivos_reservas": "BNA: passivos relacionados com reservas (milhões de Kz)",
+   "outros_passivos": "BNA: outros passivos externos (milhões de Kz)",
+   "bna_posicao_me_residentes": "BNA: posição líquida em moeda estrangeira com residentes (milhões de Kz)",
+   "bna_activos_me_residentes": "BNA: activos em moeda estrangeira sobre residentes (milhões de Kz)",
+   "bna_passivos_me_residentes": "BNA: passivos em moeda estrangeira face a residentes (milhões de Kz)",
+   "osd_aex_liquidos": "Outras sociedades de depósitos: activos externos líquidos (milhões de Kz)",
+   "osd_activos_externos": "Outras sociedades de depósitos: activos externos (milhões de Kz)",
+   "osd_activos_externos_cp": "Outras sociedades de depósitos: activos externos de curto prazo (milhões de Kz)",
+   "osd_passivos_externos": "Outras sociedades de depósitos: passivos externos (milhões de Kz)",
+   "osd_passivos_externos_cp": "Outras sociedades de depósitos: passivos externos de curto prazo (milhões de Kz)",
+   "osd_posicao_me_residentes": "Outras sociedades de depósitos: posição líquida em moeda estrangeira com residentes (milhões de Kz)",
+   "osd_activos_me_residentes": "Outras sociedades de depósitos: activos em moeda estrangeira sobre residentes (milhões de Kz)",
+   "osd_passivos_me_residentes": "Outras sociedades de depósitos: passivos em moeda estrangeira face a residentes (milhões de Kz)",
+   "posicao_me_total": "Posição líquida em moeda estrangeira, total (milhões de Kz)",
+   "posicao_me_bna": "Posição líquida em moeda estrangeira do BNA (milhões de Kz)",
+   "posicao_me_osd": "Posição líquida em moeda estrangeira das outras sociedades de depósitos (milhões de Kz)",
+   "reservas_usd": "Reservas internacionais (milhões de USD)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "reservas_usd",
+    "activos_reserva",
+    "bna_aex_liquidos"
+   ],
+   "inferencia": {
+    "teste": "normalidade",
+    "variavel": "reservas_usd",
+    "transf": "dlog"
+   },
+   "mqo": {
+    "y": "activos_reserva",
+    "xs": [
+     "reservas_usd"
+    ],
+    "transf": {
+     "activos_reserva": "dlog",
+     "reservas_usd": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "reservas_usd",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "reservas_usd",
+    "transf": "log"
+   },
+   "var": {
+    "variaveis": [
+     "reservas_usd",
+     "activos_reserva"
+    ],
+    "transf": {
+     "reservas_usd": "dlog",
+     "activos_reserva": "dlog"
+    }
+   }
+  },
+  "pais": "Angola",
+  "preliminar": "2026-10"
+ },
+ {
+  "id": "bna-sintese-financeira",
+  "grupo": "Moeda e crédito",
+  "titulo": "Síntese financeira, 2016–2026 (mensal)",
+  "ficheiro": "data/bna-sintese-financeira.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro I.F.3",
+  "nota": "Saldos em fim do mês, em milhões de kwanzas. Segundo a nota do BNA, a informação repete-se nos meses que não correspondem a fins de trimestre. Valores preliminares a partir de Janeiro de 2024.",
+  "variaveis": {
+   "aex_liquidos": "Activos externos líquidos (milhões de Kz)",
+   "activos_reserva": "Activos de reserva oficiais (milhões de Kz)",
+   "outros_activos_externos": "Outros activos externos (milhões de Kz)",
+   "passivos_nao_residentes": "Passivos com não residentes (milhões de Kz)",
+   "activos_internos_liq": "Activos internos líquidos (milhões de Kz)",
+   "credito_interno_liq": "Crédito interno líquido (milhões de Kz)",
+   "cred_spnf_liq": "Crédito líquido ao sector público não financeiro (milhões de Kz)",
+   "cred_governo_central_liq": "Crédito líquido ao governo central (milhões de Kz)",
+   "activos_governo_central": "Activos sobre o governo central (milhões de Kz)",
+   "passivos_governo_central": "Passivos face ao governo central (milhões de Kz)",
+   "cred_governos_locais_liq": "Crédito líquido aos governos estaduais e locais (milhões de Kz)",
+   "cred_soc_publicas_liq": "Crédito líquido às sociedades públicas não financeiras (milhões de Kz)",
+   "cred_privado": "Crédito ao sector privado (milhões de Kz)",
+   "contas_capital": "Contas de capital (milhões de Kz)",
+   "outros_activos_liq": "Outros activos líquidos (milhões de Kz)",
+   "passivos_liquidos": "Passivos líquidos (milhões de Kz)",
+   "notas_moedas_fora_sd": "Notas e moedas fora das sociedades de depósitos (milhões de Kz)",
+   "depositos_transferiveis": "Depósitos transferíveis (milhões de Kz)",
+   "outros_depositos": "Outros depósitos (milhões de Kz)",
+   "titulos_divida": "Títulos de dívida excepto acções (milhões de Kz)",
+   "outras_obrig_nao_liq": "Outras obrigações não líquidas (milhões de Kz)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "credito_interno_liq",
+    "cred_privado",
+    "passivos_liquidos"
+   ],
+   "inferencia": {
+    "teste": "normalidade",
+    "variavel": "cred_privado",
+    "transf": "homologa"
+   },
+   "mqo": {
+    "y": "passivos_liquidos",
+    "xs": [
+     "credito_interno_liq",
+     "aex_liquidos"
+    ],
+    "transf": {
+     "passivos_liquidos": "dlog",
+     "credito_interno_liq": "dlog",
+     "aex_liquidos": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "cred_privado",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "cred_privado",
+    "transf": "homologa"
+   },
+   "var": {
+    "variaveis": [
+     "cred_privado",
+     "passivos_liquidos"
+    ],
+    "transf": {
+     "cred_privado": "dlog",
+     "passivos_liquidos": "dlog"
+    }
+   }
+  },
+  "pais": "Angola",
+  "preliminar": "2024-01"
+ },
+ {
+  "id": "bna-credito-sectores-rev1",
+  "grupo": "Moeda e crédito",
+  "titulo": "Crédito à economia por sector de actividade, CAE Rev. 1, 2012–2020 (mensal)",
+  "ficheiro": "data/bna-credito-sectores-rev1.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro I.C.4 (CAE Rev. 1)",
+  "nota": "Saldos em fim do mês, em milhões de kwanzas. Em Dezembro de 2020 entrou em vigor a nova Classificação das Actividades Económicas (CAE Rev. 2), o que cria uma descontinuidade nas séries por sector, segundo a nota do BNA; por isso, as duas classificações estão em conjuntos separados.",
+  "variaveis": {
+   "agricultura": "A: agricultura, produção animal, caça e silvicultura (milhões de Kz)",
+   "pescas": "B: pescas (milhões de Kz)",
+   "ind_extractiva": "C: indústria extractiva (milhões de Kz)",
+   "ind_transformadora": "D: indústria transformadora (milhões de Kz)",
+   "electricidade_gas_agua": "E: produção e distribuição de electricidade, gás e água (milhões de Kz)",
+   "construcao": "F: construção (milhões de Kz)",
+   "comercio": "G: comércio por grosso e a retalho (milhões de Kz)",
+   "alojamento": "H: alojamento e restauração (milhões de Kz)",
+   "transportes_comunicacoes": "I: transportes, armazenagem e comunicações (milhões de Kz)",
+   "financeiras": "J: actividades financeiras, seguros e fundos de pensões (milhões de Kz)",
+   "imobiliarias_servicos": "K: actividades imobiliárias, alugueres e serviços às empresas (milhões de Kz)",
+   "educacao": "M: educação (milhões de Kz)",
+   "saude": "N: saúde e acção social (milhões de Kz)",
+   "outros_servicos": "O: outras actividades de serviços colectivos, sociais e pessoais (milhões de Kz)",
+   "familias_empregadoras": "P: famílias com empregados domésticos (milhões de Kz)",
+   "organismos_internacionais": "Q: organismos internacionais e outras instituições extraterritoriais (milhões de Kz)",
+   "particulares": "Z: particulares (milhões de Kz)",
+   "nao_classificados": "Outros valores não classificados (milhões de Kz)",
+   "total": "Crédito total (milhões de Kz)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "total",
+    "comercio",
+    "particulares"
+   ],
+   "inferencia": {
+    "teste": "duas_variaveis",
+    "variaveis": [
+     "comercio",
+     "construcao"
+    ],
+    "emparelhado": true
+   },
+   "mqo": {
+    "y": "comercio",
+    "xs": [
+     "total"
+    ],
+    "transf": {
+     "comercio": "dlog",
+     "total": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "total",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "total",
+    "transf": "homologa"
+   },
+   "var": {
+    "variaveis": [
+     "total",
+     "particulares"
+    ],
+    "transf": {
+     "total": "dlog",
+     "particulares": "dlog"
+    }
+   }
+  },
+  "pais": "Angola"
+ },
+ {
+  "id": "bna-credito-sectores-rev2",
+  "grupo": "Moeda e crédito",
+  "titulo": "Crédito à economia por sector de actividade, CAE Rev. 2, 2021–2026 (mensal)",
+  "ficheiro": "data/bna-credito-sectores-rev2.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, quadro I.C.4 (CAE Rev. 2)",
+  "nota": "Saldos em fim do mês, em milhões de kwanzas. Em Dezembro de 2020 entrou em vigor a nova Classificação das Actividades Económicas (CAE Rev. 2), o que cria uma descontinuidade nas séries por sector, segundo a nota do BNA; por isso, as duas classificações estão em conjuntos separados. O BNA reviu e republicou os dados de Agosto e Setembro, segundo a nota do quadro.",
+  "variaveis": {
+   "agricultura_pesca": "A: agricultura, produção animal, caça, floresta e pesca (milhões de Kz)",
+   "ind_extractiva": "B: indústria extractiva (milhões de Kz)",
+   "ind_transformadora": "C: indústrias transformadoras (milhões de Kz)",
+   "electricidade_gas": "D: electricidade, gás, vapor, água quente e fria e ar frio (milhões de Kz)",
+   "agua_saneamento": "E: captação, tratamento e distribuição de água; saneamento e higiene pública (milhões de Kz)",
+   "construcao": "F: construção (milhões de Kz)",
+   "comercio": "G: comércio por grosso e a retalho; reparação de veículos (milhões de Kz)",
+   "transportes": "H: transporte e armazenagem (milhões de Kz)",
+   "alojamento": "I: alojamento e restauração (milhões de Kz)",
+   "informacao_comunicacao": "J: actividades de informação e de comunicação (milhões de Kz)",
+   "financeiras": "K: actividades financeiras e de seguros (milhões de Kz)",
+   "imobiliarias": "L: actividades imobiliárias (milhões de Kz)",
+   "consultoria": "M: consultoria, actividades científicas, técnicas e similares (milhões de Kz)",
+   "administrativas": "N: actividades administrativas e dos serviços de apoio (milhões de Kz)",
+   "adm_publica": "O: administração pública e defesa; segurança social obrigatória (milhões de Kz)",
+   "educacao": "P: educação (milhões de Kz)",
+   "saude": "Q: saúde humana e acção social (milhões de Kz)",
+   "artes_desporto": "R: actividades artísticas, de espectáculos, desportivas e recreativas (milhões de Kz)",
+   "outros_servicos": "S: outras actividades de serviços (milhões de Kz)",
+   "familias_empregadoras": "T: famílias empregadoras de pessoal doméstico (milhões de Kz)",
+   "organismos_internacionais": "U: organismos internacionais e instituições extraterritoriais (milhões de Kz)",
+   "particulares": "Z: particulares (milhões de Kz)",
+   "total": "Crédito total (milhões de Kz)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "total",
+    "comercio",
+    "particulares"
+   ],
+   "inferencia": {
+    "teste": "duas_variaveis",
+    "variaveis": [
+     "comercio",
+     "construcao"
+    ],
+    "emparelhado": true
+   },
+   "mqo": {
+    "y": "comercio",
+    "xs": [
+     "total"
+    ],
+    "transf": {
+     "comercio": "dlog",
+     "total": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "total",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "total",
+    "transf": "homologa"
+   },
+   "var": {
+    "variaveis": [
+     "total",
+     "particulares"
+    ],
+    "transf": {
+     "total": "dlog",
+     "particulares": "dlog"
+    }
+   }
+  },
+  "pais": "Angola"
+ },
+ {
+  "id": "bna-compra-divisas",
+  "grupo": "Moeda e crédito",
+  "titulo": "Compra de divisas pelos bancos comerciais, 2024–2026 (mensal)",
+  "ficheiro": "data/bna-compra-divisas.csv",
+  "frequencia": "mensal",
+  "fonte": "Banco Nacional de Angola, compra de divisas pelos bancos comerciais",
+  "nota": "Milhões de dólares por mês. As compras aos sectores petrolífero e diamantífero incluem transacções na plataforma Bloomberg; as compras a clientes diversos incluem transacções fora da plataforma. Os totais anuais do quadro não foram incluídos, nem as folhas auxiliares com montantes por banco, que não trazem data nem descrição. Dados de 2026 preliminares.",
+  "variaveis": {
+   "compras_regulares": "Compras regulares (milhões de USD)",
+   "sector_petrolifero": "Compras ao sector petrolífero (milhões de USD)",
+   "sector_diamantifero": "Compras ao sector diamantífero (milhões de USD)",
+   "clientes_diversos": "Compras a clientes diversos (milhões de USD)",
+   "tesouro_nacional": "Compras ao Tesouro Nacional (milhões de USD)",
+   "bna": "Compras ao BNA (milhões de USD)",
+   "total": "Total das compras de divisas (milhões de USD)"
+  },
+  "pais": "Angola",
+  "preliminar": "2026-01",
+  "sugestoes": {
+   "explorar": [
+    "total",
+    "sector_petrolifero",
+    "tesouro_nacional"
+   ],
+   "inferencia": {
+    "teste": "duas_variaveis",
+    "variaveis": [
+     "sector_petrolifero",
+     "clientes_diversos"
+    ],
+    "emparelhado": true
+   },
+   "mqo": {
+    "y": "total",
+    "xs": [
+     "sector_petrolifero",
+     "tesouro_nacional"
+    ]
+   },
+   "raiz": {
+    "variavel": "total"
+   },
+   "arima": {
+    "variavel": "total"
+   },
+   "var": {
+    "variaveis": [
+     "sector_petrolifero",
+     "total"
+    ]
+   }
+  }
+ },
+ {
+  "id": "banca-angola",
+  "grupo": "Moeda e crédito",
+  "titulo": "Activos do sector bancário angolano, 2007–2025",
+  "ficheiro": "data/banca-angola-2007-2025.csv",
+  "frequencia": "anual",
+  "fonte": "Deloitte Angola, «Banca em Análise», edições de 2010 a 2018 e de 2020 a 2026; compilação Data Kapital",
+  "nota": "Total do activo em milhões de kwanzas, a preços correntes, com o valor mais recente publicado para cada ano. Estrutura do activo em percentagem do total, arredondada à unidade pela Deloitte; 2007 e 2008 calculados pela Data Kapital.",
+  "variaveis": {
+   "ano": "Ano",
+   "activo_total": "Total do activo (milhões de Kz)",
+   "caixa_pct": "Caixa e disponibilidades (% do activo)",
+   "credito_pct": "Crédito a clientes (% do activo)",
+   "titulos_pct": "Títulos e valores mobiliários (% do activo)",
+   "outros_remunerados_pct": "Outros activos remunerados (% do activo)",
+   "outros_valores_pct": "Outros valores (% do activo)"
+  },
+  "sugestoes": {
+   "explorar": [
+    "activo_total",
+    "credito_pct",
+    "titulos_pct"
+   ],
+   "inferencia": {
+    "teste": "duas_variaveis",
+    "variaveis": [
+     "credito_pct",
+     "titulos_pct"
+    ],
+    "emparelhado": true
+   },
+   "mqo": {
+    "y": "credito_pct",
+    "xs": [
+     "titulos_pct",
+     "caixa_pct"
+    ]
+   },
+   "raiz": {
+    "variavel": "activo_total",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "activo_total",
+    "transf": "dlog"
+   },
+   "var": {
+    "variaveis": [
+     "credito_pct",
+     "titulos_pct"
+    ]
+   }
+  },
+  "pais": "Angola"
+ },
+ {
+  "id": "bna-indicadores-externos",
+  "grupo": "Sector externo",
+  "titulo": "Principais indicadores externos de Angola, 1990–2026",
+  "ficheiro": "data/bna-indicadores-externos.csv",
+  "frequencia": "anual",
+  "fonte": "Banco Nacional de Angola, Departamento de Estatística (BNA/DES)",
+  "nota": "Saldos e stocks em percentagem do PIB, rácios em percentagem ou em meses e itens de memorando em milhões de dólares. As células com «-» no quadro do BNA ficam vazias. Valores de 2026 preliminares, até ao terceiro trimestre. Em 2026, as importações de bens em percentagem do PIB aparecem com sinal negativo no quadro do BNA e foram mantidas como publicadas.",
+  "variaveis": {
+   "conta_corrente_pib": "Saldo da conta corrente (% do PIB)",
+   "conta_bens_pib": "Saldo da conta de bens (% do PIB)",
+   "exportacoes_pib": "Exportações de bens (% do PIB)",
+   "importacoes_pib": "Importações de bens (% do PIB)",
+   "conta_servicos_pib": "Saldo da conta de serviços (% do PIB)",
+   "export_bs_pib": "Exportação de bens e serviços (% do PIB)",
+   "import_bs_pib": "Importação de bens e serviços (% do PIB)",
+   "conta_capital_fin_pib": "Saldo da conta de capital e financeira (% do PIB)",
+   "ide_liquido_pib": "Investimento directo estrangeiro líquido (% do PIB)",
+   "balanca_global_pib": "Saldo da balança global (% do PIB)",
+   "erros_omissoes_pib": "Erros e omissões (% do PIB)",
+   "divida_ext_publica_pib": "Stock da dívida externa pública (% do PIB)",
+   "divida_ext_total_pib": "Stock da dívida externa total (% do PIB)",
+   "reservas_pib": "Stock das reservas internacionais (% do PIB)",
+   "reservas_meses_import": "Reservas internacionais em meses de importação de bens e serviços (meses)",
+   "servico_divida_export": "Serviço da dívida externa em percentagem das exportações de bens e serviços (%)",
+   "reservas_divida_publica": "Reservas internacionais em percentagem do stock da dívida externa pública (%)",
+   "reservas_divida_total": "Reservas internacionais em percentagem do stock da dívida externa total (%)",
+   "reservas_divida_cp": "Reservas internacionais em percentagem do stock da dívida externa de curto prazo (%)",
+   "cobertura_bs": "Exportações em percentagem das importações de bens e serviços (%)",
+   "pib_usd": "PIB (milhões de USD)",
+   "export_bs": "Exportações de bens e serviços (milhões de USD)",
+   "import_bs": "Importações de bens e serviços (milhões de USD)",
+   "conta_servicos": "Saldo da conta de serviços (milhões de USD)",
+   "erros_omissoes": "Erros e omissões (milhões de USD)",
+   "reservas": "Reservas internacionais (milhões de USD)",
+   "divida_ext_publica": "Stock da dívida externa pública (milhões de USD)",
+   "divida_ext_total": "Stock da dívida externa total (milhões de USD)",
+   "divida_ext_cp": "Stock da dívida externa de curto prazo (milhões de USD)",
+   "cambio_medio": "Taxa de câmbio média (kwanzas por dólar)"
+  },
+  "pais": "Angola",
+  "preliminar": "2026",
+  "sugestoes": {
+   "explorar": [
+    "conta_corrente_pib",
+    "divida_ext_total_pib",
+    "reservas_meses_import"
+   ],
+   "inferencia": {
+    "teste": "periodos",
+    "variavel": "conta_corrente_pib",
+    "cortes": [
+     "2015"
+    ]
+   },
+   "mqo": {
+    "y": "conta_corrente_pib",
+    "xs": [
+     "exportacoes_pib",
+     "cambio_medio"
+    ],
+    "transf": {
+     "cambio_medio": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "cambio_medio",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "conta_corrente_pib"
+   },
+   "var": {
+    "variaveis": [
+     "export_bs",
+     "reservas"
+    ],
+    "transf": {
+     "export_bs": "dlog",
+     "reservas": "dlog"
+    }
+   }
+  }
+ },
+ {
+  "id": "bna-investimento-directo",
+  "grupo": "Sector externo",
+  "titulo": "Investimento directo por sector, 2005–2026",
+  "ficheiro": "data/bna-investimento-directo.csv",
+  "frequencia": "anual",
+  "fonte": "Banco Nacional de Angola, Departamento de Estatística (BNA/DES)",
+  "nota": "Milhões de dólares: entradas, saídas e saldo do investimento directo angolano no estrangeiro e do investimento directo estrangeiro em Angola, nos sectores petrolífero e não petrolífero. Valores de 2026 preliminares, até ao terceiro trimestre.",
+  "variaveis": {
+   "ide_angolano_entrada": "Investimento directo angolano no estrangeiro: entrada (milhões de USD)",
+   "ide_angolano_saida": "Investimento directo angolano no estrangeiro: saída (milhões de USD)",
+   "ide_angolano_saldo": "Investimento directo angolano no estrangeiro: saldo (milhões de USD)",
+   "ide_angolano_nao_petrolifero_entrada": "Investimento directo angolano no estrangeiro, sector não petrolífero: entrada (milhões de USD)",
+   "ide_angolano_nao_petrolifero_saida": "Investimento directo angolano no estrangeiro, sector não petrolífero: saída (milhões de USD)",
+   "ide_angolano_nao_petrolifero_saldo": "Investimento directo angolano no estrangeiro, sector não petrolífero: saldo (milhões de USD)",
+   "ide_angolano_petrolifero_entrada": "Investimento directo angolano no estrangeiro, sector petrolífero: entrada (milhões de USD)",
+   "ide_angolano_petrolifero_saida": "Investimento directo angolano no estrangeiro, sector petrolífero: saída (milhões de USD)",
+   "ide_angolano_petrolifero_saldo": "Investimento directo angolano no estrangeiro, sector petrolífero: saldo (milhões de USD)",
+   "ide_em_angola_entrada": "Investimento directo estrangeiro em Angola: entrada (milhões de USD)",
+   "ide_em_angola_saida": "Investimento directo estrangeiro em Angola: saída (milhões de USD)",
+   "ide_em_angola_saldo": "Investimento directo estrangeiro em Angola: saldo (milhões de USD)",
+   "ide_em_angola_nao_petrolifero_entrada": "Investimento directo estrangeiro em Angola, sector não petrolífero: entrada (milhões de USD)",
+   "ide_em_angola_nao_petrolifero_saida": "Investimento directo estrangeiro em Angola, sector não petrolífero: saída (milhões de USD)",
+   "ide_em_angola_nao_petrolifero_saldo": "Investimento directo estrangeiro em Angola, sector não petrolífero: saldo (milhões de USD)",
+   "ide_em_angola_petrolifero_entrada": "Investimento directo estrangeiro em Angola, sector petrolífero: entrada (milhões de USD)",
+   "ide_em_angola_petrolifero_saida": "Investimento directo estrangeiro em Angola, sector petrolífero: saída (milhões de USD)",
+   "ide_em_angola_petrolifero_saldo": "Investimento directo estrangeiro em Angola, sector petrolífero: saldo (milhões de USD)",
+   "ide_total_entrada": "Investimento directo, total geral: entrada (milhões de USD)",
+   "ide_total_saida": "Investimento directo, total geral: saída (milhões de USD)",
+   "ide_total_saldo": "Investimento directo, total geral: saldo (milhões de USD)"
+  },
+  "pais": "Angola",
+  "preliminar": "2026",
+  "sugestoes": {
+   "explorar": [
+    "ide_em_angola_saldo",
+    "ide_em_angola_petrolifero_saldo",
+    "ide_em_angola_nao_petrolifero_saldo"
+   ],
+   "inferencia": {
+    "teste": "duas_variaveis",
+    "variaveis": [
+     "ide_em_angola_entrada",
+     "ide_em_angola_saida"
+    ],
+    "emparelhado": true
+   },
+   "mqo": {
+    "y": "ide_em_angola_entrada",
+    "xs": [
+     "ide_em_angola_saida"
+    ]
+   },
+   "raiz": {
+    "variavel": "ide_em_angola_saldo"
+   },
+   "arima": {
+    "variavel": "ide_em_angola_saldo"
+   },
+   "var": {
+    "variaveis": [
+     "ide_em_angola_entrada",
+     "ide_em_angola_saida"
+    ]
+   }
+  }
+ },
+ {
+  "id": "bna-exportacoes-petroleo-destino",
+  "grupo": "Sector externo",
+  "titulo": "Exportações de petróleo bruto por destino, 1998–2026",
+  "ficheiro": "data/bna-exportacoes-petroleo-destino.csv",
+  "frequencia": "anual",
+  "fonte": "MIREMPET e Banco Nacional de Angola, Departamento de Estatística (BNA/DES)",
+  "nota": "Em milhões de US Dólares. Valores de 2026 preliminares, até ao terceiro trimestre.",
+  "variaveis": {
+   "eua": "Exportações de petróleo bruto para EUA (milhões de USD)",
+   "china": "Exportações de petróleo bruto para China (milhões de USD)",
+   "coreia": "Exportações de petróleo bruto para Coreia (milhões de USD)",
+   "franca": "Exportações de petróleo bruto para França (milhões de USD)",
+   "tailandia": "Exportações de petróleo bruto para Tailândia (milhões de USD)",
+   "espanha": "Exportações de petróleo bruto para Espanha (milhões de USD)",
+   "india": "Exportações de petróleo bruto para Índia (milhões de USD)",
+   "chile": "Exportações de petróleo bruto para Chile (milhões de USD)",
+   "paises_baixos": "Exportações de petróleo bruto para Países Baixos (milhões de USD)",
+   "canada": "Exportações de petróleo bruto para Canadá (milhões de USD)",
+   "italia": "Exportações de petróleo bruto para Itália (milhões de USD)",
+   "inglaterra": "Exportações de petróleo bruto para Inglaterra (milhões de USD)",
+   "argentina": "Exportações de petróleo bruto para Argentina (milhões de USD)",
+   "senegal": "Exportações de petróleo bruto para Senegal (milhões de USD)",
+   "brasil": "Exportações de petróleo bruto para Brasil (milhões de USD)",
+   "israel": "Exportações de petróleo bruto para Israel (milhões de USD)",
+   "porto_rico": "Exportações de petróleo bruto para Porto Rico (milhões de USD)",
+   "gibraltar": "Exportações de petróleo bruto para Gibraltar (milhões de USD)",
+   "japao": "Exportações de petróleo bruto para Japão (milhões de USD)",
+   "portugal": "Exportações de petróleo bruto para Portugal (milhões de USD)",
+   "alemanha": "Exportações de petróleo bruto para Alemanha (milhões de USD)",
+   "africa_do_sul": "Exportações de petróleo bruto para África do Sul (milhões de USD)",
+   "guine_equatorial": "Exportações de petróleo bruto para Guiné Equatorial (milhões de USD)",
+   "singapura": "Exportações de petróleo bruto para Singapura (milhões de USD)",
+   "indonesia": "Exportações de petróleo bruto para Indonésia (milhões de USD)",
+   "outros": "Exportações de petróleo bruto para outros destinos (milhões de USD)",
+   "total": "Total das exportações de petróleo bruto (milhões de USD)"
+  },
+  "pais": "Angola",
+  "preliminar": "2026",
+  "sugestoes": {
+   "explorar": [
+    "total",
+    "china",
+    "india"
+   ],
+   "inferencia": {
+    "teste": "periodos",
+    "variavel": "total",
+    "cortes": [
+     "2015"
+    ]
+   },
+   "mqo": {
+    "y": "china",
+    "xs": [
+     "total"
+    ],
+    "transf": {
+     "china": "dlog",
+     "total": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "total",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "total",
+    "transf": "log"
+   },
+   "var": {
+    "variaveis": [
+     "china",
+     "total"
+    ],
+    "transf": {
+     "china": "dlog",
+     "total": "dlog"
+    }
+   }
+  }
+ },
+ {
+  "id": "bna-divida-externa",
+  "grupo": "Sector externo",
+  "titulo": "Dívida externa bruta de Angola por sector, 2012–2026",
+  "ficheiro": "data/bna-divida-externa.csv",
+  "frequencia": "anual",
+  "fonte": "Banco Nacional de Angola, Departamento de Estatística (BNA/DES)",
+  "nota": "Posição em fim de ano, em milhões de dólares, por sector, prazo e instrumento. Ficam de fora as linhas do quadro sempre a zero. Valores de 2026 preliminares, até ao terceiro trimestre.",
+  "variaveis": {
+   "total": "Posição da dívida externa bruta (milhões de USD)",
+   "gg": "Dívida externa bruta: governo geral (milhões de USD)",
+   "gg_cp": "Dívida externa bruta: governo geral, curto prazo (milhões de USD)",
+   "gg_cp_emprestimos": "Dívida externa bruta: governo geral, curto prazo, empréstimos (milhões de USD)",
+   "gg_cp_outras_contas": "Dívida externa bruta: governo geral, curto prazo, outras contas a pagar (milhões de USD)",
+   "gg_lp": "Dívida externa bruta: governo geral, longo prazo (milhões de USD)",
+   "gg_lp_titulos": "Dívida externa bruta: governo geral, longo prazo, títulos de dívida (milhões de USD)",
+   "gg_lp_emprestimos": "Dívida externa bruta: governo geral, longo prazo, empréstimos (milhões de USD)",
+   "bc": "Dívida externa bruta: banco central (milhões de USD)",
+   "bc_cp": "Dívida externa bruta: banco central, curto prazo (milhões de USD)",
+   "bc_cp_emprestimos": "Dívida externa bruta: banco central, curto prazo, empréstimos (milhões de USD)",
+   "bc_lp": "Dívida externa bruta: banco central, longo prazo (milhões de USD)",
+   "bc_lp_dse": "Dívida externa bruta: banco central, longo prazo, direitos especiais de saque (milhões de USD)",
+   "bc_lp_emprestimos": "Dívida externa bruta: banco central, longo prazo, empréstimos (milhões de USD)",
+   "osd": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central (milhões de USD)",
+   "osd_cp": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo (milhões de USD)",
+   "osd_cp_moeda_depositos": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo, moeda e depósitos (milhões de USD)",
+   "osd_cp_emprestimos": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo, empréstimos (milhões de USD)",
+   "osd_cp_credito_comercial": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo, crédito comercial e adiantamentos (milhões de USD)",
+   "osd_cp_outras_contas": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo, outras contas a pagar (milhões de USD)",
+   "osd_lp": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, longo prazo (milhões de USD)",
+   "osd_lp_emprestimos": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, longo prazo, empréstimos (milhões de USD)",
+   "os": "Dívida externa bruta: outros sectores (milhões de USD)",
+   "os_cp": "Dívida externa bruta: outros sectores, curto prazo (milhões de USD)",
+   "os_cp_emprestimos": "Dívida externa bruta: outros sectores, curto prazo, empréstimos (milhões de USD)",
+   "os_cp_credito_comercial": "Dívida externa bruta: outros sectores, curto prazo, crédito comercial e adiantamentos (milhões de USD)",
+   "os_cp_outras_contas": "Dívida externa bruta: outros sectores, curto prazo, outras contas a pagar (milhões de USD)",
+   "os_lp": "Dívida externa bruta: outros sectores, longo prazo (milhões de USD)",
+   "os_lp_emprestimos": "Dívida externa bruta: outros sectores, longo prazo, empréstimos (milhões de USD)",
+   "id_intercompanhia": "Dívida externa bruta: investimento directo, empréstimos intercompanhia (milhões de USD)",
+   "id_investidor_directo": "Dívida externa bruta: investimento directo, investidor directo em empresas de investimento directo (milhões de USD)"
+  },
+  "pais": "Angola",
+  "preliminar": "2026",
+  "sugestoes": {
+   "explorar": [
+    "total",
+    "gg",
+    "os"
+   ],
+   "inferencia": {
+    "teste": "duas_variaveis",
+    "variaveis": [
+     "gg_lp",
+     "os_lp"
+    ],
+    "emparelhado": true
+   },
+   "mqo": {
+    "y": "gg",
+    "xs": [
+     "os"
+    ],
+    "transf": {
+     "gg": "dlog",
+     "os": "dlog"
+    }
+   },
+   "raiz": {
+    "variavel": "total",
+    "transf": "log"
+   },
+   "arima": {
+    "variavel": "total",
+    "transf": "log"
+   },
+   "var": {
+    "variaveis": [
+     "gg",
+     "os"
+    ],
+    "transf": {
+     "gg": "dlog",
+     "os": "dlog"
+    }
+   }
+  }
+ },
+ {
   "id": "ine-pib-provincias-painel",
-  "grupo": "Angola · Províncias e municípios (INE)",
+  "grupo": "Províncias e municípios",
   "titulo": "PIB por província, 2015–2025 (painel de 18 províncias)",
   "ficheiro": "data/ine-pib-provincias-painel.csv",
   "unidade": {
@@ -883,7 +2060,7 @@
  },
  {
   "id": "ine-pib-provincias-2025",
-  "grupo": "Angola · Províncias e municípios (INE)",
+  "grupo": "Províncias e municípios",
   "titulo": "PIB das 18 províncias em 2025",
   "ficheiro": "data/ine-pib-provincias-2025.csv",
   "unidade": {
@@ -934,7 +2111,7 @@
  },
  {
   "id": "ine-censo-2024-provincias",
-  "grupo": "Angola · Províncias e municípios (INE)",
+  "grupo": "Províncias e municípios",
   "titulo": "Censo 2024: indicadores das 21 províncias",
   "ficheiro": "data/ine-censo-2024-provincias.csv",
   "unidade": {
@@ -1024,7 +2201,7 @@
  },
  {
   "id": "ine-censo-2024-municipios",
-  "grupo": "Angola · Províncias e municípios (INE)",
+  "grupo": "Províncias e municípios",
   "titulo": "Censo 2024: população dos 326 municípios",
   "ficheiro": "data/ine-censo-2024-municipios.csv",
   "unidade": {
@@ -1064,1185 +2241,8 @@
   }
  },
  {
-  "id": "angola-painel-monetario-mensal",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Painel de preços, moeda e juros, 2014–2026 (mensal)",
-  "ficheiro": "data/angola-painel-monetario-mensal.csv",
-  "frequencia": "mensal",
-  "fonte": "INE Angola, Índice de Preços no Consumidor Nacional; Banco Nacional de Angola, agregados monetários, base monetária, síntese monetária, reservas internacionais e taxas de juro; U.S. Energy Information Administration (EIA), preço spot do Brent; compilação Data Kapital",
-  "nota": "Junta, mês a mês, as séries principais dos conjuntos do IPC e do BNA, de Dezembro de 2014 a Outubro de 2026, para análises conjuntas, como a regressão e o VAR. Agregados, base monetária e crédito em saldos de fim do mês, em milhões de kwanzas; reservas em milhões de dólares; taxas em percentagem ao ano. A taxa de câmbio foi calculada pela Data Kapital como o quociente entre os activos de reserva em kwanzas e as reservas em dólares, isto é, a taxa a que o BNA converte as reservas no fim de cada mês. O conjunto termina no último mês com dados do BNA; o IPC mais recente está no conjunto da inflação nacional e por província. Valores do BNA de Outubro de 2026 preliminares.",
-  "variaveis": {
-   "mes": "Mês",
-   "ipc": "Índice de preços no consumidor nacional (Dezembro de 2020 = 100)",
-   "inflacao_mensal": "Inflação mensal nacional (%)",
-   "inflacao_homologa": "Inflação homóloga nacional (%)",
-   "m1": "M1 (milhões de Kz)",
-   "m2": "M2: M1 e quase-moeda (milhões de Kz)",
-   "m3": "M3: M2 e outros instrumentos equiparáveis a depósitos (milhões de Kz)",
-   "dolarizacao": "Nível de dolarização da economia: depósitos em moeda estrangeira no total dos depósitos (%)",
-   "base_monetaria": "Base monetária (milhões de Kz)",
-   "credito_privado": "Crédito ao sector privado (milhões de Kz)",
-   "reservas_usd": "Reservas internacionais (milhões de USD)",
-   "taxa_bna": "Taxa básica do BNA (% ao ano)",
-   "luibor_overnight": "LUIBOR overnight (% ao ano)",
-   "luibor_3m": "LUIBOR a 3 meses (% ao ano)",
-   "cambio_kz_usd": "Taxa de câmbio implícita nas reservas (Kz por USD)",
-   "brent": "Preço do petróleo Brent (USD por barril)"
-  },
-  "pais": "Angola",
-  "sugestoes": {
-   "explorar": [
-    "inflacao_homologa",
-    "m2",
-    "taxa_bna"
-   ],
-   "inferencia": {
-    "teste": "correlacao",
-    "variaveis": [
-     "inflacao_homologa",
-     "taxa_bna"
-    ]
-   },
-   "mqo": {
-    "y": "ipc",
-    "xs": [
-     "cambio_kz_usd"
-    ],
-    "transf": {
-     "ipc": "log",
-     "cambio_kz_usd": "log"
-    }
-   },
-   "raiz": {
-    "variavel": "ipc",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "inflacao_mensal"
-   },
-   "var": {
-    "variaveis": [
-     "cambio_kz_usd",
-     "inflacao_mensal"
-    ],
-    "transf": {
-     "cambio_kz_usd": "dlog"
-    }
-   }
-  },
-  "preliminar": "2026-10"
- },
- {
-  "id": "bna-sintese-monetaria",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Síntese monetária, 2012–2026 (mensal)",
-  "ficheiro": "data/bna-sintese-monetaria.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro I.A.1 (BNA e outras sociedades de depósitos)",
-  "nota": "Saldos em fim do mês, em milhões de kwanzas. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. Valores de Outubro de 2026 preliminares.",
-  "variaveis": {
-   "aex_liquidos": "Activos externos líquidos (milhões de Kz)",
-   "activos_externos": "Activos externos (milhões de Kz)",
-   "passivos_externos": "Passivos externos (milhões de Kz)",
-   "cred_adm_central_liq": "Crédito líquido à administração central (milhões de Kz)",
-   "cred_adm_central": "Crédito à administração central (milhões de Kz)",
-   "resp_adm_central": "Responsabilidades face à administração central (milhões de Kz)",
-   "resp_adm_central_me": "Responsabilidades face à administração central, em moeda externa (milhões de Kz)",
-   "cred_outros_residentes": "Crédito a outros sectores residentes (milhões de Kz)",
-   "cred_inst_fin_nao_monet": "Crédito a instituições financeiras não monetárias (milhões de Kz)",
-   "cred_inst_fin_nao_monet_me": "Crédito a instituições financeiras não monetárias, em moeda externa (milhões de Kz)",
-   "cred_sector_publico": "Crédito ao sector público, excepto administração central (milhões de Kz)",
-   "cred_sector_publico_me": "Crédito ao sector público, excepto administração central, em moeda externa (milhões de Kz)",
-   "cred_privado": "Crédito ao sector privado (milhões de Kz)",
-   "cred_privado_me": "Crédito ao sector privado, em moeda externa (milhões de Kz)",
-   "capital_reservas": "Capital e reservas (milhões de Kz)",
-   "outros_activos_liq": "Outros activos e passivos líquidos (milhões de Kz)",
-   "m3": "Massa monetária, M3 (milhões de Kz)",
-   "notas_moedas_publico": "Notas e moedas em poder do público (milhões de Kz)",
-   "depositos_transferiveis": "Depósitos transferíveis (milhões de Kz)",
-   "outros_depositos": "Outros depósitos (milhões de Kz)",
-   "titulos_excepto_accoes": "Títulos excepto acções (milhões de Kz)",
-   "acordos_recompra": "Acordos de recompra (milhões de Kz)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "m3",
-    "cred_privado",
-    "aex_liquidos"
-   ],
-   "inferencia": {
-    "teste": "normalidade",
-    "variavel": "m3",
-    "transf": "homologa"
-   },
-   "mqo": {
-    "y": "m3",
-    "xs": [
-     "cred_privado",
-     "aex_liquidos"
-    ],
-    "transf": {
-     "m3": "dlog",
-     "cred_privado": "dlog",
-     "aex_liquidos": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "m3",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "m3",
-    "transf": "homologa"
-   },
-   "var": {
-    "variaveis": [
-     "m3",
-     "cred_privado"
-    ],
-    "transf": {
-     "m3": "dlog",
-     "cred_privado": "dlog"
-    }
-   }
-  },
-  "pais": "Angola",
-  "preliminar": "2026-10"
- },
- {
-  "id": "bna-agregados-monetarios",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Agregados monetários M1, M2 e M3, 2012–2026 (mensal)",
-  "ficheiro": "data/bna-agregados-monetarios.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro I.A.2",
-  "nota": "Saldos em fim do mês, em milhões de kwanzas, salvo indicação em contrário. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. Os outros instrumentos equiparáveis a depósitos incluem títulos excepto acções e acordos de recompra. Valores de Outubro de 2026 preliminares.",
-  "variaveis": {
-   "m3": "M3: M2 e outros instrumentos equiparáveis a depósitos (milhões de Kz)",
-   "m2": "M2: M1 e quase-moeda (milhões de Kz)",
-   "m1": "M1 (milhões de Kz)",
-   "notas_moedas_publico": "Notas e moedas em poder do público (milhões de Kz)",
-   "depositos_transferiveis": "Depósitos transferíveis (milhões de Kz)",
-   "dep_transferiveis_mn": "Depósitos transferíveis em moeda nacional (milhões de Kz)",
-   "dep_transferiveis_me": "Depósitos transferíveis em moeda externa (milhões de Kz)",
-   "quase_moeda": "Quase-moeda (milhões de Kz)",
-   "outros_depositos": "Outros depósitos (milhões de Kz)",
-   "outros_depositos_mn": "Outros depósitos em moeda nacional (milhões de Kz)",
-   "outros_depositos_me": "Outros depósitos em moeda externa (milhões de Kz)",
-   "outros_instrumentos": "Outros instrumentos equiparáveis a depósitos (milhões de Kz)",
-   "depositos_me": "Total dos depósitos em moeda externa (milhões de Kz)",
-   "dolarizacao": "Nível de dolarização da economia: depósitos em moeda estrangeira no total dos depósitos (%)",
-   "m3_mn": "M3 em moeda nacional (milhões de Kz)",
-   "m2_mn": "M2 em moeda nacional (milhões de Kz)",
-   "m1_mn": "M1 em moeda nacional (milhões de Kz)",
-   "me_m3": "Moeda estrangeira em M3 (fracção do total)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "m1",
-    "m2",
-    "dolarizacao"
-   ],
-   "inferencia": {
-    "teste": "normalidade",
-    "variavel": "m2",
-    "transf": "homologa"
-   },
-   "mqo": {
-    "y": "m2",
-    "xs": [
-     "depositos_me"
-    ],
-    "transf": {
-     "m2": "dlog",
-     "depositos_me": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "m2",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "m2",
-    "transf": "homologa"
-   },
-   "var": {
-    "variaveis": [
-     "m2",
-     "dolarizacao"
-    ],
-    "transf": {
-     "m2": "dlog",
-     "dolarizacao": "diff"
-    }
-   }
-  },
-  "pais": "Angola",
-  "preliminar": "2026-10"
- },
- {
-  "id": "bna-base-monetaria",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Base monetária, 2012–2026 (mensal)",
-  "ficheiro": "data/bna-base-monetaria.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro I.B.3",
-  "nota": "Saldos em fim do mês, em milhões de kwanzas. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. As outras operações de absorção incluem acordos de recompra com as outras sociedades de depósitos. Valores de Outubro de 2026 preliminares.",
-  "variaveis": {
-   "base_monetaria": "Base monetária (milhões de Kz)",
-   "notas_moedas_circulacao": "Notas e moedas em circulação (milhões de Kz)",
-   "reserva_bancaria": "Reserva bancária (milhões de Kz)",
-   "reservas_obrigatorias": "Reservas obrigatórias (milhões de Kz)",
-   "reservas_obrig_mn": "Reservas obrigatórias em moeda nacional (milhões de Kz)",
-   "reservas_obrig_me": "Reservas obrigatórias em moeda estrangeira (milhões de Kz)",
-   "reservas_excedentarias": "Reservas excedentárias (milhões de Kz)",
-   "reservas_exced_mn": "Reservas excedentárias em moeda nacional (milhões de Kz)",
-   "reservas_exced_cativos": "Reservas excedentárias em moeda nacional: cativos (milhões de Kz)",
-   "reservas_exced_me": "Reservas excedentárias em moeda estrangeira (milhões de Kz)",
-   "outras_obrig_osd": "Outras obrigações face a outras sociedades de depósitos (milhões de Kz)",
-   "titulos_bna": "Títulos do BNA (milhões de Kz)",
-   "outras_absorcao": "Outras operações de absorção (milhões de Kz)",
-   "garantias_spa": "Garantias SPA (milhões de Kz)",
-   "saldos_governo_osd": "Saldos do governo central nas outras sociedades de depósitos (milhões de Kz)",
-   "base_monetaria_mn": "Base monetária em moeda nacional (milhões de Kz)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "base_monetaria",
-    "notas_moedas_circulacao",
-    "reserva_bancaria"
-   ],
-   "inferencia": {
-    "teste": "normalidade",
-    "variavel": "base_monetaria",
-    "transf": "homologa"
-   },
-   "mqo": {
-    "y": "base_monetaria",
-    "xs": [
-     "reservas_obrigatorias"
-    ],
-    "transf": {
-     "base_monetaria": "dlog",
-     "reservas_obrigatorias": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "base_monetaria",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "base_monetaria",
-    "transf": "homologa"
-   },
-   "var": {
-    "variaveis": [
-     "base_monetaria",
-     "notas_moedas_circulacao"
-    ],
-    "transf": {
-     "base_monetaria": "dlog",
-     "notas_moedas_circulacao": "dlog"
-    }
-   }
-  },
-  "pais": "Angola",
-  "preliminar": "2026-10"
- },
- {
-  "id": "bna-sintese-bna",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Síntese do Banco Nacional de Angola, 2012–2026 (mensal)",
-  "ficheiro": "data/bna-sintese-bna.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro I.B.1",
-  "nota": "Saldos em fim do mês, em milhões de kwanzas. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. Os outros passivos face a outras sociedades de depósitos incluem títulos do BNA e acordos de recompra. Valores de Outubro de 2026 preliminares.",
-  "variaveis": {
-   "aex_liquidos": "Activos externos líquidos (milhões de Kz)",
-   "reservas_internacionais": "Reservas internacionais (milhões de Kz)",
-   "passivos_reservas": "Passivos relacionados com reservas (milhões de Kz)",
-   "outros_aex_liquidos": "Outros activos externos líquidos (milhões de Kz)",
-   "cred_adm_central_liq": "Crédito líquido à administração central (milhões de Kz)",
-   "cred_adm_central": "Crédito à administração central (milhões de Kz)",
-   "cred_adm_central_mn": "Crédito à administração central em moeda nacional (milhões de Kz)",
-   "cred_adm_central_me": "Crédito à administração central em moeda estrangeira (milhões de Kz)",
-   "resp_adm_central": "Responsabilidades face à administração central (milhões de Kz)",
-   "resp_adm_central_mn": "Responsabilidades face à administração central em moeda nacional (milhões de Kz)",
-   "resp_adm_central_me": "Responsabilidades face à administração central em moeda estrangeira (milhões de Kz)",
-   "fsdea": "Responsabilidades face à administração central: das quais FSDEA (milhões de Kz)",
-   "cred_osd": "Crédito a outras sociedades de depósitos (milhões de Kz)",
-   "cred_osd_mn": "Crédito a outras sociedades de depósitos em moeda nacional (milhões de Kz)",
-   "cred_osd_me": "Crédito a outras sociedades de depósitos em moeda estrangeira (milhões de Kz)",
-   "cred_outros_residentes": "Crédito a outros sectores residentes (milhões de Kz)",
-   "cred_inst_fin_nao_monet": "Crédito a instituições financeiras não monetárias (milhões de Kz)",
-   "cred_sector_publico": "Crédito ao sector público, excepto administração central (milhões de Kz)",
-   "cred_privado": "Crédito ao sector privado (milhões de Kz)",
-   "base_monetaria": "Base monetária (milhões de Kz)",
-   "notas_moedas_circulacao": "Notas e moedas em circulação (milhões de Kz)",
-   "reserva_bancaria": "Reserva bancária (milhões de Kz)",
-   "reserva_bancaria_mn": "Reserva bancária em moeda nacional (milhões de Kz)",
-   "reserva_bancaria_me": "Reserva bancária em moeda estrangeira (milhões de Kz)",
-   "outros_passivos_osd": "Outros passivos face a outras sociedades de depósitos (milhões de Kz)",
-   "capital_reservas": "Capital e reservas (milhões de Kz)",
-   "outros_activos_liq": "Outros activos e passivos líquidos (milhões de Kz)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "reservas_internacionais",
-    "base_monetaria",
-    "cred_adm_central_liq"
-   ],
-   "inferencia": {
-    "teste": "normalidade",
-    "variavel": "base_monetaria",
-    "transf": "homologa"
-   },
-   "mqo": {
-    "y": "base_monetaria",
-    "xs": [
-     "aex_liquidos",
-     "cred_adm_central"
-    ],
-    "transf": {
-     "base_monetaria": "dlog",
-     "aex_liquidos": "dlog",
-     "cred_adm_central": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "reservas_internacionais",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "base_monetaria",
-    "transf": "homologa"
-   },
-   "var": {
-    "variaveis": [
-     "reservas_internacionais",
-     "base_monetaria"
-    ],
-    "transf": {
-     "reservas_internacionais": "dlog",
-     "base_monetaria": "dlog"
-    }
-   }
-  },
-  "pais": "Angola",
-  "preliminar": "2026-10"
- },
- {
-  "id": "bna-taxas-juro",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Taxas de juro do BNA e do mercado interbancário, 2012–2026 (mensal)",
-  "ficheiro": "data/bna-taxas-juro.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro I.D.1",
-  "nota": "Taxas em percentagem ao ano; coeficientes de reservas obrigatórias em percentagem. A LUIBOR (Luanda Interbank Offered Rate) é a taxa média ponderada da cedência de fundos não garantidos entre as instituições financeiras monetárias. As taxas dos títulos do Tesouro só existem nos meses com emissões, por isso as séries têm falhas.",
-  "variaveis": {
-   "taxa_bna": "Taxa básica do BNA (% ao ano)",
-   "fpc_liquidez": "Facilidade permanente de cedência de liquidez, overnight (% ao ano)",
-   "fpa_overnight": "Facilidade permanente de absorção de liquidez, overnight (% ao ano)",
-   "fpa_7dias": "Facilidade permanente de absorção de liquidez, 7 dias (% ao ano)",
-   "taxa_redesconto": "Taxa de redesconto (% ao ano)",
-   "coef_reservas_mn": "Coeficiente de reservas obrigatórias em moeda nacional (%)",
-   "coef_reservas_me": "Coeficiente de reservas obrigatórias em moeda estrangeira (%)",
-   "bt_91": "Bilhetes do Tesouro a 91 dias (% ao ano)",
-   "bt_182": "Bilhetes do Tesouro a 182 dias (% ao ano)",
-   "bt_364": "Bilhetes do Tesouro a 364 dias (% ao ano)",
-   "ot_2": "Obrigações do Tesouro a 2 anos (% ao ano)",
-   "ot_3": "Obrigações do Tesouro a 3 anos (% ao ano)",
-   "ot_4": "Obrigações do Tesouro a 4 anos (% ao ano)",
-   "ot_5": "Obrigações do Tesouro a 5 anos (% ao ano)",
-   "ot_6": "Obrigações do Tesouro a 6 anos (% ao ano)",
-   "ot_7": "Obrigações do Tesouro a 7 anos (% ao ano)",
-   "ot_8": "Obrigações do Tesouro a 8 anos (% ao ano)",
-   "ot_9": "Obrigações do Tesouro a 9 anos (% ao ano)",
-   "ot_10": "Obrigações do Tesouro a 10 anos (% ao ano)",
-   "otmn_nr_2": "Obrigações do Tesouro em moeda nacional não reajustáveis a 2 anos (% ao ano)",
-   "otmn_nr_3": "Obrigações do Tesouro em moeda nacional não reajustáveis a 3 anos (% ao ano)",
-   "otmn_nr_4": "Obrigações do Tesouro em moeda nacional não reajustáveis a 4 anos (% ao ano)",
-   "luibor_overnight": "LUIBOR overnight (% ao ano)",
-   "luibor_3m": "LUIBOR a 3 meses (% ao ano)",
-   "luibor_9m": "LUIBOR a 9 meses (% ao ano)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "taxa_bna",
-    "luibor_overnight",
-    "luibor_3m"
-   ],
-   "inferencia": {
-    "teste": "duas_variaveis",
-    "variaveis": [
-     "taxa_bna",
-     "luibor_overnight"
-    ],
-    "emparelhado": true
-   },
-   "mqo": {
-    "y": "luibor_3m",
-    "xs": [
-     "taxa_bna"
-    ]
-   },
-   "raiz": {
-    "variavel": "luibor_overnight"
-   },
-   "arima": {
-    "variavel": "luibor_3m"
-   },
-   "var": {
-    "variaveis": [
-     "taxa_bna",
-     "luibor_overnight"
-    ]
-   }
-  },
-  "pais": "Angola"
- },
- {
-  "id": "bna-reservas-internacionais",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Reservas internacionais e liquidez em moeda estrangeira, 2012–2026 (mensal)",
-  "ficheiro": "data/bna-reservas-internacionais.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro II.D.1",
-  "nota": "Saldos em fim do mês, em milhões de kwanzas, salvo as reservas internacionais em dólares. A partir de Agosto de 2011, as contas do BNA seguem a revisão do Plano de Contas e, a partir de Julho de 2014, o novo Plano de Contas, segundo a nota do BNA. Em Janeiro de 2011 há uma quebra metodológica nas séries das outras sociedades de depósitos, por melhor classificação e sectorização das contas. A partir de Janeiro de 2022, as reservas internacionais excluem os títulos colateralizados em operações de financiamento, segundo a nota do BNA. A posição líquida em moeda estrangeira soma os activos externos líquidos e a posição com residentes. Valores de Outubro de 2026 preliminares.",
-  "variaveis": {
-   "bna_aex_liquidos": "BNA: activos externos líquidos (milhões de Kz)",
-   "bna_activos_externos": "BNA: activos externos (milhões de Kz)",
-   "activos_reserva": "BNA: activos de reserva (milhões de Kz)",
-   "ouro_monetario": "BNA: ouro monetário (milhões de Kz)",
-   "haveres_dse": "BNA: haveres em direitos de saque especiais (milhões de Kz)",
-   "moeda_estrangeira": "BNA: moeda estrangeira (milhões de Kz)",
-   "depositos": "BNA: depósitos (milhões de Kz)",
-   "titulos": "BNA: títulos (milhões de Kz)",
-   "posicao_fmi": "BNA: posição de reserva no FMI (milhões de Kz)",
-   "accoes_participacoes": "BNA: acções e outras participações (milhões de Kz)",
-   "outros_activos_externos": "BNA: outros activos externos (milhões de Kz)",
-   "bna_passivos_externos": "BNA: passivos externos (milhões de Kz)",
-   "passivos_reservas": "BNA: passivos relacionados com reservas (milhões de Kz)",
-   "outros_passivos": "BNA: outros passivos externos (milhões de Kz)",
-   "bna_posicao_me_residentes": "BNA: posição líquida em moeda estrangeira com residentes (milhões de Kz)",
-   "bna_activos_me_residentes": "BNA: activos em moeda estrangeira sobre residentes (milhões de Kz)",
-   "bna_passivos_me_residentes": "BNA: passivos em moeda estrangeira face a residentes (milhões de Kz)",
-   "osd_aex_liquidos": "Outras sociedades de depósitos: activos externos líquidos (milhões de Kz)",
-   "osd_activos_externos": "Outras sociedades de depósitos: activos externos (milhões de Kz)",
-   "osd_activos_externos_cp": "Outras sociedades de depósitos: activos externos de curto prazo (milhões de Kz)",
-   "osd_passivos_externos": "Outras sociedades de depósitos: passivos externos (milhões de Kz)",
-   "osd_passivos_externos_cp": "Outras sociedades de depósitos: passivos externos de curto prazo (milhões de Kz)",
-   "osd_posicao_me_residentes": "Outras sociedades de depósitos: posição líquida em moeda estrangeira com residentes (milhões de Kz)",
-   "osd_activos_me_residentes": "Outras sociedades de depósitos: activos em moeda estrangeira sobre residentes (milhões de Kz)",
-   "osd_passivos_me_residentes": "Outras sociedades de depósitos: passivos em moeda estrangeira face a residentes (milhões de Kz)",
-   "posicao_me_total": "Posição líquida em moeda estrangeira, total (milhões de Kz)",
-   "posicao_me_bna": "Posição líquida em moeda estrangeira do BNA (milhões de Kz)",
-   "posicao_me_osd": "Posição líquida em moeda estrangeira das outras sociedades de depósitos (milhões de Kz)",
-   "reservas_usd": "Reservas internacionais (milhões de USD)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "reservas_usd",
-    "activos_reserva",
-    "bna_aex_liquidos"
-   ],
-   "inferencia": {
-    "teste": "normalidade",
-    "variavel": "reservas_usd",
-    "transf": "dlog"
-   },
-   "mqo": {
-    "y": "activos_reserva",
-    "xs": [
-     "reservas_usd"
-    ],
-    "transf": {
-     "activos_reserva": "dlog",
-     "reservas_usd": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "reservas_usd",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "reservas_usd",
-    "transf": "log"
-   },
-   "var": {
-    "variaveis": [
-     "reservas_usd",
-     "activos_reserva"
-    ],
-    "transf": {
-     "reservas_usd": "dlog",
-     "activos_reserva": "dlog"
-    }
-   }
-  },
-  "pais": "Angola",
-  "preliminar": "2026-10"
- },
- {
-  "id": "bna-sintese-financeira",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Síntese financeira, 2016–2026 (mensal)",
-  "ficheiro": "data/bna-sintese-financeira.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro I.F.3",
-  "nota": "Saldos em fim do mês, em milhões de kwanzas. Segundo a nota do BNA, a informação repete-se nos meses que não correspondem a fins de trimestre. Valores preliminares a partir de Janeiro de 2024.",
-  "variaveis": {
-   "aex_liquidos": "Activos externos líquidos (milhões de Kz)",
-   "activos_reserva": "Activos de reserva oficiais (milhões de Kz)",
-   "outros_activos_externos": "Outros activos externos (milhões de Kz)",
-   "passivos_nao_residentes": "Passivos com não residentes (milhões de Kz)",
-   "activos_internos_liq": "Activos internos líquidos (milhões de Kz)",
-   "credito_interno_liq": "Crédito interno líquido (milhões de Kz)",
-   "cred_spnf_liq": "Crédito líquido ao sector público não financeiro (milhões de Kz)",
-   "cred_governo_central_liq": "Crédito líquido ao governo central (milhões de Kz)",
-   "activos_governo_central": "Activos sobre o governo central (milhões de Kz)",
-   "passivos_governo_central": "Passivos face ao governo central (milhões de Kz)",
-   "cred_governos_locais_liq": "Crédito líquido aos governos estaduais e locais (milhões de Kz)",
-   "cred_soc_publicas_liq": "Crédito líquido às sociedades públicas não financeiras (milhões de Kz)",
-   "cred_privado": "Crédito ao sector privado (milhões de Kz)",
-   "contas_capital": "Contas de capital (milhões de Kz)",
-   "outros_activos_liq": "Outros activos líquidos (milhões de Kz)",
-   "passivos_liquidos": "Passivos líquidos (milhões de Kz)",
-   "notas_moedas_fora_sd": "Notas e moedas fora das sociedades de depósitos (milhões de Kz)",
-   "depositos_transferiveis": "Depósitos transferíveis (milhões de Kz)",
-   "outros_depositos": "Outros depósitos (milhões de Kz)",
-   "titulos_divida": "Títulos de dívida excepto acções (milhões de Kz)",
-   "outras_obrig_nao_liq": "Outras obrigações não líquidas (milhões de Kz)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "credito_interno_liq",
-    "cred_privado",
-    "passivos_liquidos"
-   ],
-   "inferencia": {
-    "teste": "normalidade",
-    "variavel": "cred_privado",
-    "transf": "homologa"
-   },
-   "mqo": {
-    "y": "passivos_liquidos",
-    "xs": [
-     "credito_interno_liq",
-     "aex_liquidos"
-    ],
-    "transf": {
-     "passivos_liquidos": "dlog",
-     "credito_interno_liq": "dlog",
-     "aex_liquidos": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "cred_privado",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "cred_privado",
-    "transf": "homologa"
-   },
-   "var": {
-    "variaveis": [
-     "cred_privado",
-     "passivos_liquidos"
-    ],
-    "transf": {
-     "cred_privado": "dlog",
-     "passivos_liquidos": "dlog"
-    }
-   }
-  },
-  "pais": "Angola",
-  "preliminar": "2024-01"
- },
- {
-  "id": "bna-credito-sectores-rev1",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Crédito à economia por sector de actividade, CAE Rev. 1, 2012–2020 (mensal)",
-  "ficheiro": "data/bna-credito-sectores-rev1.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro I.C.4 (CAE Rev. 1)",
-  "nota": "Saldos em fim do mês, em milhões de kwanzas. Em Dezembro de 2020 entrou em vigor a nova Classificação das Actividades Económicas (CAE Rev. 2), o que cria uma descontinuidade nas séries por sector, segundo a nota do BNA; por isso, as duas classificações estão em conjuntos separados.",
-  "variaveis": {
-   "agricultura": "A: agricultura, produção animal, caça e silvicultura (milhões de Kz)",
-   "pescas": "B: pescas (milhões de Kz)",
-   "ind_extractiva": "C: indústria extractiva (milhões de Kz)",
-   "ind_transformadora": "D: indústria transformadora (milhões de Kz)",
-   "electricidade_gas_agua": "E: produção e distribuição de electricidade, gás e água (milhões de Kz)",
-   "construcao": "F: construção (milhões de Kz)",
-   "comercio": "G: comércio por grosso e a retalho (milhões de Kz)",
-   "alojamento": "H: alojamento e restauração (milhões de Kz)",
-   "transportes_comunicacoes": "I: transportes, armazenagem e comunicações (milhões de Kz)",
-   "financeiras": "J: actividades financeiras, seguros e fundos de pensões (milhões de Kz)",
-   "imobiliarias_servicos": "K: actividades imobiliárias, alugueres e serviços às empresas (milhões de Kz)",
-   "educacao": "M: educação (milhões de Kz)",
-   "saude": "N: saúde e acção social (milhões de Kz)",
-   "outros_servicos": "O: outras actividades de serviços colectivos, sociais e pessoais (milhões de Kz)",
-   "familias_empregadoras": "P: famílias com empregados domésticos (milhões de Kz)",
-   "organismos_internacionais": "Q: organismos internacionais e outras instituições extraterritoriais (milhões de Kz)",
-   "particulares": "Z: particulares (milhões de Kz)",
-   "nao_classificados": "Outros valores não classificados (milhões de Kz)",
-   "total": "Crédito total (milhões de Kz)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "total",
-    "comercio",
-    "particulares"
-   ],
-   "inferencia": {
-    "teste": "duas_variaveis",
-    "variaveis": [
-     "comercio",
-     "construcao"
-    ],
-    "emparelhado": true
-   },
-   "mqo": {
-    "y": "comercio",
-    "xs": [
-     "total"
-    ],
-    "transf": {
-     "comercio": "dlog",
-     "total": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "total",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "total",
-    "transf": "homologa"
-   },
-   "var": {
-    "variaveis": [
-     "total",
-     "particulares"
-    ],
-    "transf": {
-     "total": "dlog",
-     "particulares": "dlog"
-    }
-   }
-  },
-  "pais": "Angola"
- },
- {
-  "id": "bna-credito-sectores-rev2",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Crédito à economia por sector de actividade, CAE Rev. 2, 2021–2026 (mensal)",
-  "ficheiro": "data/bna-credito-sectores-rev2.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, quadro I.C.4 (CAE Rev. 2)",
-  "nota": "Saldos em fim do mês, em milhões de kwanzas. Em Dezembro de 2020 entrou em vigor a nova Classificação das Actividades Económicas (CAE Rev. 2), o que cria uma descontinuidade nas séries por sector, segundo a nota do BNA; por isso, as duas classificações estão em conjuntos separados. O BNA reviu e republicou os dados de Agosto e Setembro, segundo a nota do quadro.",
-  "variaveis": {
-   "agricultura_pesca": "A: agricultura, produção animal, caça, floresta e pesca (milhões de Kz)",
-   "ind_extractiva": "B: indústria extractiva (milhões de Kz)",
-   "ind_transformadora": "C: indústrias transformadoras (milhões de Kz)",
-   "electricidade_gas": "D: electricidade, gás, vapor, água quente e fria e ar frio (milhões de Kz)",
-   "agua_saneamento": "E: captação, tratamento e distribuição de água; saneamento e higiene pública (milhões de Kz)",
-   "construcao": "F: construção (milhões de Kz)",
-   "comercio": "G: comércio por grosso e a retalho; reparação de veículos (milhões de Kz)",
-   "transportes": "H: transporte e armazenagem (milhões de Kz)",
-   "alojamento": "I: alojamento e restauração (milhões de Kz)",
-   "informacao_comunicacao": "J: actividades de informação e de comunicação (milhões de Kz)",
-   "financeiras": "K: actividades financeiras e de seguros (milhões de Kz)",
-   "imobiliarias": "L: actividades imobiliárias (milhões de Kz)",
-   "consultoria": "M: consultoria, actividades científicas, técnicas e similares (milhões de Kz)",
-   "administrativas": "N: actividades administrativas e dos serviços de apoio (milhões de Kz)",
-   "adm_publica": "O: administração pública e defesa; segurança social obrigatória (milhões de Kz)",
-   "educacao": "P: educação (milhões de Kz)",
-   "saude": "Q: saúde humana e acção social (milhões de Kz)",
-   "artes_desporto": "R: actividades artísticas, de espectáculos, desportivas e recreativas (milhões de Kz)",
-   "outros_servicos": "S: outras actividades de serviços (milhões de Kz)",
-   "familias_empregadoras": "T: famílias empregadoras de pessoal doméstico (milhões de Kz)",
-   "organismos_internacionais": "U: organismos internacionais e instituições extraterritoriais (milhões de Kz)",
-   "particulares": "Z: particulares (milhões de Kz)",
-   "total": "Crédito total (milhões de Kz)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "total",
-    "comercio",
-    "particulares"
-   ],
-   "inferencia": {
-    "teste": "duas_variaveis",
-    "variaveis": [
-     "comercio",
-     "construcao"
-    ],
-    "emparelhado": true
-   },
-   "mqo": {
-    "y": "comercio",
-    "xs": [
-     "total"
-    ],
-    "transf": {
-     "comercio": "dlog",
-     "total": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "total",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "total",
-    "transf": "homologa"
-   },
-   "var": {
-    "variaveis": [
-     "total",
-     "particulares"
-    ],
-    "transf": {
-     "total": "dlog",
-     "particulares": "dlog"
-    }
-   }
-  },
-  "pais": "Angola"
- },
- {
-  "id": "bna-compra-divisas",
-  "grupo": "Angola · Moeda e crédito (BNA)",
-  "titulo": "Compra de divisas pelos bancos comerciais, 2024–2026 (mensal)",
-  "ficheiro": "data/bna-compra-divisas.csv",
-  "frequencia": "mensal",
-  "fonte": "Banco Nacional de Angola, compra de divisas pelos bancos comerciais",
-  "nota": "Milhões de dólares por mês. As compras aos sectores petrolífero e diamantífero incluem transacções na plataforma Bloomberg; as compras a clientes diversos incluem transacções fora da plataforma. Os totais anuais do quadro não foram incluídos, nem as folhas auxiliares com montantes por banco, que não trazem data nem descrição. Dados de 2026 preliminares.",
-  "variaveis": {
-   "compras_regulares": "Compras regulares (milhões de USD)",
-   "sector_petrolifero": "Compras ao sector petrolífero (milhões de USD)",
-   "sector_diamantifero": "Compras ao sector diamantífero (milhões de USD)",
-   "clientes_diversos": "Compras a clientes diversos (milhões de USD)",
-   "tesouro_nacional": "Compras ao Tesouro Nacional (milhões de USD)",
-   "bna": "Compras ao BNA (milhões de USD)",
-   "total": "Total das compras de divisas (milhões de USD)"
-  },
-  "pais": "Angola",
-  "preliminar": "2026-01",
-  "sugestoes": {
-   "explorar": [
-    "total",
-    "sector_petrolifero",
-    "tesouro_nacional"
-   ],
-   "inferencia": {
-    "teste": "duas_variaveis",
-    "variaveis": [
-     "sector_petrolifero",
-     "clientes_diversos"
-    ],
-    "emparelhado": true
-   },
-   "mqo": {
-    "y": "total",
-    "xs": [
-     "sector_petrolifero",
-     "tesouro_nacional"
-    ]
-   },
-   "raiz": {
-    "variavel": "total"
-   },
-   "arima": {
-    "variavel": "total"
-   },
-   "var": {
-    "variaveis": [
-     "sector_petrolifero",
-     "total"
-    ]
-   }
-  }
- },
- {
-  "id": "bna-indicadores-externos",
-  "grupo": "Angola · Sector externo (BNA)",
-  "titulo": "Principais indicadores externos de Angola, 1990–2026",
-  "ficheiro": "data/bna-indicadores-externos.csv",
-  "frequencia": "anual",
-  "fonte": "Banco Nacional de Angola, Departamento de Estatística (BNA/DES)",
-  "nota": "Saldos e stocks em percentagem do PIB, rácios em percentagem ou em meses e itens de memorando em milhões de dólares. As células com «-» no quadro do BNA ficam vazias. Valores de 2026 preliminares, até ao terceiro trimestre. Em 2026, as importações de bens em percentagem do PIB aparecem com sinal negativo no quadro do BNA e foram mantidas como publicadas.",
-  "variaveis": {
-   "conta_corrente_pib": "Saldo da conta corrente (% do PIB)",
-   "conta_bens_pib": "Saldo da conta de bens (% do PIB)",
-   "exportacoes_pib": "Exportações de bens (% do PIB)",
-   "importacoes_pib": "Importações de bens (% do PIB)",
-   "conta_servicos_pib": "Saldo da conta de serviços (% do PIB)",
-   "export_bs_pib": "Exportação de bens e serviços (% do PIB)",
-   "import_bs_pib": "Importação de bens e serviços (% do PIB)",
-   "conta_capital_fin_pib": "Saldo da conta de capital e financeira (% do PIB)",
-   "ide_liquido_pib": "Investimento directo estrangeiro líquido (% do PIB)",
-   "balanca_global_pib": "Saldo da balança global (% do PIB)",
-   "erros_omissoes_pib": "Erros e omissões (% do PIB)",
-   "divida_ext_publica_pib": "Stock da dívida externa pública (% do PIB)",
-   "divida_ext_total_pib": "Stock da dívida externa total (% do PIB)",
-   "reservas_pib": "Stock das reservas internacionais (% do PIB)",
-   "reservas_meses_import": "Reservas internacionais em meses de importação de bens e serviços (meses)",
-   "servico_divida_export": "Serviço da dívida externa em percentagem das exportações de bens e serviços (%)",
-   "reservas_divida_publica": "Reservas internacionais em percentagem do stock da dívida externa pública (%)",
-   "reservas_divida_total": "Reservas internacionais em percentagem do stock da dívida externa total (%)",
-   "reservas_divida_cp": "Reservas internacionais em percentagem do stock da dívida externa de curto prazo (%)",
-   "cobertura_bs": "Exportações em percentagem das importações de bens e serviços (%)",
-   "pib_usd": "PIB (milhões de USD)",
-   "export_bs": "Exportações de bens e serviços (milhões de USD)",
-   "import_bs": "Importações de bens e serviços (milhões de USD)",
-   "conta_servicos": "Saldo da conta de serviços (milhões de USD)",
-   "erros_omissoes": "Erros e omissões (milhões de USD)",
-   "reservas": "Reservas internacionais (milhões de USD)",
-   "divida_ext_publica": "Stock da dívida externa pública (milhões de USD)",
-   "divida_ext_total": "Stock da dívida externa total (milhões de USD)",
-   "divida_ext_cp": "Stock da dívida externa de curto prazo (milhões de USD)",
-   "cambio_medio": "Taxa de câmbio média (kwanzas por dólar)"
-  },
-  "pais": "Angola",
-  "preliminar": "2026",
-  "sugestoes": {
-   "explorar": [
-    "conta_corrente_pib",
-    "divida_ext_total_pib",
-    "reservas_meses_import"
-   ],
-   "inferencia": {
-    "teste": "periodos",
-    "variavel": "conta_corrente_pib",
-    "cortes": [
-     "2015"
-    ]
-   },
-   "mqo": {
-    "y": "conta_corrente_pib",
-    "xs": [
-     "exportacoes_pib",
-     "cambio_medio"
-    ],
-    "transf": {
-     "cambio_medio": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "cambio_medio",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "conta_corrente_pib"
-   },
-   "var": {
-    "variaveis": [
-     "export_bs",
-     "reservas"
-    ],
-    "transf": {
-     "export_bs": "dlog",
-     "reservas": "dlog"
-    }
-   }
-  }
- },
- {
-  "id": "bna-investimento-directo",
-  "grupo": "Angola · Sector externo (BNA)",
-  "titulo": "Investimento directo por sector, 2005–2026",
-  "ficheiro": "data/bna-investimento-directo.csv",
-  "frequencia": "anual",
-  "fonte": "Banco Nacional de Angola, Departamento de Estatística (BNA/DES)",
-  "nota": "Milhões de dólares: entradas, saídas e saldo do investimento directo angolano no estrangeiro e do investimento directo estrangeiro em Angola, nos sectores petrolífero e não petrolífero. Valores de 2026 preliminares, até ao terceiro trimestre.",
-  "variaveis": {
-   "ide_angolano_entrada": "Investimento directo angolano no estrangeiro: entrada (milhões de USD)",
-   "ide_angolano_saida": "Investimento directo angolano no estrangeiro: saída (milhões de USD)",
-   "ide_angolano_saldo": "Investimento directo angolano no estrangeiro: saldo (milhões de USD)",
-   "ide_angolano_nao_petrolifero_entrada": "Investimento directo angolano no estrangeiro, sector não petrolífero: entrada (milhões de USD)",
-   "ide_angolano_nao_petrolifero_saida": "Investimento directo angolano no estrangeiro, sector não petrolífero: saída (milhões de USD)",
-   "ide_angolano_nao_petrolifero_saldo": "Investimento directo angolano no estrangeiro, sector não petrolífero: saldo (milhões de USD)",
-   "ide_angolano_petrolifero_entrada": "Investimento directo angolano no estrangeiro, sector petrolífero: entrada (milhões de USD)",
-   "ide_angolano_petrolifero_saida": "Investimento directo angolano no estrangeiro, sector petrolífero: saída (milhões de USD)",
-   "ide_angolano_petrolifero_saldo": "Investimento directo angolano no estrangeiro, sector petrolífero: saldo (milhões de USD)",
-   "ide_em_angola_entrada": "Investimento directo estrangeiro em Angola: entrada (milhões de USD)",
-   "ide_em_angola_saida": "Investimento directo estrangeiro em Angola: saída (milhões de USD)",
-   "ide_em_angola_saldo": "Investimento directo estrangeiro em Angola: saldo (milhões de USD)",
-   "ide_em_angola_nao_petrolifero_entrada": "Investimento directo estrangeiro em Angola, sector não petrolífero: entrada (milhões de USD)",
-   "ide_em_angola_nao_petrolifero_saida": "Investimento directo estrangeiro em Angola, sector não petrolífero: saída (milhões de USD)",
-   "ide_em_angola_nao_petrolifero_saldo": "Investimento directo estrangeiro em Angola, sector não petrolífero: saldo (milhões de USD)",
-   "ide_em_angola_petrolifero_entrada": "Investimento directo estrangeiro em Angola, sector petrolífero: entrada (milhões de USD)",
-   "ide_em_angola_petrolifero_saida": "Investimento directo estrangeiro em Angola, sector petrolífero: saída (milhões de USD)",
-   "ide_em_angola_petrolifero_saldo": "Investimento directo estrangeiro em Angola, sector petrolífero: saldo (milhões de USD)",
-   "ide_total_entrada": "Investimento directo, total geral: entrada (milhões de USD)",
-   "ide_total_saida": "Investimento directo, total geral: saída (milhões de USD)",
-   "ide_total_saldo": "Investimento directo, total geral: saldo (milhões de USD)"
-  },
-  "pais": "Angola",
-  "preliminar": "2026",
-  "sugestoes": {
-   "explorar": [
-    "ide_em_angola_saldo",
-    "ide_em_angola_petrolifero_saldo",
-    "ide_em_angola_nao_petrolifero_saldo"
-   ],
-   "inferencia": {
-    "teste": "duas_variaveis",
-    "variaveis": [
-     "ide_em_angola_entrada",
-     "ide_em_angola_saida"
-    ],
-    "emparelhado": true
-   },
-   "mqo": {
-    "y": "ide_em_angola_entrada",
-    "xs": [
-     "ide_em_angola_saida"
-    ]
-   },
-   "raiz": {
-    "variavel": "ide_em_angola_saldo"
-   },
-   "arima": {
-    "variavel": "ide_em_angola_saldo"
-   },
-   "var": {
-    "variaveis": [
-     "ide_em_angola_entrada",
-     "ide_em_angola_saida"
-    ]
-   }
-  }
- },
- {
-  "id": "bna-exportacoes-petroleo-destino",
-  "grupo": "Angola · Sector externo (BNA)",
-  "titulo": "Exportações de petróleo bruto por destino, 1998–2026",
-  "ficheiro": "data/bna-exportacoes-petroleo-destino.csv",
-  "frequencia": "anual",
-  "fonte": "MIREMPET e Banco Nacional de Angola, Departamento de Estatística (BNA/DES)",
-  "nota": "Em milhões de US Dólares. Valores de 2026 preliminares, até ao terceiro trimestre.",
-  "variaveis": {
-   "eua": "Exportações de petróleo bruto para EUA (milhões de USD)",
-   "china": "Exportações de petróleo bruto para China (milhões de USD)",
-   "coreia": "Exportações de petróleo bruto para Coreia (milhões de USD)",
-   "franca": "Exportações de petróleo bruto para França (milhões de USD)",
-   "tailandia": "Exportações de petróleo bruto para Tailândia (milhões de USD)",
-   "espanha": "Exportações de petróleo bruto para Espanha (milhões de USD)",
-   "india": "Exportações de petróleo bruto para Índia (milhões de USD)",
-   "chile": "Exportações de petróleo bruto para Chile (milhões de USD)",
-   "paises_baixos": "Exportações de petróleo bruto para Países Baixos (milhões de USD)",
-   "canada": "Exportações de petróleo bruto para Canadá (milhões de USD)",
-   "italia": "Exportações de petróleo bruto para Itália (milhões de USD)",
-   "inglaterra": "Exportações de petróleo bruto para Inglaterra (milhões de USD)",
-   "argentina": "Exportações de petróleo bruto para Argentina (milhões de USD)",
-   "senegal": "Exportações de petróleo bruto para Senegal (milhões de USD)",
-   "brasil": "Exportações de petróleo bruto para Brasil (milhões de USD)",
-   "israel": "Exportações de petróleo bruto para Israel (milhões de USD)",
-   "porto_rico": "Exportações de petróleo bruto para Porto Rico (milhões de USD)",
-   "gibraltar": "Exportações de petróleo bruto para Gibraltar (milhões de USD)",
-   "japao": "Exportações de petróleo bruto para Japão (milhões de USD)",
-   "portugal": "Exportações de petróleo bruto para Portugal (milhões de USD)",
-   "alemanha": "Exportações de petróleo bruto para Alemanha (milhões de USD)",
-   "africa_do_sul": "Exportações de petróleo bruto para África do Sul (milhões de USD)",
-   "guine_equatorial": "Exportações de petróleo bruto para Guiné Equatorial (milhões de USD)",
-   "singapura": "Exportações de petróleo bruto para Singapura (milhões de USD)",
-   "indonesia": "Exportações de petróleo bruto para Indonésia (milhões de USD)",
-   "outros": "Exportações de petróleo bruto para outros destinos (milhões de USD)",
-   "total": "Total das exportações de petróleo bruto (milhões de USD)"
-  },
-  "pais": "Angola",
-  "preliminar": "2026",
-  "sugestoes": {
-   "explorar": [
-    "total",
-    "china",
-    "india"
-   ],
-   "inferencia": {
-    "teste": "periodos",
-    "variavel": "total",
-    "cortes": [
-     "2015"
-    ]
-   },
-   "mqo": {
-    "y": "china",
-    "xs": [
-     "total"
-    ],
-    "transf": {
-     "china": "dlog",
-     "total": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "total",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "total",
-    "transf": "log"
-   },
-   "var": {
-    "variaveis": [
-     "china",
-     "total"
-    ],
-    "transf": {
-     "china": "dlog",
-     "total": "dlog"
-    }
-   }
-  }
- },
- {
-  "id": "bna-divida-externa",
-  "grupo": "Angola · Sector externo (BNA)",
-  "titulo": "Dívida externa bruta de Angola por sector, 2012–2026",
-  "ficheiro": "data/bna-divida-externa.csv",
-  "frequencia": "anual",
-  "fonte": "Banco Nacional de Angola, Departamento de Estatística (BNA/DES)",
-  "nota": "Posição em fim de ano, em milhões de dólares, por sector, prazo e instrumento. Ficam de fora as linhas do quadro sempre a zero. Valores de 2026 preliminares, até ao terceiro trimestre.",
-  "variaveis": {
-   "total": "Posição da dívida externa bruta (milhões de USD)",
-   "gg": "Dívida externa bruta: governo geral (milhões de USD)",
-   "gg_cp": "Dívida externa bruta: governo geral, curto prazo (milhões de USD)",
-   "gg_cp_emprestimos": "Dívida externa bruta: governo geral, curto prazo, empréstimos (milhões de USD)",
-   "gg_cp_outras_contas": "Dívida externa bruta: governo geral, curto prazo, outras contas a pagar (milhões de USD)",
-   "gg_lp": "Dívida externa bruta: governo geral, longo prazo (milhões de USD)",
-   "gg_lp_titulos": "Dívida externa bruta: governo geral, longo prazo, títulos de dívida (milhões de USD)",
-   "gg_lp_emprestimos": "Dívida externa bruta: governo geral, longo prazo, empréstimos (milhões de USD)",
-   "bc": "Dívida externa bruta: banco central (milhões de USD)",
-   "bc_cp": "Dívida externa bruta: banco central, curto prazo (milhões de USD)",
-   "bc_cp_emprestimos": "Dívida externa bruta: banco central, curto prazo, empréstimos (milhões de USD)",
-   "bc_lp": "Dívida externa bruta: banco central, longo prazo (milhões de USD)",
-   "bc_lp_dse": "Dívida externa bruta: banco central, longo prazo, direitos especiais de saque (milhões de USD)",
-   "bc_lp_emprestimos": "Dívida externa bruta: banco central, longo prazo, empréstimos (milhões de USD)",
-   "osd": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central (milhões de USD)",
-   "osd_cp": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo (milhões de USD)",
-   "osd_cp_moeda_depositos": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo, moeda e depósitos (milhões de USD)",
-   "osd_cp_emprestimos": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo, empréstimos (milhões de USD)",
-   "osd_cp_credito_comercial": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo, crédito comercial e adiantamentos (milhões de USD)",
-   "osd_cp_outras_contas": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, curto prazo, outras contas a pagar (milhões de USD)",
-   "osd_lp": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, longo prazo (milhões de USD)",
-   "osd_lp_emprestimos": "Dívida externa bruta: sociedades de captação de depósitos, excepto o banco central, longo prazo, empréstimos (milhões de USD)",
-   "os": "Dívida externa bruta: outros sectores (milhões de USD)",
-   "os_cp": "Dívida externa bruta: outros sectores, curto prazo (milhões de USD)",
-   "os_cp_emprestimos": "Dívida externa bruta: outros sectores, curto prazo, empréstimos (milhões de USD)",
-   "os_cp_credito_comercial": "Dívida externa bruta: outros sectores, curto prazo, crédito comercial e adiantamentos (milhões de USD)",
-   "os_cp_outras_contas": "Dívida externa bruta: outros sectores, curto prazo, outras contas a pagar (milhões de USD)",
-   "os_lp": "Dívida externa bruta: outros sectores, longo prazo (milhões de USD)",
-   "os_lp_emprestimos": "Dívida externa bruta: outros sectores, longo prazo, empréstimos (milhões de USD)",
-   "id_intercompanhia": "Dívida externa bruta: investimento directo, empréstimos intercompanhia (milhões de USD)",
-   "id_investidor_directo": "Dívida externa bruta: investimento directo, investidor directo em empresas de investimento directo (milhões de USD)"
-  },
-  "pais": "Angola",
-  "preliminar": "2026",
-  "sugestoes": {
-   "explorar": [
-    "total",
-    "gg",
-    "os"
-   ],
-   "inferencia": {
-    "teste": "duas_variaveis",
-    "variaveis": [
-     "gg_lp",
-     "os_lp"
-    ],
-    "emparelhado": true
-   },
-   "mqo": {
-    "y": "gg",
-    "xs": [
-     "os"
-    ],
-    "transf": {
-     "gg": "dlog",
-     "os": "dlog"
-    }
-   },
-   "raiz": {
-    "variavel": "total",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "total",
-    "transf": "log"
-   },
-   "var": {
-    "variaveis": [
-     "gg",
-     "os"
-    ],
-    "transf": {
-     "gg": "dlog",
-     "os": "dlog"
-    }
-   }
-  }
- },
- {
-  "id": "banca-angola",
-  "grupo": "Angola · Banca (Catálogo DK)",
-  "titulo": "Activos do sector bancário angolano, 2007–2025",
-  "ficheiro": "data/banca-angola-2007-2025.csv",
-  "frequencia": "anual",
-  "fonte": "Deloitte Angola, «Banca em Análise», edições de 2010 a 2018 e de 2020 a 2026; compilação Data Kapital",
-  "nota": "Total do activo em milhões de kwanzas, a preços correntes, com o valor mais recente publicado para cada ano. Estrutura do activo em percentagem do total, arredondada à unidade pela Deloitte; 2007 e 2008 calculados pela Data Kapital.",
-  "variaveis": {
-   "ano": "Ano",
-   "activo_total": "Total do activo (milhões de Kz)",
-   "caixa_pct": "Caixa e disponibilidades (% do activo)",
-   "credito_pct": "Crédito a clientes (% do activo)",
-   "titulos_pct": "Títulos e valores mobiliários (% do activo)",
-   "outros_remunerados_pct": "Outros activos remunerados (% do activo)",
-   "outros_valores_pct": "Outros valores (% do activo)"
-  },
-  "sugestoes": {
-   "explorar": [
-    "activo_total",
-    "credito_pct",
-    "titulos_pct"
-   ],
-   "inferencia": {
-    "teste": "duas_variaveis",
-    "variaveis": [
-     "credito_pct",
-     "titulos_pct"
-    ],
-    "emparelhado": true
-   },
-   "mqo": {
-    "y": "credito_pct",
-    "xs": [
-     "titulos_pct",
-     "caixa_pct"
-    ]
-   },
-   "raiz": {
-    "variavel": "activo_total",
-    "transf": "log"
-   },
-   "arima": {
-    "variavel": "activo_total",
-    "transf": "dlog"
-   },
-   "var": {
-    "variaveis": [
-     "credito_pct",
-     "titulos_pct"
-    ]
-   }
-  },
-  "pais": "Angola"
- },
- {
   "id": "angola-indicadores",
-  "grupo": "Angola · Fontes internacionais",
+  "grupo": "Fontes internacionais",
   "titulo": "Indicadores macroeconómicos de Angola, 1980–2025",
   "ficheiro": "data/angola-indicadores.csv",
   "frequencia": "anual",
@@ -2305,7 +2305,7 @@
  },
  {
   "id": "petroleo-mensal",
-  "grupo": "Angola · Fontes internacionais",
+  "grupo": "Fontes internacionais",
   "titulo": "Preços do petróleo, Brent e WTI, 1986–2026 (mensal)",
   "ficheiro": "data/petroleo-mensal.csv",
   "frequencia": "mensal",
@@ -2359,7 +2359,7 @@
  },
  {
   "id": "macro-eua",
-  "grupo": "Exemplos internacionais",
+  "grupo": "Fontes internacionais",
   "titulo": "Macroeconomia dos EUA, 1959T1–2009T3",
   "ficheiro": "data/macro-eua-1959-2009.csv",
   "frequencia": "trimestral",
@@ -2422,7 +2422,7 @@
  },
  {
   "id": "longley",
-  "grupo": "Exemplos internacionais",
+  "grupo": "Fontes internacionais",
   "titulo": "Longley, 1947–1962: teste de exactidão do NIST",
   "ficheiro": "data/longley-nist.csv",
   "frequencia": "anual",
