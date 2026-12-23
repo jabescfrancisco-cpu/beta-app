@@ -15,7 +15,7 @@ const S = {
   catalogo: [], conjunto: null, entrada: null, csv: null, resumo: null, resumoIA: null,
   metodo: 'explorar', sel: {}, amostra: { inicio: '', fim: '' }, resultado: null, mostrado: null, historico: [],
   modo: 'aprender', detalhe: false, conversa: [], controlador: null, aPedir: false,
-  motorPronto: false, motorFalhou: false, downloads: undefined, carregados: 0, combinados: 0, juntar: null, estudos: [], filtro: '',
+  motorPronto: false, motorFalhou: false, downloads: undefined, carregados: 0, combinados: 0, juntar: null, juntarId: null, marcar: null, estudos: [], filtro: '',
   rel: { titulo: '', autor: '', instituicao: '', objectivo: '', figuras: true, detalhe: false, estudos: true, fora: new Set(), aGerar: false, feito: null },
 };
 
@@ -325,14 +325,170 @@ function estruturaTexto() {
 async function carregarCatalogo() {
   const r = await fetch('data/catalogo.json');
   S.catalogo = await r.json();
-  const grupos = new Map();
-  for (const e of S.catalogo) {
-    if (!grupos.has(e.grupo)) grupos.set(e.grupo, []);
-    grupos.get(e.grupo).push(e);
+}
+
+// ---------------------------------------------------------------- catálogo de dados
+// Só as classes principais e, por baixo, a lista dos conjuntos. A pesquisa procura no nome do conjunto, na fonte e no
+// nome de cada variável, e mostra as variáveis encontradas, que se abrem já marcadas para a análise.
+const MEUS_DADOS = 'Os meus dados';
+const CAT = { modo: 'abrir', classe: 'todas', consulta: '' };
+const classeDe = (e) => (['Conjuntos combinados', 'Ficheiros carregados'].includes(e.grupo) ? MEUS_DADOS : e.grupo || 'Outros');
+const termosDe = (t) => semAcentos(t).split(/[^a-z0-9]+/).filter(Boolean);
+// Um termo corresponde se aparecer no texto, também sem o plural (juros, taxas, reservas).
+const temTermo = (texto, t) => texto.includes(t) || (t.length > 3 && t.endsWith('s') && texto.includes(t.slice(0, -1)));
+
+function fonteCurta(e) {
+  const f = String(e.fonte || '');
+  if (e.grupo === 'Ficheiros carregados') return 'Ficheiro carregado';
+  const curto = (x) => x.split(',')[0].replace('Banco Nacional de Angola', 'BNA').replace(/U\.S\. Energy Information Administration( \(EIA\))?/, 'EIA (EUA)')
+    .replace('Federal Reserve Bank of St. Louis', 'Reserva Federal (EUA)').trim();
+  return [...new Set(f.split(';').map(curto).filter(Boolean))].slice(0, 3).join('; ') || 'Fonte por indicar';
+}
+
+function nVariaveis(e) {
+  return Object.keys(e.variaveis || {}).filter((n) => !NOMES_TEMPO.includes(n.toLowerCase()) && !/^(provincia|municipio|regiao|unidade|pais)$/i.test(n)).length;
+}
+
+function pesquisarCatalogo(consulta) {
+  const termos = termosDe(consulta);
+  const lista = S.catalogo.filter((e) => !(CAT.modo === 'juntar' && e.id === S.conjunto));
+  if (!termos.length) return lista.map((e) => ({ e, vars: [], pontos: 0 }));
+  const todos = (texto) => { const t = semAcentos(texto); return termos.every((x) => temTermo(t, x)); };
+  const achados = [];
+  for (const e of lista) {
+    const apelidos = `${e.titulo} ${classeDe(e)} ${e.fonte || ''} ${/Banco Nacional de Angola/.test(e.fonte || '') ? 'BNA' : ''}`;
+    const vs = Object.entries(e.variaveis || {});
+    if (!todos(`${apelidos} ${vs.map(([n, r]) => `${n} ${r}`).join(' ')}`)) continue;
+    const vars = vs.filter(([n, r]) => !NOMES_TEMPO.includes(n.toLowerCase()) && todos(`${n} ${r}`)).map(([nome, rotulo]) => ({ nome, rotulo }));
+    const pontos = (todos(e.titulo) ? 100 : 0) + (todos(apelidos) ? 30 : 0) + Math.min(vars.length, 20);
+    achados.push({ e, vars, pontos });
   }
-  $('#selConjunto').innerHTML = [...grupos].map(([g, es]) =>
-    `<optgroup label="${esc(g)}">${es.map((e) => `<option value="${esc(e.id)}">${esc(e.titulo)}</option>`).join('')}</optgroup>`).join('')
-    + '<optgroup label="Conjuntos combinados" id="grupoCombinados"></optgroup><optgroup label="Ficheiros carregados" id="grupoFicheiros"></optgroup>';
+  return achados.sort((a, b) => b.pontos - a.pontos);
+}
+
+// Realça os termos pesquisados no texto original, com ou sem acentos.
+function realcar(texto, termos) {
+  const orig = [...String(texto || '')];
+  if (!termos.length) return esc(orig.join(''));
+  const mapa = [];
+  let plano = '';
+  orig.forEach((ch, i) => { for (const c of semAcentos(ch)) { plano += c; mapa.push(i); } });
+  const marca = new Array(orig.length).fill(false);
+  for (const t of termos) {
+    const alvos = [t, t.length > 3 && t.endsWith('s') ? t.slice(0, -1) : null].filter(Boolean);
+    for (const a of alvos) {
+      for (let k = plano.indexOf(a); k >= 0; k = plano.indexOf(a, k + a.length)) for (let j = k; j < k + a.length; j += 1) marca[mapa[j]] = true;
+    }
+  }
+  let html = '', aberto = false;
+  orig.forEach((ch, i) => {
+    if (marca[i] !== aberto) { html += marca[i] ? '<mark>' : '</mark>'; aberto = marca[i]; }
+    html += esc(ch);
+  });
+  return aberto ? `${html}</mark>` : html;
+}
+
+function itemCatalogo({ e, vars }, termos) {
+  const freq = e.frequencia ? e.frequencia[0].toUpperCase() + e.frequencia.slice(1) : '';
+  const n = nVariaveis(e);
+  const meta = [fonteCurta(e), freq, n ? `${fmtInt(n)} ${n === 1 ? 'variável' : 'variáveis'}` : ''].filter(Boolean);
+  const actual = e.id === S.conjunto && CAT.modo === 'abrir';
+  const mostrar = vars.slice(0, 6);
+  return `<li class="cat-item${actual ? ' actual' : ''}">
+    <button type="button" class="cat-abrir" data-conjunto="${esc(e.id)}">
+      <span class="cat-titulo">${realcar(e.titulo, termos)}${actual ? ' <span class="cat-uso">em uso</span>' : ''}</span>
+      <span class="cat-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join(' ')}</span>
+    </button>
+    ${mostrar.length ? `<div class="cat-vars"><span class="cat-vars-rot">${vars.length === 1 ? 'Variável encontrada' : 'Variáveis encontradas'}</span>
+      ${mostrar.map((v) => `<button type="button" class="cat-var" data-conjunto="${esc(e.id)}" data-variavel="${esc(v.nome)}"
+        title="Abrir o conjunto com esta variável marcada">${realcar(v.rotulo || v.nome, termos)}</button>`).join('')}
+      ${vars.length > mostrar.length ? `<span class="cat-mais">e mais ${fmtInt(vars.length - mostrar.length)}</span>` : ''}</div>` : ''}
+  </li>`;
+}
+
+function renderCatalogo() {
+  const termos = termosDe(CAT.consulta);
+  const achados = pesquisarCatalogo(CAT.consulta);
+  const classes = [...new Set(S.catalogo.filter((e) => !(CAT.modo === 'juntar' && e.id === S.conjunto)).map(classeDe))];
+  const conta = (c) => achados.filter((a) => c === 'todas' || classeDe(a.e) === c).length;
+  if (CAT.classe !== 'todas' && !classes.includes(CAT.classe)) CAT.classe = 'todas';
+  $('#catClasses').innerHTML = [['todas', 'Todos os dados'], ...classes.map((c) => [c, c])].map(([id, nome]) => {
+    const n = conta(id);
+    return `<li><button type="button" data-classe="${esc(id)}" aria-pressed="${CAT.classe === id}"${n ? '' : ' disabled'}><span>${esc(nome)}</span><span class="n">${fmtInt(n)}</span></button></li>`;
+  }).join('');
+  const visiveis = achados.filter((a) => CAT.classe === 'todas' || classeDe(a.e) === CAT.classe);
+  const total = visiveis.length;
+  $('#catResumo').textContent = termos.length
+    ? (total ? `${fmtInt(total)} ${total === 1 ? 'conjunto contém' : 'conjuntos contêm'} «${CAT.consulta.trim()}»` : '')
+    : `${fmtInt(total)} ${total === 1 ? 'conjunto' : 'conjuntos'}${CAT.classe === 'todas' ? '' : ` em ${CAT.classe}`}`;
+  if (!total) {
+    $('#catLista').innerHTML = `<p class="cat-vazio">Nenhum conjunto tem «${esc(CAT.consulta.trim())}» no nome ou nas variáveis. Experimente outra palavra, como inflação, câmbio, crédito ou exportações, ou carregue o seu ficheiro CSV no painel de dados.</p>`;
+    return;
+  }
+  if (termos.length || CAT.classe !== 'todas') {
+    $('#catLista').innerHTML = `<ul class="cat-itens">${visiveis.map((a) => itemCatalogo(a, termos)).join('')}</ul>`;
+    return;
+  }
+  $('#catLista').innerHTML = classes.map((c) => {
+    const doGrupo = visiveis.filter((a) => classeDe(a.e) === c);
+    return doGrupo.length ? `<h3 class="cat-grupo">${esc(c)}</h3><ul class="cat-itens">${doGrupo.map((a) => itemCatalogo(a, termos)).join('')}</ul>` : '';
+  }).join('');
+}
+
+function abrirCatalogo({ modo = 'abrir', consulta = '' } = {}) {
+  if (!S.catalogo.length) return;
+  CAT.modo = modo;
+  CAT.consulta = consulta;
+  CAT.classe = 'todas';
+  $('#tCatalogo').textContent = modo === 'juntar' ? 'Juntar dados de outro conjunto' : 'Escolher dados';
+  const i = $('#inCatalogo');
+  i.value = consulta;
+  renderCatalogo();
+  const d = $('#dlgCatalogo');
+  if (!d.open) d.showModal();
+  $('#catLista').scrollTop = 0;
+  i.focus();
+  i.setSelectionRange(i.value.length, i.value.length);
+}
+
+function escolherDoCatalogo(id, variavel) {
+  $('#dlgCatalogo').close();
+  if (CAT.modo === 'juntar') { abrirJuntar(id); return; }
+  if (id === S.conjunto) { if (variavel) destacarVariavel(variavel); return; }
+  S.marcar = variavel || null;
+  abrirConjunto(id);
+}
+
+function abrirConjunto(id) {
+  const ent = S.catalogo.find((x) => x.id === id);
+  if (!ent) return;
+  if (ent.texto) {
+    S.conjunto = ent.id;
+    S.entrada = { ...ent };
+    S.resultado = null;
+    carregarNoMotor(ent.id, { texto: ent.texto, fonte: ent.fonte, ficheiro: ent.ficheiroBase });
+  } else escolherConjunto(id);
+}
+
+// Variável escolhida na pesquisa: fica marcada para a descritiva e passa a ser a série dos métodos de uma variável.
+function aplicarMarcacao() {
+  const v = S.marcar;
+  S.marcar = null;
+  if (!v || !S.resumo || !S.resumo.colunas.some((c) => c.nome === v && c.tipo === 'numérica')) return;
+  S.sel.explorar.vars = [v];
+  for (const m of ['raiz', 'arima', 'medias_moveis', 'alisamento', 'comparar']) if (S.sel[m]) { S.sel[m].variavel = v; S.sel[m].transf = {}; }
+  if (S.sel.inferencia) { S.sel.inferencia.variavel = v; S.sel.inferencia.transf = {}; }
+}
+
+function destacarVariavel(v) {
+  if (!S.resumo || !S.resumo.colunas.some((c) => c.nome === v && c.tipo === 'numérica')) return;
+  S.filtro = '';
+  $('#inFiltro').value = '';
+  renderListaVariaveis();
+  marcarVariavel(v, true);
+  mostrarVista('dados');
+  const alvo = $$('#listaVariaveis input').find((i) => i.value === v);
+  if (alvo) alvo.closest('li').scrollIntoView({ block: 'center' });
 }
 
 function resumoLocal(texto, ent) {
@@ -459,7 +615,6 @@ async function escolherConjunto(id) {
   S.conjunto = id;
   S.entrada = { ...ent, origem: 'catálogo', ficheiroBase: ent.ficheiro.split('/').pop() };
   S.resultado = null;
-  $('#selConjunto').value = id;
   let texto;
   try {
     texto = await (await fetch(ent.ficheiro)).text();
@@ -489,6 +644,9 @@ async function carregarNoMotor(id, { texto, fonte, ficheiro }) {
       preliminar: e.preliminar || null, titulo: e.titulo || null, unidade: e.unidade || null }).catch(() => null);
     await aplicarResumo(resumo);
     sugestoesPadrao();
+    aplicarMarcacao();
+    renderListaVariaveis();
+    renderSelecao();
     renderFormulario();
     await executarMetodo('explorar', { variaveis: S.sel.explorar.vars }, { origem: 'arranque' });
   } catch (e) {
@@ -519,11 +677,6 @@ async function carregarFicheiro(ficheiro) {
   S.conjunto = id;
   S.entrada = { id, titulo: ficheiro.name, fonte, origem: 'ficheiro', ficheiroBase: ficheiro.name, variaveis: {}, sugestoes: null, nota: null };
   S.resultado = null;
-  const opt = document.createElement('option');
-  opt.value = id;
-  opt.textContent = ficheiro.name;
-  $('#grupoFicheiros').append(opt);
-  $('#selConjunto').value = id;
   S.catalogo.push({ ...S.entrada, ficheiro: null, grupo: 'Ficheiros carregados', texto });
   if (!S.motorPronto) aviso('O ficheiro será lido assim que o motor estiver pronto.');
   await carregarNoMotor(id, { texto, fonte, ficheiro: ficheiro.name });
@@ -656,7 +809,7 @@ function mostrarPreviaLocal() {
   }
   S.mostrado = null;
   $('#resultado').innerHTML = `<article class="cartao-res">
-    <header class="res-topo"><div><p class="res-tipo">Pré-visualização</p><h2>${esc(S.entrada.titulo)}</h2>
+    <header class="res-topo"><div><h2>${esc(S.entrada.titulo)}</h2>
     <p class="res-espec">O motor está a carregar no seu navegador. Os cálculos ficam disponíveis dentro de momentos; a primeira abertura é a mais demorada.</p></div></header>
     ${vars.length ? figuraHtml(spec, 0) : ''}</article>`;
   const fig = $('#resultado .figura');
@@ -664,7 +817,7 @@ function mostrarPreviaLocal() {
 }
 
 function mostrarFalhaMotor(msg) {
-  $('#resultado').innerHTML = `<article class="cartao-res falha"><header class="res-topo"><div><p class="res-tipo">Motor</p>
+  $('#resultado').innerHTML = `<article class="cartao-res falha"><header class="res-topo"><div>
     <h2>O motor econométrico não carregou</h2><p class="res-espec">O motor corre no seu navegador e precisa de descarregar os seus componentes na primeira abertura. Verifique a ligação à internet e tente de novo.</p></div></header>
     <p class="detalhe-erro">${esc(msg || '')}</p><button type="button" class="primario" data-acao="repetir-motor">Tentar de novo</button></article>`;
 }
@@ -681,7 +834,7 @@ function mostrarDadosBrutos() {
   };
   const cols = r.previa.colunas;
   S.mostrado = null;
-  $('#resultado').innerHTML = `<article class="cartao-res"><header class="res-topo"><div><p class="res-tipo">Dados</p>
+  $('#resultado').innerHTML = `<article class="cartao-res"><header class="res-topo"><div>
     <h2>${esc(S.entrada.titulo)}</h2><p class="res-espec">${r.linhas > 40 ? `Primeiras 40 de ${fmtInt(r.linhas)} linhas.` : `${fmtInt(r.linhas)} linhas.`} As variáveis criadas aparecem no fim.</p></div></header>
     <div class="scroll"><table class="quadro dados"><thead><tr>${cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
     <tbody>${r.previa.linhas.map((l) => `<tr>${l.map((v, j) => cel(v, cols[j])).join('')}</tr>`).join('')}</tbody></table></div>
@@ -1315,7 +1468,7 @@ function htmlResultado(r, novo = false) {
   const outras = gs.filter((g) => !largas.includes(g));
   const idx = (g) => r.graficos.indexOf(g);
   return `<article class="cartao-res${novo ? ' novo' : ''}" data-tipo="${esc(r.tipo)}">
-    <header class="res-topo"><div><p class="res-tipo">${esc(NOME_TIPO[r.tipo] || '')}</p><h2>${esc(r.titulo)}</h2>${espec ? `<p class="res-espec">${esc(espec)}</p>` : ''}</div>
+    <header class="res-topo"><div><h2>${esc(r.titulo)}</h2>${espec ? `<p class="res-espec">${espec.split(' · ').map((x) => `<span>${esc(x)}</span>`).join(' ')}</p>` : ''}</div>
       <div class="res-accoes">${vista}${(r.graficos || []).length ? '<button type="button" class="secundario" data-acao="excel" title="Gráficos nativos do Excel, com os dados, para editar e personalizar">Gráficos em Excel</button>' : ''}${IA.provedor ? '<button type="button" class="secundario" data-acao="interpretar">Pedir ao assistente Beta</button>' : ''}</div></header>
     ${metricas ? `<dl class="metricas">${metricas}</dl>` : ''}${avisos}
     ${L && L.sintese ? `<p class="sintese">${esc(L.sintese)}</p>` : ''}
@@ -1528,7 +1681,7 @@ function formRelatorio() {
   const caixa = (nome, on, texto) => `<label class="caixa"><input type="checkbox" name="${nome}"${on ? ' checked' : ''}> ${texto}</label>`;
   const feito = R.feito ? `<p class="rel-feito" role="status">${esc(R.feito.texto)}${R.feito.guardado ? '' : ' <button type="button" class="mini" data-acao="rel-descarregar">Descarregar de novo</button>'}</p>` : '';
   return `<p class="ajuda-metodo">${esc(METODOS.relatorio.ajuda)}</p>
-    <div class="campos"><label>Título<input type="text" name="rel_titulo" maxlength="160" value="${esc(R.titulo)}" placeholder="${esc(`Relatório de análise: ${S.entrada ? S.entrada.titulo : ''}`)}"></label></div>
+    <div class="campos"><label class="largo">Título<input type="text" name="rel_titulo" maxlength="160" value="${esc(R.titulo)}" placeholder="${esc(`Relatório de análise: ${S.entrada ? S.entrada.titulo : ''}`)}"></label></div>
     <div class="campos"><label>Autor<input type="text" name="rel_autor" maxlength="120" value="${esc(R.autor)}" placeholder="Nome de quem assina"></label>
       <label>Instituição<input type="text" name="rel_instituicao" maxlength="160" value="${esc(R.instituicao)}" placeholder="Opcional"></label></div>
     <div class="campos"><label class="largo">Objectivo do estudo (opcional, entra na introdução)<textarea name="rel_objectivo" rows="2" maxlength="600" placeholder="Ex.: avaliar se a depreciação do kwanza explica a inflação em Angola depois de 2015">${esc(R.objectivo || '')}</textarea></label></div>
@@ -1975,16 +2128,10 @@ async function textoConjunto(ent) {
   return (await fetch(ent.ficheiro)).text();
 }
 
-function abrirJuntar() {
+function abrirJuntar(id) {
   if (!S.motorPronto || !S.resumo || !S.entrada) return;
-  const grupos = new Map();
-  for (const e of S.catalogo) {
-    if (e.id === S.conjunto) continue;
-    if (!grupos.has(e.grupo)) grupos.set(e.grupo, []);
-    grupos.get(e.grupo).push(e);
-  }
-  $('#jConjunto').innerHTML = '<option value="">Escolha um conjunto…</option>' + [...grupos].map(([g, es]) =>
-    `<optgroup label="${esc(g)}">${es.map((e) => `<option value="${esc(e.id)}">${esc(e.titulo)}</option>`).join('')}</optgroup>`).join('');
+  const dlg = $('#dlgJuntar');
+  if (dlg.open) { escolherParte(id); return; }
   $('#jBase').innerHTML = `Conjunto activo: <strong>${esc(S.entrada.titulo)}</strong> (${esc(descreverEstrutura(S.resumo, S.entrada))}).`;
   $('#jInfo').textContent = '';
   $('#jVars').innerHTML = '';
@@ -1994,7 +2141,8 @@ function abrirJuntar() {
   $('#jOk').disabled = true;
   $('#jFiltro').value = '';
   S.juntar = null;
-  $('#dlgJuntar').showModal();
+  dlg.showModal();
+  escolherParte(id);
 }
 
 async function escolherParte(id) {
@@ -2003,14 +2151,16 @@ async function escolherParte(id) {
   $('#jVarsWrap').hidden = true;
   $('#jAgregWrap').hidden = true;
   S.juntar = null;
-  if (!id) { $('#jInfo').textContent = ''; return; }
+  S.juntarId = id || null;
+  if (!id) { $('#jInfo').textContent = ''; $('#jParte').textContent = 'Nenhum conjunto escolhido'; return; }
   const ent = S.catalogo.find((e) => e.id === id);
+  $('#jParte').textContent = ent ? ent.titulo : id;
   $('#jInfo').textContent = 'A ler o conjunto…';
   try {
     const texto = await textoConjunto(ent);
     const nome = `parte__${id}`;
     const r = await Motor.chamar('carregar_csv', { nome, texto, fonte: ent.fonte || null, ficheiro: `${id}.csv` });
-    if ($('#jConjunto').value !== id) return;
+    if (S.juntarId !== id) return;
     S.juntar = { id, nome, ent, resumo: r };
     const a = S.resumo, b = r;
     let info = `<strong>${esc(ent.titulo)}</strong>: ${esc(descreverEstrutura(b, ent))}.`;
@@ -2071,15 +2221,10 @@ async function juntarConjuntos() {
         inferencia: { teste: 'correlacao', variaveis: [y, acr[0]].filter(Boolean) } },
     };
     S.catalogo.push(ent);
-    const opt = document.createElement('option');
-    opt.value = id;
-    opt.textContent = titulo;
-    $('#grupoCombinados').append(opt);
     $('#dlgJuntar').close();
     S.conjunto = id;
     S.entrada = { ...ent, origem: 'combinação' };
     S.resultado = null;
-    $('#selConjunto').value = id;
     S.csv = res.texto;
     await carregarNoMotor(id, { texto: res.texto, fonte: ent.fonte, ficheiro: `${id}.csv` });
     mostrarVista('analise');
@@ -2092,18 +2237,47 @@ async function juntarConjuntos() {
 }
 
 function ligarEventos() {
-  $('#selConjunto').addEventListener('change', (e) => {
-    const ent = S.catalogo.find((x) => x.id === e.target.value);
-    if (ent && ent.texto) {
-      S.conjunto = ent.id;
-      S.entrada = { ...ent };
-      S.resultado = null;
-      carregarNoMotor(ent.id, { texto: ent.texto, fonte: ent.fonte, ficheiro: ent.ficheiroBase });
-    } else escolherConjunto(e.target.value);
+  $('#btCatalogo').addEventListener('click', () => abrirCatalogo());
+  // Escrever com o botão em foco abre o catálogo já com a pesquisa começada.
+  $('#btCatalogo').addEventListener('keydown', (e) => {
+    if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); abrirCatalogo({ consulta: e.key }); }
   });
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    const escrita = t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+    if (e.key === '/' && !escrita && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) { e.preventDefault(); abrirCatalogo(); }
+  });
+  $('#inCatalogo').addEventListener('input', (e) => { CAT.consulta = e.target.value; CAT.classe = 'todas'; renderCatalogo(); });
+  $('#inCatalogo').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); const b = $('#catLista button'); if (b) b.focus(); }
+    else if (e.key === 'Enter') { e.preventDefault(); const b = $('#catLista .cat-abrir'); if (b) b.click(); }
+  });
+  $('#catClasses').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-classe]');
+    if (!b || b.disabled) return;
+    CAT.classe = b.dataset.classe;
+    renderCatalogo();
+    $('#catLista').scrollTop = 0;
+  });
+  $('#catLista').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-conjunto]');
+    if (b) escolherDoCatalogo(b.dataset.conjunto, b.dataset.variavel || null);
+  });
+  // Setas para percorrer a lista; para cima, a partir do primeiro, volta à pesquisa.
+  $('#catLista').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const bs = $$('#catLista button');
+    const k = bs.indexOf(document.activeElement);
+    if (k < 0) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && k === 0) $('#inCatalogo').focus();
+    else (bs[Math.max(0, Math.min(bs.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1)))]).focus();
+  });
+  $('#btFecharCatalogo').addEventListener('click', () => $('#dlgCatalogo').close());
+  $('#jMudar').addEventListener('click', () => abrirCatalogo({ modo: 'juntar' }));
   $('#inFicheiro').addEventListener('change', (e) => { carregarFicheiro(e.target.files[0]); e.target.value = ''; });
-  $('#btJuntar').addEventListener('click', abrirJuntar);
-  $('#jConjunto').addEventListener('change', (e) => escolherParte(e.target.value));
+  $('#inFicheiroCat').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { $('#dlgCatalogo').close(); carregarFicheiro(f); } });
+  $('#btJuntar').addEventListener('click', () => abrirCatalogo({ modo: 'juntar' }));
   $('#jVars').addEventListener('change', () => { $('#jOk').disabled = !$$('#jVars input:checked').length; });
   $('#jTodas').addEventListener('click', () => {
     const vis = $$('#jVars label').filter((l) => !l.hidden).map((l) => l.querySelector('input'));
