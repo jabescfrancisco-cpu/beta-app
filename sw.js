@@ -1,5 +1,5 @@
 /* Modo sem ligação do Beta no site público. Gerado por ferramentas/gerar_sw.py: não editar à mão. */
-const VERSAO = '0.9.0-b5c6c829c8';
+const VERSAO = '0.9.0-18a334a7e4';
 const CASCA = 'beta-casca-' + VERSAO;
 const PYTHON = 'beta-python-0.29.5';
 const FICHEIROS = [
@@ -79,17 +79,25 @@ const CDN_PY = 'https://cdn.jsdelivr.net/pyodide/v0.29.5/full/';
 const LOCAL_PY = new URL('pyodide/', self.registration.scope).href;
 const ePython = (url) => url.startsWith(CDN_PY) || url.startsWith(LOCAL_PY);
 
-self.addEventListener('install', (e) => {
-  e.waitUntil((async () => {
-    const c = await caches.open(CASCA);
-    await Promise.all(['./', ...FICHEIROS].map(async (f) => {
+// Guarda os ficheiros do site que ainda não estão guardados (seis pedidos de cada vez). Corre na instalação e
+// sempre que o motor fica pronto, para completar uma instalação interrompida (por exemplo, sem rede a meio).
+async function encherCasca() {
+  const c = await caches.open(CASCA);
+  const faltam = [];
+  for (const f of ['./', ...FICHEIROS]) if (!(await c.match(f, { ignoreVary: true }))) faltam.push(f);
+  for (let i = 0; i < faltam.length; i += 6) {
+    await Promise.all(faltam.slice(i, i + 6).map(async (f) => {
       try {
         const r = await fetch(new Request(f, { cache: 'reload' }));
         if (r.ok) await c.put(f, r);
-      } catch (err) { /* sem ligação: fica para a próxima visita */ }
+      } catch (err) { /* sem ligação: fica para a próxima vez */ }
     }));
-    await self.skipWaiting();
-  })());
+  }
+  return (await c.keys()).length;
+}
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(encherCasca().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -131,7 +139,8 @@ self.addEventListener('fetch', (e) => {
   if (new URL(req.url).origin === self.location.origin) e.respondWith(primeiroRede(req));
 });
 
-// Quando o motor fica pronto, a página envia os endereços dos ficheiros do Python que usou.
+// Quando o motor fica pronto, a página envia os endereços dos ficheiros do Python que usou; aproveita-se para
+// completar a cópia do site e, se a página ainda não estiver controlada, tomar conta dela.
 self.addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.tipo !== 'guardar' || !Array.isArray(m.urls)) return;
@@ -145,7 +154,9 @@ self.addEventListener('message', (e) => {
         if (r.ok) { await c.put(u, r); novos += 1; }
       } catch (err) { /* sem ligação */ }
     }
+    const casca = await encherCasca();
+    await self.clients.claim();
     const total = (await c.keys()).length;
-    if (e.source) e.source.postMessage({ tipo: 'guardado', novos, total });
+    if (e.source) e.source.postMessage({ tipo: 'guardado', novos, total, casca, ficheiros: FICHEIROS.length + 1 });
   })());
 });
