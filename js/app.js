@@ -2,7 +2,8 @@
 import { CONFIG } from './config.js';
 import { esc, fmtNum, fmtP, fmtInt, fmtCel, casasPara, hora, arred } from './formato.js';
 import { desenhar, figuraHtml, sparkline } from './charts.js';
-import { livroExcel, folhaDoGrafico, folhaDosQuadros, folhaResumo } from './xlsx.js';
+import { livroExcel, folhaDoGrafico, folhaDosQuadros, folhaResumo, zipFicheiros } from './xlsx.js';
+import { lerXlsx, tabelaDaFolha, tabelaParaCsv } from './lerxlsx.js';
 import { criarDashboard } from './dashboard.js';
 import { IA, detectarIA, perguntarIA, textoParaHtml } from './ai.js';
 import { PEDIDOS, FERRAMENTAS } from './copiloto-regras.js';
@@ -15,7 +16,8 @@ const S = {
   catalogo: [], conjunto: null, entrada: null, csv: null, resumo: null, resumoIA: null,
   metodo: 'explorar', sel: {}, amostra: { inicio: '', fim: '' }, resultado: null, mostrado: null, historico: [],
   modo: 'aprender', detalhe: false, conversa: [], controlador: null, aPedir: false,
-  motorPronto: false, motorFalhou: false, downloads: undefined, carregados: 0, combinados: 0, juntar: null, juntarId: null, marcar: null, estudos: [], filtro: '',
+  motorPronto: false, motorFalhou: false, downloads: undefined, carregados: 0, combinados: 0, convertidos: 0, juntar: null, juntarId: null, marcar: null, estudos: [], filtro: '',
+  operacoes: {}, restaurar: null,
   rel: { titulo: '', autor: '', instituicao: '', objectivo: '', figuras: true, detalhe: false, estudos: true, fora: new Set(), aGerar: false, feito: null },
 };
 
@@ -46,28 +48,47 @@ const METODOS = {
     ajuda: 'Testa a cointegração entre séries não estacionárias (Johansen) e, se houver uma relação de longo prazo, estima o modelo vectorial de correcção do erro: o equilíbrio, a velocidade de ajustamento e a dinâmica de curto prazo.' },
   arch: { nome: 'ARCH/GARCH', fn: 'arch', accao: 'Estimar', manual: 'arch-garch',
     ajuda: 'Modela a volatilidade: a variância muda no tempo em função dos choques passados. Aplica-se a rendimentos e taxas de variação de preços, câmbios ou índices, de preferência em dados mensais ou de maior frequência.' },
+  painel: { nome: 'Dados em painel', fn: 'painel', accao: 'Estimar', manual: 'dados-em-painel',
+    ajuda: 'Para várias unidades observadas em vários períodos, como as províncias ao longo dos anos. Compara o MQO agrupado com os modelos de efeitos fixos e de efeitos aleatórios e escolhe entre eles pelos testes F, LM de Breusch e Pagan e de Hausman.' },
+  ardl: { nome: 'ARDL e NARDL', fn: 'ardl', accao: 'Testar e estimar', manual: 'ardl-nardl',
+    ajuda: 'Testa se há uma relação de longo prazo entre séries estacionárias ou integradas de ordem 1, pelo teste dos limites de Pesaran, Shin e Smith, e estima os efeitos de longo e de curto prazo e a velocidade de ajustamento. A versão não linear (NARDL) separa o efeito das subidas e o das descidas de uma variável.' },
+  quebras: { nome: 'Quebras estruturais', fn: 'quebras', accao: 'Procurar quebras', manual: 'quebras-estruturais',
+    ajuda: 'Procura mudanças duradouras no nível de uma série ou no efeito das explicativas: o teste de Chow numa data escolhida, o sup-F para uma data desconhecida, a CUSUM e as datas de várias quebras pelo método de Bai e Perron.' },
+  ciclo: { nome: 'Ciclo e hiato', fn: 'ciclo', accao: 'Calcular', manual: 'filtro-hp-hiato',
+    ajuda: 'Separa a série numa tendência e num ciclo, pelo filtro de Hodrick e Prescott e pelo de Hamilton. Aplicado ao PIB real, dá o produto potencial e o hiato do produto.' },
+  acp: { nome: 'Componentes principais', fn: 'acp', accao: 'Analisar', manual: 'componentes-agrupamentos',
+    ajuda: 'Resume várias variáveis correlacionadas em poucos índices independentes, as componentes, e mostra que variáveis pesam em cada um. Serve para construir índices compostos e para ver a estrutura de um conjunto de indicadores.' },
+  agrupamentos: { nome: 'Agrupamentos', fn: 'agrupamentos', accao: 'Agrupar', manual: 'componentes-agrupamentos',
+    ajuda: 'Junta as observações parecidas em grupos pelo algoritmo das k-médias, com as variáveis padronizadas, e escolhe o número de grupos pela silhueta. Por exemplo, uma tipologia das províncias ou dos municípios.' },
   relatorio: { nome: 'Relatório', fn: null, accao: 'Gerar o relatório em Word', manual: null,
     ajuda: 'Junta as análises desta sessão num documento Word com introdução, aspectos metodológicos, estudos comparativos, apresentação e discussão dos resultados à luz desses estudos e bibliografia, com todas as tabelas e figuras em anexo no formato da APA (7.ª edição).' },
 };
 const SECOES = [
-  { id: 'dados', nome: 'Análise de dados', metodos: ['explorar', 'inferencia'] },
+  { id: 'dados', nome: 'Análise de dados', metodos: ['explorar', 'inferencia', 'acp', 'agrupamentos', 'ciclo'] },
   { id: 'dashboard', nome: 'Dashboards', metodos: ['dashboard'] },
   { id: 'previsao', nome: 'Previsão', metodos: ['medias_moveis', 'alisamento', 'arima', 'comparar'] },
-  { id: 'modelos', nome: 'Modelos econométricos', metodos: ['mqo', 'binario', 'raiz', 'var', 'vec', 'arch'] },
+  { id: 'modelos', nome: 'Modelos econométricos', metodos: ['mqo', 'painel', 'binario', 'raiz', 'quebras', 'ardl', 'var', 'vec', 'arch'] },
   { id: 'relatorio', nome: 'Relatório', metodos: ['relatorio'] },
 ];
 const SECAO_DE = Object.fromEntries(SECOES.flatMap((x) => x.metodos.map((m) => [m, x.id])));
 const TIPO_METODO = { descrever: 'explorar', inferencia: 'inferencia', mqo: 'mqo', raiz: 'raiz', arima: 'arima', var: 'var',
-  medias_moveis: 'medias_moveis', alisamento: 'alisamento', comparar: 'comparar', vec: 'vec', arch: 'arch', binario: 'binario' };
+  medias_moveis: 'medias_moveis', alisamento: 'alisamento', comparar: 'comparar', vec: 'vec', arch: 'arch', binario: 'binario',
+  painel: 'painel', ardl: 'ardl', quebras: 'quebras', ciclo: 'ciclo', acp: 'acp', agrupamentos: 'agrupamentos' };
 const NOME_TIPO = { descrever: 'Estatística descritiva', inferencia: 'Inferência estatística', mqo: 'Regressão linear', raiz: 'Raiz unitária',
   arima: 'Previsão', var: 'Séries temporais multivariadas', medias_moveis: 'Previsão', alisamento: 'Previsão', comparar: 'Previsão',
-  vec: 'Cointegração', arch: 'Volatilidade', binario: 'Escolha binária' };
+  vec: 'Cointegração', arch: 'Volatilidade', binario: 'Escolha binária', painel: 'Dados em painel', ardl: 'Cointegração (ARDL)',
+  quebras: 'Quebras estruturais', ciclo: 'Ciclo e tendência', acp: 'Componentes principais', agrupamentos: 'Agrupamentos' };
 const TRANSF = [
   ['nivel', 'Nível'], ['log', 'Logaritmo (ln)'], ['dlog', 'Crescimento (Δln × 100)'], ['pct', 'Variação (%)'],
   ['homologa', 'Variação homóloga (%)'], ['diff', 'Diferença (Δ)'], ['diff2', 'Segunda diferença (Δ²)'],
   ['lag:1', 'Desfasada (t−1)'], ['lag:2', 'Desfasada (t−2)'], ['quadrado', 'Quadrado (x²)'], ['raiz', 'Raiz quadrada (√x)'],
   ['inverso', 'Inverso (1/x)'], ['padronizar', 'Padronizada (z)'], ['indice', 'Índice (1.ª observação = 100)'],
-  ['hp_ciclo', 'Ciclo (filtro HP)'], ['hp_tendencia', 'Tendência (filtro HP)'], ['mm:3', 'Média móvel de 3 períodos'],
+  ['hp_ciclo', 'Ciclo (filtro HP)'], ['hp_tendencia', 'Tendência (filtro HP)'], ['hiato', 'Hiato face à tendência (HP, %)'], ['mm:3', 'Média móvel de 3 períodos'],
+];
+// Tratamento de séries: só no formulário «Criar variáveis», porque pedem um período base ou um deflator.
+const TRATAMENTOS = [
+  ['sa', 'Dessazonalizada (STL)'], ['interp', 'Valores em falta preenchidos (interpolação)'],
+  ['indice_base', 'Índice com um ano base (= 100)'], ['real', 'Deflacionada (a preços constantes)'],
 ];
 const DESCR_TRANSF = {
   log: 'Logaritmo de', dlog: 'Crescimento logarítmico (%) de', pct: 'Variação (%) de', homologa: 'Variação homóloga (%) de',
@@ -88,6 +109,7 @@ const TESTES = {
     ajuda: 'Qui-quadrado de Pearson sobre a tabela de contingência, com o V de Cramér.' },
 };
 const NOMES_TEMPO = ['ano', 'year', 'data', 'date', 'periodo', 'trimestre', 'quarter', 'mes', 'month', 't', 'tempo'];
+const PERIODOS_ANO = { anual: 1, trimestral: 4, mensal: 12 };
 
 // ------------------------------------------------------------------ motor
 const Motor = {
@@ -116,7 +138,7 @@ const Motor = {
         const m = ev.data || {};
         if (m.tipo === 'progresso') estadoMotor('a-carregar', m.texto, m.pct);
         else if (m.tipo === 'aviso') console.warn('[motor]', m.texto);
-        else if (m.tipo === 'pronto') { S.motorPronto = true; S.motorFalhou = false; estadoMotor('pronto'); resolver(m.versao); }
+        else if (m.tipo === 'pronto') { S.motorPronto = true; S.motorFalhou = false; estadoMotor('pronto'); guardarPythonSemLigacao(m.recursos); resolver(m.versao); }
         else if (m.tipo === 'falha') { S.motorFalhou = true; estadoMotor('falha', m.erro); rejeitar(new Error(m.erro)); }
         else if (m.tipo === 'resposta') {
           const p = this.pendentes.get(m.id);
@@ -143,6 +165,35 @@ const Motor = {
     S.motorPronto = false;
   },
 };
+
+// ------------------------------------------------- modo sem ligação (só no site público)
+// Na pré-visualização em claude.ai, ou dentro de outra página, não há service worker.
+const SW = { activo: false };
+function registarModoSemLigacao() {
+  if (!('serviceWorker' in navigator)) return;
+  const h = location.hostname;
+  let dentro = true;
+  try { dentro = window.top !== window; } catch { dentro = true; }
+  if (dentro || window.claude || /(^|\.)(claude\.ai|claude\.com|claudeusercontent\.com|claude\.site)$/.test(h)) return;
+  if (!(location.protocol === 'https:' || h === 'localhost' || h === '127.0.0.1')) return;
+  SW.activo = true;
+  navigator.serviceWorker.register('sw.js').catch(() => { SW.activo = false; });
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const m = e.data || {};
+    if (m.tipo !== 'guardado' || !m.novos) return;
+    let visto = false;
+    try { visto = localStorage.getItem('dk-beta-sem-ligacao') === '1'; localStorage.setItem('dk-beta-sem-ligacao', '1'); } catch { visto = false; }
+    if (!visto) aviso('O Beta passa a funcionar sem ligação à Internet neste navegador: a aplicação, os dados e o motor ficaram guardados.');
+  });
+}
+
+async function guardarPythonSemLigacao(urls) {
+  if (!SW.activo || !Array.isArray(urls) || !urls.length) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    (reg.active || navigator.serviceWorker.controller)?.postMessage({ tipo: 'guardar', urls });
+  } catch { /* sem service worker */ }
+}
 
 function estadoMotor(estado, texto, pct) {
   const el = $('#estadoMotor');
@@ -297,6 +348,12 @@ function rotuloVariavel(nome) {
     if (o.tipo === 'sazonal') return 'Variável binária sazonal';
     const base = (S.entrada && S.entrada.variaveis && S.entrada.variaveis[o.de]) || o.de;
     const { nome: bn, unidade: bu } = partirRotulo(base);
+    const un = bu ? ` (${bu})` : '';
+    if (o.tipo === 'sa') return `«${bn || o.de}», dessazonalizada${un}`;
+    if (o.tipo === 'interp') return `«${bn || o.de}», com valores em falta preenchidos${un}`;
+    if (o.tipo === 'indice_base') return `Índice de «${bn || o.de}» (${o.base} = 100)`;
+    if (o.tipo === 'real') return `«${bn || o.de}», a preços ${o.base ? `de ${o.base}` : 'constantes'}${un}`;
+    if (o.tipo === 'hiato') return `Hiato de «${bn || o.de}» face à tendência (%)`;
     const extra = o.tipo === 'lag' ? ` (${o.lag} período${o.lag > 1 ? 's' : ''})` : o.tipo === 'mm' ? ` (${o.lag} períodos)` : '';
     // A unidade só se mantém nas transformações que não a mudam (desfasamentos, médias móveis, diferenças, filtro HP).
     const mesma = ['lag', 'mm', 'diff', 'diff2', 'hp_tendencia', 'hp_ciclo'].includes(o.tipo) && bu ? ` (${bu})` : '';
@@ -310,7 +367,8 @@ function variaveisTexto(maximo = 25) {
 }
 
 // Métodos que pedem uma série ordenada no tempo; ficam indisponíveis num corte transversal ou num painel.
-const SO_TEMPO = new Set(['raiz', 'arima', 'var', 'medias_moveis', 'alisamento', 'comparar', 'vec', 'arch']);
+const SO_TEMPO = new Set(['raiz', 'arima', 'var', 'medias_moveis', 'alisamento', 'comparar', 'vec', 'arch', 'ardl', 'quebras', 'ciclo']);
+const semPainel = () => !!(S.resumo && S.resumo.estrutura !== 'painel');
 const semTempo = () => !!(S.resumo && !S.resumo.local && !S.resumo.tempo);
 
 function estruturaTexto() {
@@ -322,6 +380,18 @@ function estruturaTexto() {
 }
 
 // ---------------------------------------------------------------- dados
+// Operações que mudam os dados de um conjunto (variáveis criadas, transformações, fonte): ficam registadas e repetem-se
+// sempre que o conjunto volta a ser carregado, ao regressar a ele ou ao abrir um projecto, para que nada se perca.
+async function alterar(fn, args) {
+  const id = S.conjunto;
+  const r = await Motor.chamar(fn, { nome: id, ...args });
+  const ops = S.operacoes[id] || (S.operacoes[id] = []);
+  const op = { fn, args };
+  const chave = JSON.stringify(op);
+  if (!ops.some((o) => JSON.stringify(o) === chave)) ops.push(op);
+  return r;
+}
+
 async function carregarCatalogo() {
   const r = await fetch('data/catalogo.json');
   S.catalogo = await r.json();
@@ -332,7 +402,64 @@ async function carregarCatalogo() {
 // nome de cada variável, e mostra as variáveis encontradas, que se abrem já marcadas para a análise.
 const MEUS_DADOS = 'Os meus dados';
 const CAT = { modo: 'abrir', classe: 'todas', consulta: '' };
-const classeDe = (e) => (['Conjuntos combinados', 'Ficheiros carregados'].includes(e.grupo) ? MEUS_DADOS : e.grupo || 'Outros');
+const CLASSE_CASOS = 'Casos prontos';
+// Perguntas da economia angolana prontas a correr com os dados do Beta: cada caso escolhe o conjunto, junta dados de outro
+// conjunto quando é preciso, cria as variáveis e corre o método, com uma introdução à pergunta por cima do resultado.
+const CASOS = [
+  { id: 'cambio-precos', titulo: 'A passagem do câmbio para os preços', metodo: 'ardl', conjunto: 'angola-painel-monetario-mensal',
+    pergunta: 'Quanto de uma depreciação do kwanza passa para os preços no consumidor, e a que ritmo?',
+    texto: 'Com os dados mensais do INE e do BNA desde 2014, o modelo ARDL testa se o índice de preços e o câmbio partilham uma relação de longo prazo e mede a elasticidade dos preços ao câmbio. Depois, marque o câmbio em «Separar subidas e descidas» para comparar o efeito das depreciações com o das apreciações.',
+    sel: { y: 'ipc', xs: ['cambio_kz_usd'], assimetricas: [], caso: '5', criterio: 'aic', max_lags: '', transf: { ipc: 'log', cambio_kz_usd: 'log' } } },
+  { id: 'phillips', titulo: 'A curva de Phillips com o hiato do produto', metodo: 'mqo', conjunto: 'ine-pib-trimestral-real',
+    juntar: { conjunto: 'angola-painel-monetario-mensal', variaveis: ['inflacao_homologa'], agregacao: 'media' },
+    criar: [{ fn: 'preparar', args: { pedidos: [{ variavel: 'vol_pib', transf: 'hiato' }, { variavel: 'inflacao_homologa', transf: 'lag:1' }] } }],
+    pergunta: 'A inflação sobe quando a economia produz acima do potencial?',
+    texto: 'O caso junta ao PIB trimestral em volume a inflação homóloga do INE, em média de cada trimestre, e relaciona-a com o hiato do produto, medido pelo filtro de Hodrick e Prescott, e com a inflação do trimestre anterior. Na versão clássica da curva, o coeficiente do hiato é positivo.',
+    sel: { y: 'inflacao_homologa', xs: ['hiato_vol_pib', 'inflacao_homologa_l1'], constante: true, erros: 'HAC', transf: {} } },
+  { id: 'procura-moeda', titulo: 'A procura de moeda', metodo: 'ardl', conjunto: 'ine-pib-trimestral-real',
+    juntar: { conjunto: 'angola-painel-monetario-mensal', variaveis: ['m2', 'ipc', 'taxa_bna'], agregacao: 'media' },
+    criar: [{ fn: 'transformar', args: { variavel: 'm2', tipo: 'real', deflator: 'ipc', base: '2020' } }],
+    pergunta: 'Como responde a procura de moeda real ao rendimento e à taxa de juro?',
+    texto: 'O caso junta ao PIB trimestral em volume o M2, o índice de preços e a taxa básica do BNA, deflaciona o M2 a preços de 2020 e testa uma relação de longo prazo entre a moeda real, o PIB real e a taxa de juro. Na teoria, a procura de moeda sobe com o rendimento e desce com a taxa de juro.',
+    sel: { y: 'real_m2', xs: ['vol_pib', 'taxa_bna'], assimetricas: [], caso: '3', criterio: 'aic', max_lags: '', transf: { real_m2: 'log', vol_pib: 'log' } } },
+  { id: 'petroleo-crescimento', titulo: 'O petróleo e o crescimento', metodo: 'var', conjunto: 'angola-pib-trimestral',
+    pergunta: 'As variações do preço do petróleo antecipam o crescimento do PIB angolano?',
+    texto: 'Com dados trimestrais desde 2002, um VAR relaciona a variação homóloga do Brent com o crescimento real homólogo do PIB e testa a causalidade de Granger nos dois sentidos; as respostas a impulsos mostram o efeito de um choque no preço do petróleo ao longo do tempo.',
+    sel: { variaveis: ['brent', 'cresc_pib'], criterio: 'aic', max_lags: '', passos: 8, transf: { brent: 'homologa' } } },
+  { id: 'hiato-produto', titulo: 'O hiato do produto', metodo: 'ciclo', conjunto: 'ine-pib-trimestral-real',
+    pergunta: 'A economia angolana está a produzir acima ou abaixo do seu potencial?',
+    texto: 'Os filtros de Hodrick e Prescott e de Hamilton separam o PIB trimestral em volume numa tendência, o produto potencial, e num ciclo, o hiato do produto.',
+    sel: { variavel: 'vol_pib', metodo: 'ambos', lamb: '', log: 'auto', transf: {} } },
+  { id: 'quebra-crescimento', titulo: 'O crescimento mudou de patamar?', metodo: 'quebras', conjunto: 'angola-pib-trimestral',
+    pergunta: 'Quando mudou o ritmo médio de crescimento do PIB angolano, e quanto?',
+    texto: 'O sup-F, a CUSUM e o método de Bai e Perron procuram as datas em que o crescimento real homólogo do PIB trimestral mudou de nível médio.',
+    sel: { y: 'cresc_pib', xs: [], data: '', aparar: '0.15', max_quebras: '5', transf: {} } },
+  { id: 'provincias-estrutura', titulo: 'A estrutura produtiva das províncias', metodo: 'painel', conjunto: 'ine-pib-provincias-painel',
+    pergunta: 'As províncias que ganham peso na indústria e nos serviços nacionais ficam com um PIB per capita mais alto?',
+    texto: 'Com as 18 províncias de 2015 a 2025, um modelo de dados em painel com efeitos de tempo compara cada província consigo mesma ao longo do tempo e escolhe entre efeitos fixos e aleatórios pelos testes.',
+    sel: { y: 'pib_pc', xs: ['peso_industria_nacional', 'peso_servicos_nacional'], efeitos: 'auto', tempo: true, erros: 'cluster', transf: { pib_pc: 'log' } } },
+  { id: 'provincias-tipologia', titulo: 'Uma tipologia das províncias', metodo: 'agrupamentos', conjunto: 'ine-censo-2024-provincias',
+    pergunta: 'Que províncias se parecem na urbanização, na educação e no acesso a serviços?',
+    texto: 'Com cinco indicadores do Censo 2024, o algoritmo das k-médias junta as províncias parecidas e escolhe o número de grupos pela silhueta. Corra depois as Componentes principais com as mesmas variáveis para ver o índice que as resume.',
+    sel: { vars: ['pct_urbana', 'taxa_alfabetizacao', 'pct_electricidade_rede', 'pct_ensino_superior', 'pct_0_14'], k: 'auto', transf: {} } },
+];
+
+function itemCaso(c, termos) {
+  const ent = S.catalogo.find((e) => e.id === c.conjunto);
+  const meta = [METODOS[c.metodo].nome, ent ? ent.titulo : ''].filter(Boolean);
+  return `<li class="cat-item caso"><button type="button" class="cat-abrir" data-caso="${esc(c.id)}">
+    <span class="cat-titulo">${realcar(c.titulo, termos)}</span>
+    <span class="cat-pergunta">${realcar(c.pergunta, termos)}</span>
+    <span class="cat-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join(' ')}</span></button></li>`;
+}
+
+function pesquisarCasos(consulta) {
+  if (CAT.modo !== 'abrir') return [];
+  const termos = termosDe(consulta);
+  if (!termos.length) return CASOS;
+  return CASOS.filter((c) => { const t = semAcentos(`${c.titulo} ${c.pergunta} ${c.texto} ${METODOS[c.metodo].nome}`); return termos.every((x) => temTermo(t, x)); });
+}
+const classeDe = (e) => (['Conjuntos combinados', 'Ficheiros carregados', 'Conjuntos convertidos'].includes(e.grupo) ? MEUS_DADOS : e.grupo || 'Outros');
 const termosDe = (t) => semAcentos(t).split(/[^a-z0-9]+/).filter(Boolean);
 // Um termo corresponde se aparecer no texto, também sem o plural (juros, taxas, reservas).
 const temTermo = (texto, t) => texto.includes(t) || (t.length > 3 && t.endsWith('s') && texto.includes(t.slice(0, -1)));
@@ -391,7 +518,7 @@ function realcar(texto, termos) {
 function itemCatalogo({ e, vars }, termos) {
   const freq = e.frequencia ? e.frequencia[0].toUpperCase() + e.frequencia.slice(1) : '';
   const n = nVariaveis(e);
-  const meta = [fonteCurta(e), freq, n ? `${fmtInt(n)} ${n === 1 ? 'variável' : 'variáveis'}` : ''].filter(Boolean);
+  const meta = [fonteCurta(e), freq, n ? `${fmtInt(n)} ${n === 1 ? 'variável' : 'variáveis'}` : '', e.ultimo ? `último dado: ${e.ultimo}` : ''].filter(Boolean);
   const actual = e.id === S.conjunto && CAT.modo === 'abrir';
   const mostrar = vars.slice(0, 6);
   return `<li class="cat-item${actual ? ' actual' : ''}">
@@ -411,22 +538,36 @@ function renderCatalogo() {
   const achados = pesquisarCatalogo(CAT.consulta);
   const classes = [...new Set(S.catalogo.filter((e) => !(CAT.modo === 'juntar' && e.id === S.conjunto)).map(classeDe))];
   const conta = (c) => achados.filter((a) => c === 'todas' || classeDe(a.e) === c).length;
-  if (CAT.classe !== 'todas' && !classes.includes(CAT.classe)) CAT.classe = 'todas';
-  $('#catClasses').innerHTML = [['todas', 'Todos os dados'], ...classes.map((c) => [c, c])].map(([id, nome]) => {
-    const n = conta(id);
+  const casos = pesquisarCasos(CAT.consulta);
+  const comCasos = CAT.modo === 'abrir';
+  if (CAT.classe !== 'todas' && !classes.includes(CAT.classe) && !(comCasos && CAT.classe === CLASSE_CASOS)) CAT.classe = 'todas';
+  $('#catClasses').innerHTML = [['todas', 'Todos os dados'], ...(comCasos ? [[CLASSE_CASOS, CLASSE_CASOS]] : []), ...classes.map((c) => [c, c])].map(([id, nome]) => {
+    const n = id === CLASSE_CASOS ? casos.length : conta(id);
     return `<li><button type="button" data-classe="${esc(id)}" aria-pressed="${CAT.classe === id}"${n ? '' : ' disabled'}><span>${esc(nome)}</span><span class="n">${fmtInt(n)}</span></button></li>`;
   }).join('');
+  if (CAT.classe === CLASSE_CASOS) {
+    $('#catResumo').textContent = `${fmtInt(casos.length)} ${casos.length === 1 ? 'caso pronto' : 'casos prontos'}: escolha um e o Beta prepara os dados e corre a análise`;
+    $('#catLista').innerHTML = casos.length ? `<ul class="cat-itens">${casos.map((c) => itemCaso(c, termos)).join('')}</ul>`
+      : `<p class="cat-vazio">Nenhum caso pronto tem «${esc(CAT.consulta.trim())}».</p>`;
+    return;
+  }
   const visiveis = achados.filter((a) => CAT.classe === 'todas' || classeDe(a.e) === CAT.classe);
   const total = visiveis.length;
+  // Na pesquisa, os casos prontos que correspondem vêm depois dos conjuntos de dados (Enter continua a abrir o primeiro conjunto).
+  const casosPesquisa = termos.length && CAT.classe === 'todas' ? casos : [];
+  const q = CAT.consulta.trim();
   $('#catResumo').textContent = termos.length
-    ? (total ? `${fmtInt(total)} ${total === 1 ? 'conjunto contém' : 'conjuntos contêm'} «${CAT.consulta.trim()}»` : '')
+    ? (total ? `${fmtInt(total)} ${total === 1 ? 'conjunto contém' : 'conjuntos contêm'} «${q}»`
+      : casosPesquisa.length ? `Nenhum conjunto contém «${q}»; ${casosPesquisa.length === 1 ? 'um caso pronto corresponde' : `${fmtInt(casosPesquisa.length)} casos prontos correspondem`}` : '')
     : `${fmtInt(total)} ${total === 1 ? 'conjunto' : 'conjuntos'}${CAT.classe === 'todas' ? '' : ` em ${CAT.classe}`}`;
-  if (!total) {
-    $('#catLista').innerHTML = `<p class="cat-vazio">Nenhum conjunto tem «${esc(CAT.consulta.trim())}» no nome ou nas variáveis. Experimente outra palavra, como inflação, câmbio, crédito ou exportações, ou carregue o seu ficheiro CSV no painel de dados.</p>`;
+  if (!total && !casosPesquisa.length) {
+    $('#catLista').innerHTML = `<p class="cat-vazio">Nenhum conjunto tem «${esc(q)}» no nome ou nas variáveis. Experimente outra palavra, como inflação, câmbio, crédito ou exportações, ou carregue o seu ficheiro CSV no painel de dados.</p>`;
     return;
   }
   if (termos.length || CAT.classe !== 'todas') {
-    $('#catLista').innerHTML = `<ul class="cat-itens">${visiveis.map((a) => itemCatalogo(a, termos)).join('')}</ul>`;
+    const lista = total ? `<ul class="cat-itens">${visiveis.map((a) => itemCatalogo(a, termos)).join('')}</ul>` : '';
+    const grupoCasos = casosPesquisa.length ? `<h3 class="cat-grupo">${CLASSE_CASOS}</h3><ul class="cat-itens">${casosPesquisa.map((c) => itemCaso(c, termos)).join('')}</ul>` : '';
+    $('#catLista').innerHTML = grupoCasos ? `${total ? `<h3 class="cat-grupo">Conjuntos de dados</h3>${lista}` : ''}${grupoCasos}` : lista;
     return;
   }
   $('#catLista').innerHTML = classes.map((c) => {
@@ -572,7 +713,54 @@ function sugestoesPadrao() {
     vec: { ...vecInicial(series, vv, varv), deterministico: 'co', rank: '', criterio: 'aic', max_lags: '', passos: 8 },
     arch: archInicial(series),
     binario: { y, xs: xs.length ? xs : series.filter((v) => v !== y).slice(0, 1), modelo: 'logit', condicao: '>', valor: '', transf: {} },
+    painel: painelInicial(y, xs, series, m),
+    ardl: ardlInicial(series, vv, varv, y, xs, m),
+    quebras: { y: r.variavel, xs: [], data: '', aparar: '0.15', max_quebras: '5', transf: { ...r.transf } },
+    ciclo: cicloInicial(series),
+    acp: { vars: multiInicial(series, explorar), componentes: 'auto', transf: {} },
+    agrupamentos: { vars: multiInicial(series, explorar), k: 'auto', transf: {} },
   };
+}
+
+// Painel: a regressão sugerida, sem a coluna de tempo, que os efeitos de tempo tratam melhor.
+function painelInicial(y, xs, series, m) {
+  const t = S.resumo && S.resumo.painel ? S.resumo.painel.tempo : null;
+  const ok = xs.filter((x) => x !== t && x !== y);
+  return { y, xs: ok.length ? ok : series.filter((v) => v !== y && v !== t).slice(0, 1), efeitos: 'auto', tempo: false, erros: 'cluster',
+    transf: { ...(m.transf || {}) } };
+}
+
+// ARDL: a regressão sugerida, quando está em logaritmos (por exemplo, preços e câmbio); senão, as variáveis em nível do VEC.
+function ardlInicial(series, vv, varv, y, xs, m) {
+  const tr = m.transf || {};
+  if (y && xs.length && tr[y] === 'log') {
+    return { y, xs: xs.slice(0, 4), assimetricas: [], caso: '3', criterio: 'aic', max_lags: '', transf: { ...tr } };
+  }
+  const v = vecInicial(series, vv, varv);
+  if (v.variaveis.length >= 2 && Object.values(v.transf || {}).some((t) => t === 'log')) {
+    return { y: v.variaveis[0], xs: v.variaveis.slice(1, 5), assimetricas: [], caso: '3', criterio: 'aic', max_lags: '', transf: { ...v.transf } };
+  }
+  return { y, xs: (xs.length ? xs : series.filter((n) => n !== y).slice(0, 1)).slice(0, 4), assimetricas: [], caso: '3', criterio: 'aic', max_lags: '',
+    transf: { ...(m.transf || {}) } };
+}
+
+// Ciclo: o PIB real (em volume) quando existe; depois, qualquer PIB ou produto; por fim, a primeira série.
+function cicloInicial(series) {
+  const rot = (n) => `${n} ${rotuloVariavel(n)}`;
+  const ePib = (n) => /(^|[^a-z])pib|gdp|produto interno/i.test(rot(n)) && !/cresc|varia|taxa|_pct|homolog|peso|per capita|_pc\b|deflator|petrol|não petrol|nao_petrol/i.test(rot(n));
+  const real = series.find((n) => ePib(n) && /real|volume|constantes/i.test(rot(n)));
+  const pib = series.find((n) => n === 'pib') || series.find(ePib);
+  return { variavel: real || pib || series[0], metodo: 'ambos', lamb: '', log: 'auto', transf: {} };
+}
+
+// Componentes e agrupamentos: as variáveis sugeridas para a descritiva, completadas até seis.
+function multiInicial(series, explorar) {
+  const base = explorar.filter((v) => series.includes(v));
+  // completa de preferência com taxas e percentagens, comparáveis entre unidades; as contagens absolutas ficam para o fim
+  const absoluta = (v) => /popula|agregados|^n_|total|_abs/i.test(v);
+  const ordem = [...series.filter((v) => !absoluta(v)), ...series.filter(absoluta)];
+  for (const v of ordem) { if (base.length >= 6) break; if (!base.includes(v)) base.push(v); }
+  return base.slice(0, 6);
 }
 
 // VEC: variáveis em nível positivas e com tendência (candidatas a I(1)), em logaritmo; as taxas ficam de fora.
@@ -636,19 +824,39 @@ async function escolherConjunto(id) {
 
 async function carregarNoMotor(id, { texto, fonte, ficheiro }) {
   try {
-    const resumo = await Motor.chamar('carregar_csv', { nome: id, texto, fonte, ficheiro });
+    let resumo = await Motor.chamar('carregar_csv', { nome: id, texto, fonte, ficheiro });
+    if (S.conjunto !== id) return;
+    const ops = S.operacoes[id] || [];
+    let falhas = 0;
+    for (const op of ops) {
+      try { await Motor.chamar(op.fn, { nome: id, ...op.args }); } catch { falhas += 1; }
+    }
+    if (ops.length) resumo = await Motor.chamar('resumo', { nome: id });
     if (S.conjunto !== id) return;
     const e = S.entrada || {};
     // Rótulos, país, mudanças de série e dados preliminares: alimentam as leituras do motor.
     await Motor.chamar('definir_contexto', { nome: id, rotulos: e.variaveis || {}, pais: e.pais || null, quebra: e.quebra || null,
       preliminar: e.preliminar || null, titulo: e.titulo || null, unidade: e.unidade || null }).catch(() => null);
+    const rest = S.restaurar && S.restaurar.id === id ? S.restaurar : null;
+    S.restaurar = null;
     await aplicarResumo(resumo);
     sugestoesPadrao();
-    aplicarMarcacao();
+    if (rest) restaurarSelecao(rest); else aplicarMarcacao();
     renderListaVariaveis();
     renderSelecao();
     renderFormulario();
-    await executarMetodo('explorar', { variaveis: S.sel.explorar.vars }, { origem: 'arranque' });
+    $('#btGuardarProjecto').disabled = false;
+    const anterior = rest && S.historico.find((h) => h.conjunto === id);
+    if (anterior) {
+      S.resultado = anterior.resultado;
+      sincronizar(anterior.metodo, anterior.args);
+      mostrarResultado(anterior.resultado, true);
+    } else if (!S.semArranque) await executarMetodo('explorar', { variaveis: S.sel.explorar.vars }, { origem: 'arranque' });
+    if (rest) {
+      const n = S.historico.length;
+      aviso(`Projecto aberto: ${e.titulo || id}, com ${n === 1 ? '1 análise' : `${fmtInt(n)} análises`} no registo.`
+        + (falhas ? ` ${falhas === 1 ? 'Uma operação sobre os dados não pôde' : `${falhas} operações sobre os dados não puderam`} ser repetida${falhas === 1 ? '' : 's'}.` : ''));
+    } else if (falhas) aviso(`${falhas === 1 ? 'Uma variável criada antes não pôde' : `${falhas} variáveis criadas antes não puderam`} ser recriada${falhas === 1 ? '' : 's'}.`);
   } catch (e) {
     if (S.conjunto !== id) return;
     if (S.motorFalhou) mostrarFalhaMotor(e.message);
@@ -668,19 +876,115 @@ async function carregarFicheiro(ficheiro) {
     aviso(`O ficheiro tem ${fmtNum(ficheiro.size / 1048576, 1)} MB; o limite desta versão é de 5 MB.`, 'erro');
     return;
   }
+  const nome = ficheiro.name;
+  if (/\.xls$/i.test(nome)) {
+    aviso('Os livros .xls antigos não são lidos. Guarde o ficheiro como .xlsx ou .csv e volte a carregá-lo.', 'erro');
+    return;
+  }
+  if (/\.xls[xm]$/i.test(nome)) {
+    let tabelas;
+    try {
+      const folhas = await lerXlsx(await ficheiro.arrayBuffer());
+      tabelas = folhas.map((f) => ({ nome: f.nome, t: tabelaDaFolha(f) })).filter((x) => x.t);
+    } catch (err) { aviso(err.message || 'Não foi possível ler o livro Excel.', 'erro'); return; }
+    if (!tabelas.length) { aviso('Nenhuma folha do livro tem uma tabela com cabeçalho e pelo menos três linhas de dados.', 'erro'); return; }
+    const escolhida = tabelas.length === 1 ? tabelas[0] : await escolherFolha(tabelas, nome);
+    if (!escolhida) return;
+    const titulo = tabelas.length > 1 ? `${nome.replace(/\.xls[xm]$/i, '')}, folha «${escolhida.nome}»` : nome.replace(/\.xls[xm]$/i, '');
+    await carregarTexto(tabelaParaCsv(escolhida.t), { titulo, ficheiro: nome });
+    return;
+  }
   const buf = await ficheiro.arrayBuffer();
   let texto = new TextDecoder('utf-8').decode(buf);
   if (texto.includes('�')) texto = new TextDecoder('windows-1252').decode(buf);
+  await carregarTexto(texto, { titulo: nome, ficheiro: nome });
+}
+
+// Um conjunto vindo do utilizador (ficheiro CSV ou Excel, ou dados colados) entra em «Os meus dados» e abre-se.
+async function carregarTexto(texto, { titulo, ficheiro, fonte }) {
   S.carregados += 1;
   const id = `ficheiro-${S.carregados}`;
-  const fonte = `Ficheiro «${ficheiro.name}», fornecido pelo utilizador`;
+  fonte = fonte || `Ficheiro «${ficheiro}», fornecido pelo utilizador`;
   S.conjunto = id;
-  S.entrada = { id, titulo: ficheiro.name, fonte, origem: 'ficheiro', ficheiroBase: ficheiro.name, variaveis: {}, sugestoes: null, nota: null };
+  S.entrada = { id, titulo, fonte, origem: 'ficheiro', ficheiroBase: ficheiro, variaveis: {}, sugestoes: null, nota: null };
   S.resultado = null;
   S.catalogo.push({ ...S.entrada, ficheiro: null, grupo: 'Ficheiros carregados', texto });
-  if (!S.motorPronto) aviso('O ficheiro será lido assim que o motor estiver pronto.');
-  await carregarNoMotor(id, { texto, fonte, ficheiro: ficheiro.name });
+  if (!S.motorPronto) aviso('Os dados serão lidos assim que o motor estiver pronto.');
+  await carregarNoMotor(id, { texto, fonte, ficheiro });
   mostrarVista('analise');
+}
+
+// Livro com várias folhas: pergunta qual se quer analisar.
+function escolherFolha(tabelas, nome) {
+  return new Promise((resolver) => {
+    const dlg = $('#dlgFolha');
+    $('#folhaLivro').textContent = nome;
+    $('#listaFolhas').innerHTML = tabelas.map((x, i) => `<li><button type="button" class="cat-abrir" data-i="${i}">
+      <span class="cat-titulo">${esc(x.nome)}</span>
+      <span class="cat-meta"><span>${fmtInt(x.t.linhas.length)} linhas</span> <span>${fmtInt(x.t.colunas.length)} colunas</span> <span>${esc(x.t.colunas.slice(0, 4).join(', '))}${x.t.colunas.length > 4 ? '…' : ''}</span></span></button></li>`).join('');
+    let escolha = null;
+    const clique = (e) => { const b = e.target.closest('[data-i]'); if (b) { escolha = tabelas[Number(b.dataset.i)]; dlg.close(); } };
+    $('#listaFolhas').addEventListener('click', clique);
+    dlg.addEventListener('close', () => { $('#listaFolhas').removeEventListener('click', clique); resolver(escolha); }, { once: true });
+    dlg.showModal();
+  });
+}
+
+// ---------------------------------------------------------------- projectos
+// Um projecto guarda os dados do utilizador, as operações sobre os dados, as escolhas dos formulários, o registo das
+// análises (com os resultados) e os campos do relatório, num ficheiro que se volta a abrir aqui ou noutro computador.
+function projectoActual() {
+  const R = S.rel;
+  return {
+    formato: 'beta-projecto', versao: 1, app: CONFIG.versao, guardado: new Date().toISOString(),
+    activo: S.conjunto, titulo: S.entrada ? S.entrada.titulo : '',
+    conjuntos: S.catalogo.filter((e) => e.texto),
+    operacoes: S.operacoes, sel: S.sel, metodo: S.metodo, ultimo: S.ultimo || null, amostra: S.amostra,
+    historico: S.historico,
+    rel: { titulo: R.titulo, autor: R.autor, instituicao: R.instituicao, objectivo: R.objectivo, figuras: R.figuras, detalhe: R.detalhe, estudos: R.estudos, fora: [...R.fora] },
+  };
+}
+
+async function guardarProjecto(botao) {
+  if (!S.entrada) return;
+  const texto = JSON.stringify(projectoActual());
+  await descarregar({ nome: nomeFicheiro(`Projecto Beta - ${S.entrada.titulo}`, 'json'), dados: texto, mime: 'application/json', botao });
+}
+
+async function abrirProjecto(ficheiro) {
+  if (!ficheiro) return;
+  let p;
+  try { p = JSON.parse(await ficheiro.text()); } catch { p = null; }
+  if (!p || p.formato !== 'beta-projecto' || !p.activo) { aviso('Este ficheiro não é um projecto do Beta.', 'erro'); return; }
+  if (!S.motorPronto) { aviso('Espere que o motor fique pronto e volte a abrir o projecto.', 'erro'); return; }
+  // Os conjuntos do utilizador ganham um nome novo se já houver outro igual nesta sessão.
+  const mapa = {};
+  for (const c of p.conjuntos || []) {
+    if (!c || !c.id || !c.texto) continue;
+    let id = c.id;
+    while (S.catalogo.some((e) => e.id === id)) id = `${c.id}-${Math.random().toString(36).slice(2, 6)}`;
+    mapa[c.id] = id;
+    S.catalogo.push({ ...c, id });
+  }
+  const id = mapa[p.activo] || p.activo;
+  const ent = S.catalogo.find((e) => e.id === id);
+  if (!ent) { aviso('O conjunto de dados deste projecto não existe nesta versão do Beta.', 'erro'); return; }
+  S.historico = (Array.isArray(p.historico) ? p.historico : []).map((h) => ({ ...h, conjunto: mapa[h.conjunto] || h.conjunto }));
+  S.operacoes = { ...S.operacoes };
+  for (const [k, v] of Object.entries(p.operacoes || {})) if (Array.isArray(v)) S.operacoes[mapa[k] || k] = v;
+  const rel = p.rel || {};
+  Object.assign(S.rel, { titulo: rel.titulo || '', autor: rel.autor || '', instituicao: rel.instituicao || '', objectivo: rel.objectivo || '',
+    figuras: rel.figuras !== false, detalhe: !!rel.detalhe, estudos: rel.estudos !== false, fora: new Set(rel.fora || []), aGerar: false, feito: null });
+  if (p.amostra) S.amostra = { inicio: p.amostra.inicio || '', fim: p.amostra.fim || '' };
+  S.restaurar = { id, sel: p.sel || {}, metodo: p.metodo, ultimo: p.ultimo || null };
+  renderRegisto();
+  abrirConjunto(id);
+}
+
+function restaurarSelecao(rest) {
+  for (const [m, v] of Object.entries(rest.sel || {})) if (v && typeof v === 'object') S.sel[m] = { ...(S.sel[m] || {}), ...v };
+  if (rest.ultimo) S.ultimo = { ...(S.ultimo || {}), ...rest.ultimo };
+  if (rest.metodo && METODOS[rest.metodo]) S.metodo = rest.metodo;
 }
 
 function renderDados() {
@@ -716,7 +1020,16 @@ function renderDados() {
   const escolhida = fc.variavel.value;
   fc.variavel.innerHTML = series.map((c) => `<option${c.nome === escolhida ? ' selected' : ''}>${esc(c.nome)}</option>`).join('');
   const tipo = fc.tipo.value;
-  fc.tipo.innerHTML = opcoesTransf(tipo, false);
+  fc.tipo.innerHTML = opcoesCriar(tipo);
+  camposCriar();
+  const fv = $('#fConverter');
+  const freqAct = r.tempo ? r.frequencia : null;
+  fv.hidden = !['mensal', 'trimestral'].includes(freqAct);
+  if (!fv.hidden) {
+    const para = fv.para.value;
+    fv.para.innerHTML = (freqAct === 'mensal' ? [['trimestral', 'Trimestral'], ['anual', 'Anual']] : [['anual', 'Anual']])
+      .map(([v, t]) => `<option value="${v}"${v === para ? ' selected' : ''}>${t}</option>`).join('');
+  }
   const rot = r.rotulos || [];
   $('#blocoDummy').hidden = !rot.length;
   $('#btJuntar').disabled = !S.motorPronto || !!r.local;
@@ -785,6 +1098,43 @@ function opcoesTransf(atual, comNivel = true) {
   const freq = S.resumo && S.resumo.frequencia;
   return TRANSF.filter(([v]) => (comNivel || v !== 'nivel') && (v !== 'homologa' || freq === 'trimestral' || freq === 'mensal'))
     .map(([v, t]) => `<option value="${v}"${v === (atual || (comNivel ? 'nivel' : 'log')) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+}
+
+function opcoesCriar(atual) {
+  const r = S.resumo;
+  const trat = r && r.tempo ? TRATAMENTOS.filter(([v]) => v !== 'sa' || ['trimestral', 'mensal'].includes(r.frequencia)) : [];
+  const opt = ([v, t]) => `<option value="${v}"${v === atual ? ' selected' : ''}>${esc(t)}</option>`;
+  return `<optgroup label="Transformações">${opcoesTransf(TRATAMENTOS.some(([v]) => v === atual) ? '' : atual, false)}</optgroup>`
+    + (trat.length ? `<optgroup label="Tratamento de séries">${trat.map(opt).join('')}</optgroup>` : '');
+}
+
+// Campos extra do tratamento de séries: ano base (índice e deflação) e deflator.
+function camposCriar() {
+  const fc = $('#fCriar');
+  const tipo = fc.tipo.value;
+  const r = S.resumo;
+  const precisaBase = tipo === 'indice_base' || tipo === 'real';
+  $('#criarBase').hidden = !precisaBase;
+  $('#criarDeflator').hidden = tipo !== 'real';
+  if (precisaBase && r) {
+    const rot = r.rotulos || [];
+    const anos = [...new Set(rot.map((x) => String(x).slice(0, 4)).filter((a) => /^\d{4}$/.test(a)))];
+    const porAno = PERIODOS_ANO[r.frequencia] || 1;
+    const completos = anos.filter((a) => rot.filter((x) => String(x).startsWith(a)).length >= porAno);
+    const actual = fc.base.value;
+    const padrao = actual || (completos.length ? completos[completos.length - 1] : anos[anos.length - 1]);
+    const infra = porAno > 1;
+    fc.base.innerHTML = (tipo === 'real' ? `<option value=""${!actual ? ' selected' : ''}>Base do próprio índice</option>` : '')
+      + anos.map((a) => `<option value="${a}"${a === (tipo === 'real' ? actual : padrao) ? ' selected' : ''}>${a}${infra ? ' (média do ano)' : ''}</option>`).join('');
+  }
+  if (tipo === 'real' && r) {
+    const v = fc.variavel.value;
+    const candidatas = variaveisSeries().filter((c) => c.nome !== v);
+    const actual = fc.deflator.value;
+    const sugerida = candidatas.find((c) => /ipc|deflator|pre[cç]o|cpi|indice_precos/i.test(`${c.nome} ${rotuloVariavel(c.nome)}`));
+    const esc0 = actual && candidatas.some((c) => c.nome === actual) ? actual : sugerida ? sugerida.nome : (candidatas[0] || {}).nome;
+    fc.deflator.innerHTML = candidatas.map((c) => `<option value="${esc(c.nome)}"${c.nome === esc0 ? ' selected' : ''}>${esc(c.nome)}</option>`).join('');
+  }
 }
 
 function variaveisSeries() {
@@ -944,9 +1294,9 @@ function renderNavegacao() {
   pills.hidden = false;
   pills.setAttribute('aria-label', `Métodos: ${grupo.nome}`);
   pills.innerHTML = grupo.metodos.map((m) => {
-    const on = m === S.metodo, fora = indisp && SO_TEMPO.has(m);
+    const on = m === S.metodo, fora = indisp && SO_TEMPO.has(m), foraP = m === 'painel' && semPainel();
     return `<button type="button" role="tab" data-metodo="${m}" aria-controls="fMetodo" aria-selected="${on}" tabindex="${on ? 0 : -1}"`
-      + `${fora ? ' data-indisponivel title="Só para séries temporais"' : ''}>${esc(METODOS[m].nome)}</button>`;
+      + `${fora ? ' data-indisponivel title="Só para séries temporais"' : foraP ? ' data-indisponivel title="Só para dados em painel"' : ''}>${esc(METODOS[m].nome)}</button>`;
   }).join('');
   marcarCiclo();
 }
@@ -986,6 +1336,13 @@ function renderFormulario() {
       <div class="aviso-metodo" role="note"><p><strong>Este passo não se aplica a este conjunto.</strong> ${esc(METODOS[S.metodo].nome)} trabalha com séries
       ordenadas no tempo, e «${esc(S.entrada ? S.entrada.titulo : '')}» é ${esc(estruturaTexto())}. Use a Descritiva, a Inferência e a Regressão, ou escolha
       um conjunto com uma coluna de tempo (ano, trimestre ou mês).</p></div>`;
+    return;
+  }
+  if (S.metodo === 'painel' && semPainel()) {
+    f.innerHTML = `${cabecaMetodo(METODOS.painel)}
+      <div class="aviso-metodo" role="note"><p><strong>Este passo pede dados em painel.</strong> Os modelos de painel trabalham com várias unidades
+      observadas em vários períodos, e «${esc(S.entrada ? S.entrada.titulo : '')}» é ${esc(S.resumo.estrutura === 'temporal' ? 'uma série temporal' : estruturaTexto())}.
+      Escolha um conjunto em painel, como o PIB por província de 2015 a 2025, ou use a regressão linear.</p></div>`;
     return;
   }
   const m = METODOS[S.metodo], sel = S.sel;
@@ -1094,6 +1451,54 @@ function renderFormulario() {
       ${linhasTransf(s.xs, s.transf)}
       <div class="campos"><label>Modelo<select name="modelo">${[['logit', 'Logit (regressão logística)'], ['probit', 'Probit']]
         .map(([v, t]) => `<option value="${v}"${s.modelo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
+  } else if (S.metodo === 'painel') {
+    const s = sel.painel;
+    corpo = `${campoVar('Variável dependente', 'y', series, s.y, s.transf)}
+      <fieldset><legend>Variáveis explicativas</legend>${chips('xs', regress.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      ${linhasTransf(s.xs, s.transf)}
+      <div class="campos"><label>Modelo<select name="efeitos">${[['auto', 'Escolher pelos testes (recomendado)'], ['fixos', 'Efeitos fixos'], ['aleatorios', 'Efeitos aleatórios'], ['agrupado', 'MQO agrupado']]
+        .map(([v, t]) => `<option value="${v}"${s.efeitos === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Erros-padrão<select name="erros"><option value="cluster"${s.erros !== 'habituais' ? ' selected' : ''}>Agrupados por unidade</option>
+        <option value="habituais"${s.erros === 'habituais' ? ' selected' : ''}>Habituais</option></select></label></div>
+      <label class="caixa"><input type="checkbox" name="tempo"${s.tempo ? ' checked' : ''}> Incluir efeitos de tempo (um por período)</label>`;
+  } else if (S.metodo === 'ardl') {
+    const s = sel.ardl;
+    const marcadasA = s.xs.filter((x) => (s.assimetricas || []).includes(x));
+    corpo = `${campoVar('Variável dependente', 'y', series, s.y, s.transf)}
+      <fieldset><legend>Variáveis explicativas (até quatro)</legend>${chips('xs', series.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      ${linhasTransf(s.xs, s.transf)}
+      ${s.xs.length ? `<fieldset><legend>Separar subidas e descidas (NARDL)</legend>${chips('assim', s.xs.map((x) => ({ nome: x })), marcadasA)}
+        <p class="ajuda">As variáveis marcadas entram divididas nas subidas e nas descidas acumuladas, para testar se têm efeitos diferentes.</p></fieldset>` : ''}
+      <div class="campos"><label>Termos determinísticos<select name="caso"><option value="3"${String(s.caso) !== '5' ? ' selected' : ''}>Constante (caso III)</option>
+        <option value="5"${String(s.caso) === '5' ? ' selected' : ''}>Constante e tendência (caso V)</option></select></label>
+      <label>Critério para os desfasamentos<select name="criterio">${['aic', 'bic'].map((c) => `<option value="${c}"${s.criterio === c ? ' selected' : ''}>${c.toUpperCase()}</option>`).join('')}</select></label>
+      <label>Máximo de desfasamentos<input type="number" name="max_lags" min="1" max="8" value="${esc(s.max_lags)}" placeholder="automático" inputmode="numeric"></label></div>`;
+  } else if (S.metodo === 'quebras') {
+    const s = sel.quebras;
+    const rot = S.resumo.rotulos || [];
+    corpo = `${campoVar('Variável', 'y', series, s.y, s.transf)}
+      <fieldset><legend>Explicativas (opcional; sem elas, procuram-se mudanças no nível médio)</legend>${chips('xs', series.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      ${linhasTransf(s.xs, s.transf)}
+      <div class="campos"><label>Testar uma data (Chow)<select name="data"><option value="">Nenhuma</option>${rot.map((r) => `<option${r === s.data ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
+      <label>Parte aparada em cada ponta<select name="aparar">${[['0.1', '10%'], ['0.15', '15%'], ['0.2', '20%'], ['0.25', '25%']].map(([v, t]) => `<option value="${v}"${String(s.aparar) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Máximo de quebras<select name="max_quebras">${[1, 2, 3, 4, 5].map((k) => `<option${String(s.max_quebras) === String(k) ? ' selected' : ''}>${k}</option>`).join('')}</select></label></div>`;
+  } else if (S.metodo === 'ciclo') {
+    const s = sel.ciclo;
+    const lambdas = { anual: [['', '100 (habitual)'], ['6.25', '6,25 (Ravn e Uhlig)']], trimestral: [['', '1 600 (habitual)']],
+      mensal: [['', '14 400 (habitual)'], ['129600', '129 600 (Ravn e Uhlig)']] }[S.resumo.frequencia] || [['', 'Habitual para a frequência']];
+    corpo = `${campoVar('Série', 'variavel', series, s.variavel, s.transf)}
+      <div class="campos"><label>Filtros<select name="metodo">${[['ambos', 'Hodrick e Prescott e Hamilton'], ['hp', 'Só Hodrick e Prescott'], ['hamilton', 'Só Hamilton']]
+        .map(([v, t]) => `<option value="${v}"${s.metodo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>λ (suavização)<select name="lamb">${lambdas.map(([v, t]) => `<option value="${v}"${String(s.lamb) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Desvio medido em<select name="log">${[['auto', 'Escolha automática'], ['true', 'Percentagem (logaritmo)'], ['false', 'Unidade da série']]
+        .map(([v, t]) => `<option value="${v}"${String(s.log) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
+  } else if (S.metodo === 'acp' || S.metodo === 'agrupamentos') {
+    const s = sel[S.metodo];
+    const extra = S.metodo === 'acp'
+      ? `<label>Componentes a reter<select name="componentes"><option value="auto"${s.componentes === 'auto' ? ' selected' : ''}>Pelo critério de Kaiser</option>${[1, 2, 3, 4, 5, 6].map((k) => `<option${String(s.componentes) === String(k) ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`
+      : `<label>Número de grupos<select name="k"><option value="auto"${s.k === 'auto' ? ' selected' : ''}>Pela silhueta</option>${[2, 3, 4, 5, 6, 7, 8].map((k) => `<option${String(s.k) === String(k) ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
+    corpo = `<details class="escolha-vars" open><summary>Variáveis: <strong>${s.vars.length} de ${series.length}</strong> marcadas</summary>${chips('variaveis', series, s.vars)}</details>
+      ${linhasTransf(s.vars, s.transf)}<div class="campos">${extra}</div>`;
   }
   const pronto = S.motorPronto;
   f.innerHTML = `${cabecaMetodo(m)}${corpo}${campoAmostra()}
@@ -1172,6 +1577,26 @@ function lerFormulario(alvo) {
     sel.binario = { ...sel.binario, y, xs: ordenarPorClique(sel.binario.xs, marcados('xs')).filter((v) => v !== y), modelo: val('modelo'),
       transf: { ...sel.binario.transf, ...transf } };
     if (f.elements.condicao) { sel.binario.condicao = val('condicao'); sel.binario.valor = val('valor'); }
+  } else if (S.metodo === 'painel') {
+    const y = val('y');
+    sel.painel = { y, xs: ordenarPorClique(sel.painel.xs, marcados('xs')).filter((v) => v !== y), efeitos: val('efeitos'), erros: val('erros'),
+      tempo: f.elements.tempo.checked, transf: { ...sel.painel.transf, ...transf } };
+  } else if (S.metodo === 'ardl') {
+    const y = val('y');
+    const xs = ordenarPorClique(sel.ardl.xs, marcados('xs')).filter((v) => v !== y).slice(0, 4);
+    const assim = f.querySelector('input[name="assim"]') ? marcados('assim') : (sel.ardl.assimetricas || []);
+    sel.ardl = { y, xs, assimetricas: assim.filter((x) => xs.includes(x)), caso: val('caso'), criterio: val('criterio'), max_lags: val('max_lags'),
+      transf: { ...sel.ardl.transf, ...transf } };
+  } else if (S.metodo === 'quebras') {
+    const y = val('y');
+    sel.quebras = { y, xs: ordenarPorClique(sel.quebras.xs, marcados('xs')).filter((v) => v !== y).slice(0, 4), data: val('data'), aparar: val('aparar'),
+      max_quebras: val('max_quebras'), transf: { ...sel.quebras.transf, ...transf } };
+  } else if (S.metodo === 'ciclo') {
+    sel.ciclo = { variavel: val('variavel'), metodo: val('metodo'), lamb: val('lamb'), log: val('log'), transf: { ...sel.ciclo.transf, ...transf } };
+  } else if (S.metodo === 'acp' || S.metodo === 'agrupamentos') {
+    const s = sel[S.metodo];
+    sel[S.metodo] = { ...s, vars: ordenarPorClique(s.vars, marcados('variaveis')), transf: { ...s.transf, ...transf },
+      ...(f.elements.componentes ? { componentes: val('componentes') } : {}), ...(f.elements.k ? { k: val('k') } : {}) };
   }
   const redesenhar = alvo && (alvo.type === 'checkbox' || ['y', 'variavel', 'var_a', 'var_b', 'teste', 'grupo', 'automatico', 'metodo', 'modelo'].includes(alvo.name)
     || (alvo.classList && alvo.classList.contains('transf') && S.metodo === 'binario'));
@@ -1229,13 +1654,21 @@ function argumentos(metodo) {
     const v = String(s.valor ?? '').trim().replace(',', '.');
     return { y: s.y, xs: s.xs, modelo: s.modelo, condicao: s.condicao, valor: v === '' || !Number.isFinite(Number(v)) ? null : Number(v), ...am };
   }
+  if (metodo === 'painel') return { y: s.y, xs: s.xs, efeitos: s.efeitos || 'auto', tempo: !!s.tempo, erros: s.erros || 'cluster' };
+  if (metodo === 'ardl') return { y: s.y, xs: s.xs, assimetricas: (s.assimetricas || []).filter((x) => s.xs.includes(x)), caso: Number(s.caso) || 3,
+    criterio: s.criterio || 'aic', max_lags: s.max_lags === '' || s.max_lags == null ? null : inteiro(s.max_lags, null), ...am };
+  if (metodo === 'quebras') return { y: s.y, xs: s.xs || [], data: s.data || null, aparar: Number(s.aparar) || 0.15, max_quebras: inteiro(s.max_quebras, 5), ...am };
+  if (metodo === 'ciclo') return { variavel: s.variavel, metodo: s.metodo || 'ambos', lamb: s.lamb === '' || s.lamb == null ? null : Number(s.lamb),
+    log: s.log === 'true' ? true : s.log === 'false' ? false : null, ...am };
+  if (metodo === 'acp') return { variaveis: s.vars, componentes: s.componentes === 'auto' ? null : inteiro(s.componentes, null), ...am };
+  if (metodo === 'agrupamentos') return { variaveis: s.vars, k: s.k === 'auto' ? null : inteiro(s.k, null), ...am };
   return { variaveis: s.variaveis, criterio: s.criterio, max_lags: s.max_lags === '' ? null : inteiro(s.max_lags, null),
     passos: passos(), ...am };
 }
 
 function variaveisDe(metodo, a) {
-  if (metodo === 'explorar' || metodo === 'var' || metodo === 'vec') return [...a.variaveis];
-  if (metodo === 'mqo' || metodo === 'binario') return [a.y, ...a.xs];
+  if (['explorar', 'var', 'vec', 'acp', 'agrupamentos'].includes(metodo)) return [...a.variaveis];
+  if (['mqo', 'binario', 'painel', 'ardl', 'quebras'].includes(metodo)) return [a.y, ...(a.xs || [])];
   if (metodo === 'inferencia') return a.teste === 'quiquadrado' ? [] : [...(a.variavel ? [a.variavel] : []), ...(a.variaveis || [])];
   return [a.variavel];
 }
@@ -1247,6 +1680,7 @@ function substituir(a, mapa) {
   if (b.variavel) b.variavel = t(b.variavel);
   if (b.y) b.y = t(b.y);
   if (b.xs) b.xs = b.xs.map(t);
+  if (b.assimetricas) b.assimetricas = b.assimetricas.map(t);
   return b;
 }
 
@@ -1256,7 +1690,7 @@ async function prepararArgs(metodo, args) {
   const pedidos = [...new Set(variaveisDe(metodo, args))].filter((v) => transf[v] && transf[v] !== 'nivel')
     .map((v) => ({ variavel: v, transf: transf[v] }));
   if (!pedidos.length) return args;
-  const r = await Motor.chamar('preparar', { nome: S.conjunto, pedidos });
+  const r = await alterar('preparar', { pedidos });
   await aplicarResumo(r);
   return substituir(args, Object.fromEntries(pedidos.map((p, i) => [p.variavel, r.nomes[i]])));
 }
@@ -1285,6 +1719,14 @@ function sincronizar(metodo, a) {
   if (metodo === 'arch') s.arch = { variavel: a.variavel, modelo: a.modelo || 'garch', q: a.q ?? 1, distribuicao: a.distribuicao || 'normal', media: a.media || 'constante',
     passos: a.passos ?? 10, transf: {} };
   if (metodo === 'binario') s.binario = { y: a.y, xs: [...a.xs], modelo: a.modelo || 'logit', condicao: a.condicao || '>', valor: a.valor ?? '', transf: {} };
+  if (metodo === 'painel') s.painel = { y: a.y, xs: [...a.xs], efeitos: a.efeitos || 'auto', tempo: !!a.tempo, erros: a.erros || 'cluster', transf: {} };
+  if (metodo === 'ardl') s.ardl = { y: a.y, xs: [...a.xs], assimetricas: [...(a.assimetricas || [])], caso: String(a.caso || 3), criterio: a.criterio || 'aic',
+    max_lags: a.max_lags ?? '', transf: {} };
+  if (metodo === 'quebras') s.quebras = { y: a.y, xs: [...(a.xs || [])], data: a.data || '', aparar: String(a.aparar ?? '0.15'), max_quebras: String(a.max_quebras ?? 5), transf: {} };
+  if (metodo === 'ciclo') s.ciclo = { variavel: a.variavel, metodo: a.metodo || 'ambos', lamb: a.lamb == null ? '' : String(a.lamb),
+    log: a.log == null ? 'auto' : String(a.log), transf: {} };
+  if (metodo === 'acp') s.acp = { vars: [...a.variaveis], componentes: a.componentes == null ? 'auto' : String(a.componentes), transf: {} };
+  if (metodo === 'agrupamentos') s.agrupamentos = { vars: [...a.variaveis], k: a.k == null ? 'auto' : String(a.k), transf: {} };
   S.amostra = a.amostra ? { inicio: a.amostra.inicio || '', fim: a.amostra.fim || '' } : { inicio: '', fim: '' };
   renderFormulario();
 }
@@ -1298,7 +1740,7 @@ async function executarMetodo(metodo, args, { origem = 'utilizador', nota = '' }
   marca.textContent = 'A calcular…';
   area.prepend(marca);
   try {
-    const manual = origem === 'utilizador' || origem === 'correccao';
+    const manual = origem === 'utilizador' || origem === 'correccao' || origem === 'caso';
     const a = manual ? await prepararArgs(metodo, args) : args;
     const r = await Motor.chamar(METODOS[metodo].fn, { nome: S.conjunto, ...a });
     S.resultado = r;
@@ -1331,6 +1773,14 @@ function linhaEspec(r) {
     case 'binario': return `${e.y}${e.evento ? ` ${e.evento.op} ${fmtNum(e.evento.valor)}` : ''} = f(${(e.xs || []).join(', ')}) · ${e.modelo === 'probit' ? 'probit' : 'logit'} · ${e.eventos} eventos${am}${n}`;
     case 'inferencia': return `${TESTES[e.teste] ? TESTES[e.teste].nome : e.teste} · nível de significância ${String((e.alfa || 0.05) * 100).replace('.', ',')}%${e.alternativa && e.alternativa !== 'bilateral' ? ` · alternativa unilateral (${e.alternativa})` : ''}${am}`;
     case 'descrever': return `${(e.variaveis || []).join(', ')}${am}`;
+    case 'painel': return `${e.y} = f(${(e.xs || []).join(', ')}) · ${({ fixos: 'efeitos fixos', aleatorios: 'efeitos aleatórios', agrupado: 'MQO agrupado' })[e.efeitos] || e.efeitos}`
+      + `${e.pedido === 'auto' ? ' (pelos testes)' : ''}${e.tempo ? ' · efeitos de tempo' : ''} · erros-padrão ${e.erros === 'cluster' ? 'agrupados por unidade' : 'habituais'}`
+      + ` · ${e.unidades} unidades, ${e.inicio} a ${e.fim}${n}`;
+    case 'ardl': return `${e.y} = f(${(e.xs || []).join(', ')})${(e.assimetricas || []).length ? ` · subidas e descidas de ${e.assimetricas.join(', ')}` : ''} · ${e.ordem} pelo ${String(e.criterio || '').toUpperCase()} · caso ${e.caso === 5 ? 'V' : 'III'}${am}${n}`;
+    case 'quebras': return `${e.y}${(e.xs || []).length ? ` = f(${e.xs.join(', ')})` : ' (nível médio)'} · até ${e.max_quebras} quebras, ${Math.round((e.aparar || 0.15) * 100)}% aparado em cada ponta${e.data ? ` · Chow em ${e.data}` : ''}${am}${n}`;
+    case 'ciclo': return `${e.variavel} · filtro${e.metodo === 'ambos' ? 's de Hodrick e Prescott e de Hamilton' : e.metodo === 'hamilton' ? ' de Hamilton' : ' de Hodrick e Prescott'} · λ = ${Number.isInteger(e.lambda) ? fmtInt(e.lambda) : fmtNum(e.lambda)}${e.log ? ' · em logaritmo' : ''}${am}${n}`;
+    case 'acp': return `${(e.variaveis || []).join(', ')} · ${e.retidas} ${e.retidas === 1 ? 'componente retida' : 'componentes retidas'}${am}${n}`;
+    case 'agrupamentos': return `${(e.variaveis || []).join(', ')} · ${e.k} grupos${e.automatico ? ' (pela silhueta)' : ''}${am}${n}`;
     default: return '';
   }
 }
@@ -1388,7 +1838,7 @@ function htmlSecao(s, i, fonte) {
       <pre class="saida">${esc(s.texto)}</pre>${s.nota ? `<p class="q-notas">${esc(s.nota)}</p>` : ''}</section>`;
   }
   if (s.tipo === 'nota') return `<section class="det-sec nota-det"><h4 class="det-sub">${esc(s.titulo)}</h4>${(s.paragrafos || []).map((p) => `<p>${esc(p)}</p>`).join('')}</section>`;
-  if (s.tipo === 'grafico' && s.grafico) return figuraHtml(s.grafico, `d${i}`);
+  if (s.tipo === 'grafico' && s.grafico) return figuraHtml(s.grafico, `d${i}`, false, true);
   return '';
 }
 
@@ -1469,14 +1919,15 @@ function htmlResultado(r, novo = false) {
   const idx = (g) => r.graficos.indexOf(g);
   return `<article class="cartao-res${novo ? ' novo' : ''}" data-tipo="${esc(r.tipo)}">
     <header class="res-topo"><div><h2>${esc(r.titulo)}</h2>${espec ? `<p class="res-espec">${espec.split(' · ').map((x) => `<span>${esc(x)}</span>`).join(' ')}</p>` : ''}</div>
-      <div class="res-accoes">${vista}${(r.graficos || []).length ? '<button type="button" class="secundario" data-acao="excel" title="Gráficos nativos do Excel, com os dados, para editar e personalizar">Gráficos em Excel</button>' : ''}${IA.provedor ? '<button type="button" class="secundario" data-acao="interpretar">Pedir ao assistente Beta</button>' : ''}</div></header>
+      <div class="res-accoes">${vista}${(r.graficos || []).length ? '<button type="button" class="secundario" data-acao="excel" title="Gráficos nativos do Excel, com os dados, para editar e personalizar">Gráficos em Excel</button>' : ''}${temQuadros(r) ? '<button type="button" class="secundario" data-acao="latex" title="Quadros no formato booktabs, para artigos e teses">Quadros em LaTeX</button>' : ''}${IA.provedor ? '<button type="button" class="secundario" data-acao="interpretar">Pedir ao assistente Beta</button>' : ''}</div></header>
+    ${htmlCaso(r)}
     ${metricas ? `<dl class="metricas">${metricas}</dl>` : ''}${avisos}
     ${L && L.sintese ? `<p class="sintese">${esc(L.sintese)}</p>` : ''}
     ${q0 ? htmlQuadro(q0, 0, fonte) : ''}
-    ${g0 ? figuraHtml(g0, 0) : ''}
+    ${g0 ? figuraHtml(g0, 0, false, true) : ''}
     ${L ? htmlLeitura(L) + htmlQualidade(L, r) : htmlDiagnosticos(r.diagnosticos)}
-    ${largas.map((g) => figuraHtml(g, idx(g))).join('')}
-    ${outras.length ? `<div class="figs-grade${outras.length > 1 ? ' duas' : ''}">${outras.map((g) => figuraHtml(g, idx(g))).join('')}</div>` : ''}
+    ${largas.map((g) => figuraHtml(g, idx(g), false, true)).join('')}
+    ${outras.length ? `<div class="figs-grade${outras.length > 1 ? ' duas' : ''}">${outras.map((g) => figuraHtml(g, idx(g), false, true)).join('')}</div>` : ''}
     ${qs.map((q, i) => htmlQuadro(q, i + 1, fonte)).join('')}
     ${htmlEstudos(escolhidos, temas)}
     ${S.detalhe ? htmlDetalhe(r, fonte) : temDetalhe ? `<button type="button" class="ver-detalhe" data-acao="vista" data-v="detalhe" data-rolar="1">Ver o detalhe estatístico: hipóteses, valores críticos, diagnósticos teste a teste, quadros completos e a saída do estimador</button>` : ''}
@@ -1486,6 +1937,9 @@ function htmlResultado(r, novo = false) {
       <p class="ajuda">O código lê o ficheiro obtido com «Descarregar CSV», no painel de dados, e recria as variáveis desta sessão.</p></details>` : ''}
   </article>`;
 }
+
+const temQuadros = (r) => (r.quadros || []).some((q) => q && q.linhas && q.linhas.length)
+  || (r.detalhe || []).some((x) => x && x.tipo === 'quadro' && x.quadro && (x.quadro.linhas || []).length);
 
 function specGrafico(r, id) {
   if (String(id).startsWith('d')) {
@@ -1525,7 +1979,7 @@ function registar(r, metodo, args, origem, nota = '') {
   marcarCiclo();
 }
 
-const ORIGEM = { copiloto: 'pedido pelo assistente Beta', arranque: 'análise inicial', correccao: 'correcção' };
+const ORIGEM = { copiloto: 'pedido pelo assistente Beta', arranque: 'análise inicial', correccao: 'correcção', caso: 'caso pronto' };
 
 function marcarCiclo() {
   const feitos = new Set(S.historico.filter((h) => h.conjunto === S.conjunto).map((h) => h.metodo));
@@ -1579,7 +2033,9 @@ function variaveisSel(metodo) {
   if (!s) return [];
   if (metodo === 'explorar') return s.vars;
   if (metodo === 'var') return s.variaveis;
-  if (metodo === 'mqo') return [s.y, ...s.xs];
+  if (['mqo', 'binario', 'painel', 'ardl', 'quebras'].includes(metodo)) return [s.y, ...(s.xs || [])];
+  if (metodo === 'vec') return s.variaveis;
+  if (metodo === 'acp' || metodo === 'agrupamentos') return s.vars;
   if (metodo === 'inferencia') return [s.variavel, ...(s.variaveis || [])];
   return [s.variavel];
 }
@@ -1589,7 +2045,11 @@ function trocarNaSel(metodo, antiga, nova) {
   const t = (v) => (v === antiga ? nova : v);
   if (metodo === 'explorar') s.vars = [...new Set(s.vars.map(t))];
   else if (metodo === 'var') s.variaveis = [...new Set(s.variaveis.map(t))];
-  else if (metodo === 'mqo') { s.y = t(s.y); s.xs = [...new Set(s.xs.map(t))].filter((x) => x !== s.y); }
+  else if (['mqo', 'binario', 'painel', 'ardl', 'quebras'].includes(metodo)) {
+    s.y = t(s.y); s.xs = [...new Set((s.xs || []).map(t))].filter((x) => x !== s.y);
+    if (s.assimetricas) s.assimetricas = s.assimetricas.map(t);
+  } else if (metodo === 'vec') s.variaveis = [...new Set(s.variaveis.map(t))];
+  else if (metodo === 'acp' || metodo === 'agrupamentos') s.vars = [...new Set(s.vars.map(t))];
   else if (metodo === 'inferencia') { s.variavel = t(s.variavel); s.variaveis = (s.variaveis || []).map(t); }
   else s.variavel = t(s.variavel);
 }
@@ -1605,11 +2065,11 @@ async function aplicarAccao(accao) {
       S.amostra = { inicio: p.inicio || '', fim: p.fim || '' };
       correr = true;
     } else if (p.tipo === 'criar_dummy') {
-      const r = await Motor.chamar('criar_especial', { nome: S.conjunto, tipo: 'dummy', inicio: p.inicio, fim: p.fim });
+      const r = await alterar('criar_especial', { tipo: 'dummy', inicio: p.inicio, fim: p.fim });
       await aplicarResumo(r);
       criadas.$dummy = (r.criadas || [])[0];
     } else if (p.tipo === 'criar_transf') {
-      const r = await Motor.chamar('preparar', { nome: S.conjunto, pedidos: [{ variavel: p.variavel, transf: p.transf }] });
+      const r = await alterar('preparar', { pedidos: [{ variavel: p.variavel, transf: p.transf }] });
       await aplicarResumo(r);
       criadas.$criada = (r.nomes || [])[0];
     } else if (p.tipo === 'metodo') {
@@ -1703,7 +2163,9 @@ function formRelatorio() {
     </ol>
     ${feito}
     <p id="relEstado" class="ajuda" role="status" aria-live="polite">${R.aGerar ? 'A preparar o relatório…' : ''}</p>
-    <div class="linha-accoes"><button type="submit" class="primario"${!escolhidas.length || R.aGerar ? ' disabled' : ''}>${R.aGerar ? 'A gerar o relatório…' : esc(METODOS.relatorio.accao)}</button></div>`;
+    <div class="linha-accoes"><button type="submit" class="primario"${!escolhidas.length || R.aGerar ? ' disabled' : ''}>${R.aGerar ? 'A gerar o relatório…' : esc(METODOS.relatorio.accao)}</button>
+      <button type="button" class="secundario" data-acao="rel-pptx"${!escolhidas.length || R.aGerar ? ' disabled' : ''}>${R.aGerar === 'pptx' ? 'A preparar a apresentação…' : 'Apresentação em PowerPoint'}</button></div>
+    <p class="ajuda">A apresentação usa as mesmas análises, o título e o autor: uma capa, um diapositivo por análise, com os indicadores, a leitura e o gráfico principal, e uma nota final com a fonte dos dados.</p>`;
 }
 
 function lerRelatorio() {
@@ -1718,8 +2180,8 @@ function lerRelatorio() {
     const n = Number(i.value);
     if (i.checked) R.fora.delete(n); else R.fora.add(n);
   }
-  const b = $('button[type=submit]', f);
-  if (b && !R.aGerar) b.disabled = !analisesRelatorio().some((h) => !R.fora.has(h.n));
+  const nenhuma = !analisesRelatorio().some((h) => !R.fora.has(h.n));
+  if (!R.aGerar) for (const b of $$('button[type=submit], button[data-acao="rel-pptx"]', f)) b.disabled = nenhuma;
 }
 
 function rotulosConjunto() {
@@ -1757,6 +2219,105 @@ async function gerarRelatorioWord(botao) {
   } finally {
     R.aGerar = false;
     if (S.metodo === 'relatorio') renderFormulario(); else marcarCiclo();
+  }
+}
+
+// ------------------------------------------------------------------ partilha: apresentação, LaTeX e imagens
+const MIME_PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const dataExtenso = (d = new Date()) => `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+let partilhaMod = null;
+const partilha = async () => (partilhaMod ||= await import('./partilha.js'));
+
+async function gerarApresentacao(botao) {
+  lerRelatorio();
+  const R = S.rel;
+  const analises = analisesRelatorio().filter((h) => !R.fora.has(h.n));
+  if (!analises.length) { aviso('Escolha pelo menos uma análise para a apresentação.'); return; }
+  R.aGerar = 'pptx';
+  renderFormulario();
+  const progresso = (t) => { const el = $('#relEstado'); if (el) el.textContent = t; };
+  progresso('A preparar a apresentação…');
+  try {
+    const P = await partilha();
+    const blob = await P.apresentacaoPptx({ analises: analises.map((h) => ({ resultado: h.resultado, espec: h.espec })),
+      titulo: R.titulo || `Análise de dados: ${S.entrada ? S.entrada.titulo : ''}`.replace(/: $/, ''),
+      subtitulo: R.objectivo || (S.entrada ? S.entrada.titulo : ''), autor: [R.autor, R.instituicao].filter(Boolean).join(', '),
+      fonte: S.resumo && S.resumo.fonte, data: dataExtenso() });
+    progresso('A guardar o ficheiro');
+    const ok = await descarregar({ nome: `Apresentação Beta ${new Date().toLocaleDateString('sv-SE')}.pptx`, dados: blob, mime: MIME_PPTX, botao });
+    R.feito = { guardado: true, texto: `Apresentação ${ok ? 'gerada' : 'preparada, mas ainda não guardada,'} com ${analises.length === 1 ? 'uma análise' : `${analises.length} análises`} e ${analises.length + 2} diapositivos.` };
+  } catch (e) {
+    aviso(`Não foi possível gerar a apresentação: ${(e && e.message) || e}`, 'erro');
+  } finally {
+    R.aGerar = false;
+    if (S.metodo === 'relatorio') renderFormulario(); else marcarCiclo();
+  }
+}
+
+const LAT = { r: null, texto: '' };
+async function abrirLatex(r) {
+  const P = await partilha();
+  const fonte = (r.graficos && r.graficos[0] && r.graficos[0].fonte) || (S.resumo && S.resumo.fonte) || '';
+  LAT.r = r;
+  LAT.texto = P.resultadoLatex(r, { fonte, conjunto: S.entrada && S.entrada.titulo, data: dataExtenso() });
+  const n = P.quadrosDoResultado(r).length;
+  const pacotes = LAT.texto.includes('\\begin{longtable}') ? '\\usepackage{booktabs} e \\usepackage{longtable}' : '\\usepackage{booktabs}';
+  $('#latexInfo').textContent = `${n === 1 ? 'Um quadro' : `${n} quadros`} de «${r.titulo}», com título, rótulo e nota com a fonte. Cole o código no documento e acrescente ${pacotes} ao preâmbulo.`;
+  $('#latexCodigo').value = LAT.texto;
+  $('#dlgLatex').showModal();
+  $('#latexCodigo').scrollTop = 0;
+}
+
+async function descarregarLatex(botao) {
+  if (!LAT.r) return;
+  const nome = nomeFicheiro(`Quadros ${LAT.r.titulo}`, 'tex');
+  if ((await obterDownloads()) === 'navegador') { await descarregar({ nome, dados: LAT.texto, mime: 'application/x-tex', botao }); return; }
+  const zip = zipFicheiros([{ nome, dados: LAT.texto }]);
+  await descarregar({ nome: nome.replace(/\.tex$/, '.zip'), dados: zip, mime: 'application/zip', botao });
+}
+
+const IMG = { spec: null, url: null, blob: null, vez: 0, temporizador: null };
+function abrirImagem(r, id) {
+  const spec = specGrafico(r, id);
+  if (!spec) return;
+  IMG.spec = spec;
+  const f = $('#fImagem');
+  f.elements.img_titulo.value = spec.titulo || r.titulo;
+  f.elements.img_sub.value = spec.titulo && spec.titulo !== r.titulo ? r.titulo : (S.entrada ? S.entrada.titulo : '');
+  f.elements.img_fonte.value = String(spec.fonte || (S.resumo && S.resumo.fonte) || '').replace(/\.$/, '');
+  $('#dlgImagem').showModal();
+  desenharImagem();
+}
+
+function linhaFonteImagem(f) {
+  const fonte = f.elements.img_fonte.value.trim().replace(/\.$/, '');
+  return `${fonte ? `Fonte: ${fonte}. ` : ''}Cálculos Data Kapital.`;
+}
+
+async function desenharImagem() {
+  const f = $('#fImagem');
+  const vez = ++IMG.vez;
+  const bt = $('#btImagem');
+  bt.disabled = true;
+  $('#imgEstado').textContent = 'A preparar a imagem…';
+  try {
+    const P = await partilha();
+    const formato = f.elements.img_formato.value;
+    const blob = await P.cartaoPng(IMG.spec, { formato, titulo: f.elements.img_titulo.value.trim(), subtitulo: f.elements.img_sub.value.trim(), fonte: linhaFonteImagem(f) });
+    if (vez !== IMG.vez) return false;
+    if (IMG.url) URL.revokeObjectURL(IMG.url);
+    IMG.blob = blob;
+    IMG.url = URL.createObjectURL(blob);
+    const img = $('#imgPrevia');
+    img.src = IMG.url;
+    img.dataset.formato = formato;
+    $('#imgEstado').textContent = formato === 'quadrado' ? 'Quadrada, 1080 × 1080 píxeis.' : 'Horizontal, 1600 × 900 píxeis.';
+    bt.disabled = false;
+    return true;
+  } catch (e) {
+    if (vez === IMG.vez) $('#imgEstado').textContent = `Não foi possível preparar a imagem: ${(e && e.message) || e}`;
+    return false;
   }
 }
 
@@ -1882,7 +2443,7 @@ function ferramentas(permitidos, bolha) {
   const exec = {
     resumo_dados: async () => S.resumoIA || Motor.chamar('resumo_ia', { nome: S.conjunto }),
     criar_variavel: async (i) => {
-      const r = await Motor.chamar('transformar', { nome: S.conjunto, variavel: String(i.variavel), tipo: String(i.tipo), lag: inteiro(i.lag, 1) });
+      const r = await alterar('transformar', { variavel: String(i.variavel), tipo: String(i.tipo), lag: inteiro(i.lag, 1) });
       await aplicarResumo(r);
       renderFormulario();
       const nova = r.colunas.find((c) => c.nome === r.criada);
@@ -2188,18 +2749,40 @@ async function escolherParte(id) {
   }
 }
 
+// Carrega outro conjunto no motor, com um nome próprio, para o juntar ao conjunto activo.
+async function carregarParte(id) {
+  const ent = S.catalogo.find((e) => e.id === id);
+  if (!ent) throw new Error('O conjunto a juntar não está no catálogo.');
+  const texto = await textoConjunto(ent);
+  const nome = `parte__${id}`;
+  const resumo = await Motor.chamar('carregar_csv', { nome, texto, fonte: ent.fonte || null, ficheiro: `${id}.csv` });
+  return { id, nome, ent, resumo };
+}
+
 async function juntarConjuntos() {
   const J = S.juntar;
   if (!J) return;
   const variaveis = $$('#jVars input:checked').map((i) => i.value);
   if (!variaveis.length) return;
-  const base = S.entrada;
-  S.combinados += 1;
-  const id = `combinado-${S.combinados}`;
   $('#jOk').disabled = true;
   $('#jErro').hidden = true;
   try {
-    const res = await Motor.chamar('combinar', { nome: id, base: S.conjunto, parte: J.nome, variaveis, agregacao: $('#jAgreg').value,
+    await combinarCom(J, variaveis, $('#jAgreg').value, () => $('#dlgJuntar').close());
+    mostrarVista('analise');
+  } catch (e) {
+    $('#jErro').textContent = e.message;
+    $('#jErro').hidden = false;
+    $('#jOk').disabled = false;
+  }
+}
+
+// Junta as variáveis escolhidas de J ao conjunto activo num conjunto novo, que passa a ser o activo.
+async function combinarCom(J, variaveis, agregacao, antesDeCarregar = null) {
+  const base = S.entrada;
+  S.combinados += 1;
+  const id = `combinado-${S.combinados}`;
+  try {
+    const res = await Motor.chamar('combinar', { nome: id, base: S.conjunto, parte: J.nome, variaveis, agregacao,
       unidades: [(base.unidade || {}).singular || null, (J.ent.unidade || {}).singular || null] });
     const rotulos = { ...(base.variaveis || {}) };
     for (const v of variaveis) {
@@ -2221,19 +2804,61 @@ async function juntarConjuntos() {
         inferencia: { teste: 'correlacao', variaveis: [y, acr[0]].filter(Boolean) } },
     };
     S.catalogo.push(ent);
-    $('#dlgJuntar').close();
+    if (antesDeCarregar) antesDeCarregar();
     S.conjunto = id;
     S.entrada = { ...ent, origem: 'combinação' };
     S.resultado = null;
     S.csv = res.texto;
     await carregarNoMotor(id, { texto: res.texto, fonte: ent.fonte, ficheiro: `${id}.csv` });
-    mostrarVista('analise');
   } catch (e) {
     S.combinados -= 1;
-    $('#jErro').textContent = e.message;
-    $('#jErro').hidden = false;
-    $('#jOk').disabled = false;
+    throw e;
   }
+}
+
+// ------------------------------------------------------------------ casos prontos
+async function abrirCaso(id) {
+  const caso = CASOS.find((c) => c.id === id);
+  if (!caso) return;
+  if (!S.motorPronto) { aviso('O motor ainda está a preparar-se. Tente dentro de momentos.'); return; }
+  $('#dlgCatalogo').close();
+  mostrarVista('analise');
+  S.semArranque = true;
+  try {
+    await escolherConjunto(caso.conjunto);
+    if (S.conjunto !== caso.conjunto || !S.resumo) return;
+    if (caso.juntar) {
+      const J = await carregarParte(caso.juntar.conjunto);
+      await combinarCom(J, caso.juntar.variaveis, caso.juntar.agregacao || 'media');
+    }
+    for (const c of caso.criar || []) {
+      const r = await alterar(c.fn, c.args);
+      await aplicarResumo(r);
+    }
+    sugestoesPadrao();
+    S.sel[caso.metodo] = { ...(S.sel[caso.metodo] || {}), ...JSON.parse(JSON.stringify(caso.sel)) };
+    S.metodo = caso.metodo;
+    renderListaVariaveis();
+    renderSelecao();
+    renderFormulario();
+    // O primeiro resultado mostrado a seguir é o do caso: htmlCaso liga-o à apresentação do caso.
+    S.casoActivo = { caso, resultado: null };
+    await executarMetodo(caso.metodo, argumentos(caso.metodo), { origem: 'caso', nota: caso.titulo });
+  } catch (e) {
+    if (S.casoActivo && S.casoActivo.resultado === null) S.casoActivo = null;
+    aviso(e.message, 'erro');
+  } finally {
+    S.semArranque = false;
+  }
+}
+
+function htmlCaso(r) {
+  const c = S.casoActivo;
+  if (!c) return '';
+  if (c.resultado === null) c.resultado = r;
+  if (c.resultado !== r) return '';
+  return `<aside class="caso-intro" aria-label="Caso pronto"><p class="caso-tit">Caso pronto: ${esc(c.caso.titulo)}</p>
+    <p><strong>${esc(c.caso.pergunta)}</strong> ${esc(c.caso.texto)}</p></aside>`;
 }
 
 function ligarEventos() {
@@ -2260,6 +2885,8 @@ function ligarEventos() {
     $('#catLista').scrollTop = 0;
   });
   $('#catLista').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-caso]');
+    if (c) { abrirCaso(c.dataset.caso); return; }
     const b = e.target.closest('[data-conjunto]');
     if (b) escolherDoCatalogo(b.dataset.conjunto, b.dataset.variavel || null);
   });
@@ -2302,26 +2929,110 @@ function ligarEventos() {
     e.preventDefault();
     const fonte = $('#inFonte').value.trim();
     try {
-      const r = await Motor.chamar('definir_fonte', { nome: S.conjunto, fonte: fonte || S.entrada.fonte });
+      const r = await alterar('definir_fonte', { fonte: fonte || S.entrada.fonte });
       if (fonte) S.entrada.fonte = fonte;
       await aplicarResumo(r);
       aviso('Fonte registada. Os gráficos e quadros seguintes passam a indicá-la.');
     } catch (err) { aviso(err.message, 'erro'); }
   });
+  $('#fCriar').addEventListener('change', (e) => { if (e.target.name === 'tipo' || e.target.name === 'variavel') camposCriar(); });
   $('#fCriar').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
     const [tipo, k] = f.tipo.value.split(':');
+    const extra = {};
+    if (tipo === 'indice_base' || tipo === 'real') extra.base = f.base.value || null;
+    if (tipo === 'real') extra.deflator = f.deflator.value;
     try {
-      const r = await Motor.chamar('transformar', { nome: S.conjunto, variavel: f.variavel.value, tipo, lag: inteiro(k, 1) });
+      const r = await alterar('transformar', { variavel: f.variavel.value, tipo, lag: inteiro(k, 1), ...extra });
       await aplicarResumo(r);
       renderFormulario();
-      aviso(`Criada a variável ${r.criada}.`);
+      const o = (r.colunas.find((c) => c.nome === r.criada) || {}).origem || {};
+      const nota = tipo === 'sa' ? (o.modelo === 'multiplicativo' ? ' Ajuste multiplicativo, sobre o logaritmo, porque a série é sempre positiva.' : ' Ajuste aditivo.')
+        : tipo === 'interp' ? ` Foram preenchidos ${fmtInt(o.preenchidos || 0)} valores.` : '';
+      aviso(`Criada a variável ${r.criada}.${nota}`);
     } catch (err) { aviso(err.message, 'erro'); }
   });
+  $('#fConverter').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      const res = await Motor.chamar('converter_frequencia', { nome: S.conjunto, para: f.para.value, metodo: f.metodo.value });
+      const base = S.entrada;
+      S.convertidos += 1;
+      const id = `convertido-${S.convertidos}`;
+      const titulo = `${base.titulo.replace(/\s*\((mensal|trimestral)\)\s*$/i, '')} (${res.para}, ${res.descricao})`;
+      const rot = Object.fromEntries(res.variaveis.map((v) => [v, rotuloVariavel(v)]).filter(([, x]) => x));
+      const ent = { id, titulo, fonte: base.fonte, grupo: 'Conjuntos convertidos', origem: 'convertido', frequencia: res.para, variaveis: rot,
+        unidade: base.unidade || null, pais: base.pais || null, texto: res.texto, ficheiroBase: nomeFicheiro(titulo, 'csv'),
+        nota: `Conjunto convertido de ${res.de} para ${res.para}, com as ${res.descricao}, a partir de «${base.titulo}».`
+          + (res.incompletos ? ` Ficaram de fora ${res.incompletos === 1 ? 'um período incompleto' : `${res.incompletos} períodos incompletos`}.` : '') };
+      S.catalogo.push(ent);
+      S.conjunto = id;
+      S.entrada = { ...ent };
+      S.resultado = null;
+      await carregarNoMotor(id, { texto: res.texto, fonte: ent.fonte, ficheiro: ent.ficheiroBase });
+      aviso(`Criado o conjunto «${titulo}», com ${fmtInt(res.periodos)} períodos, em «Os meus dados».`);
+    } catch (err) { aviso(err.message, 'erro'); }
+  });
+  // Dados colados de uma folha de cálculo.
+  const abrirColar = () => { $('#inColar').value = ''; $('#dlgColar').showModal(); $('#inColar').focus(); };
+  $('#btColar').addEventListener('click', abrirColar);
+  $('#btColarCat').addEventListener('click', () => { $('#dlgCatalogo').close(); abrirColar(); });
+  $('#fColar').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const texto = $('#inColar').value;
+    if (!texto.trim()) { aviso('Cole primeiro os dados no campo.', 'erro'); return; }
+    $('#dlgColar').close();
+    S.colados = (S.colados || 0) + 1;
+    await carregarTexto(texto, { titulo: `Dados colados ${S.colados}`, ficheiro: `dados-colados-${S.colados}.csv`, fonte: 'Dados colados pelo utilizador' });
+  });
+  // Botões de fechar dos diálogos.
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-fechar]'); if (b) b.closest('dialog')?.close(); });
+  // Imagem para partilhar: a pré-visualização segue o formato e os textos; o botão descarrega o PNG.
+  const fImg = $('#fImagem');
+  fImg.addEventListener('change', (e) => { if (e.target.name === 'img_formato') desenharImagem(); });
+  fImg.addEventListener('input', (e) => {
+    if (!/^img_(titulo|sub|fonte)$/.test(e.target.name)) return;
+    clearTimeout(IMG.temporizador);
+    IMG.temporizador = setTimeout(desenharImagem, 450);
+  });
+  fImg.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearTimeout(IMG.temporizador);
+    // Desenha de novo com os textos actuais, para o ficheiro ser sempre igual ao que está escrito no formulário.
+    if (!(await desenharImagem())) return;
+    const formato = fImg.elements.img_formato.value;
+    const titulo = fImg.elements.img_titulo.value.trim() || 'Gráfico';
+    await descarregar({ nome: nomeFicheiro(`${titulo} ${formato === 'quadrado' ? '1080x1080' : '1600x900'}`, 'png'), dados: IMG.blob, mime: 'image/png', botao: $('#btImagem') });
+  });
+  $('#dlgImagem').addEventListener('close', () => { IMG.vez++; });
+  $('#btLatexCopiar').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(LAT.texto);
+      confirmar(b, 'Copiado');
+    } catch {
+      // Algumas vistas não dão acesso à área de transferência: fica o texto seleccionado para copiar com o teclado.
+      const t = $('#latexCodigo');
+      t.focus();
+      t.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      confirmar(b, ok ? 'Copiado' : 'Seleccionado: use Ctrl+C');
+    }
+  });
+  $('#btLatexDesc').addEventListener('click', (e) => descarregarLatex(e.currentTarget));
+  // Projectos.
+  const menuProjecto = $('#menuProjecto');
+  const fecharMenuProjecto = (foco = false) => { if (!menuProjecto.open) return; menuProjecto.open = false; if (foco) menuProjecto.querySelector('summary').focus(); };
+  $('#btGuardarProjecto').addEventListener('click', () => { fecharMenuProjecto(true); guardarProjecto($('#menuProjecto summary')); });
+  $('#inProjecto').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; fecharMenuProjecto(); if (f) abrirProjecto(f); });
+  document.addEventListener('click', (e) => { if (!menuProjecto.contains(e.target)) fecharMenuProjecto(); });
+  menuProjecto.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); fecharMenuProjecto(true); } });
   const especial = async (args, msg) => {
     try {
-      const r = await Motor.chamar('criar_especial', { nome: S.conjunto, ...args });
+      const r = await alterar('criar_especial', { ...args });
       await aplicarResumo(r);
       renderFormulario();
       aviso(msg(r.criadas || []));
@@ -2426,6 +3137,21 @@ function ligarEventos() {
     if (acao === 'excel' && S.mostrado) {
       e.preventDefault();
       exportarExcelResultado(S.mostrado, b);
+      return;
+    }
+    if (acao === 'latex' && S.mostrado) {
+      e.preventDefault();
+      abrirLatex(S.mostrado).catch((err) => aviso(`Não foi possível preparar os quadros: ${err.message}`, 'erro'));
+      return;
+    }
+    if (acao === 'imagem' && S.mostrado) {
+      e.preventDefault();
+      abrirImagem(S.mostrado, b.dataset.graf);
+      return;
+    }
+    if (acao === 'rel-pptx') {
+      e.preventDefault();
+      if (!b.disabled && !S.rel.aGerar) gerarApresentacao(b);
       return;
     }
     if (acao === 'manual') {
@@ -2534,6 +3260,7 @@ async function arrancar() {
   });
   mostrarVista('analise');
   ligarEventos();
+  registarModoSemLigacao();
   renderRegisto();
   IA.estado = 'a-ligar';
   renderCopEstado();

@@ -27,7 +27,7 @@ export function achadosDoResultado(r, colunas, rotulos) {
     for (const a of temas(vDe)) for (const b of temas(vPara)) if (a !== b) out.push({ de: a, para: b, sinal, tipo, p, vDe, vPara, ...extra });
   };
   const sinal = (c, p) => (p < ALFA ? (c > 0 ? '+' : '-') : '0');
-  if (r.tipo === 'mqo') {
+  if (r.tipo === 'mqo' || r.tipo === 'painel') {
     for (const x of e.xs || []) {
       const c = f[`coef.${x}`], p = f[`p.${x}`];
       if (typeof c === 'number' && typeof p === 'number') add(x, e.y, sinal(c, p), 'efeito', p);
@@ -51,6 +51,13 @@ export function achadosDoResultado(r, colunas, rotulos) {
         const b = f[`beta.1.${v}`], p = f[`beta_p.1.${v}`];
         if (typeof b === 'number' && typeof p === 'number') add(v, vs[0], sinal(-b, p), 'longo_prazo', p);
       }
+    }
+  } else if (r.tipo === 'ardl' && e.decisao !== 'sem') {
+    // relação de longo prazo do ARDL; numa variável assimétrica, conta o efeito das subidas
+    for (const x of e.xs || []) {
+      const c = typeof f[`lr.${x}`] === 'number' ? f[`lr.${x}`] : f[`lr.${x}⁺`];
+      const p = typeof f[`lr_p.${x}`] === 'number' ? f[`lr_p.${x}`] : f[`lr_p.${x}⁺`];
+      if (typeof c === 'number' && typeof p === 'number') add(x, e.y, sinal(c, p), 'longo_prazo', p);
     }
   }
   // As correlações da estatística descritiva ficam de fora: misturam níveis e taxas e não controlam outras variáveis,

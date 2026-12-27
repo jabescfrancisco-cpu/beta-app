@@ -40,7 +40,10 @@ async function iniciar({ origens, codigo }) {
     py.FS.writeFile('/home/pyodide/dk/dk_engine.py', codigo);
     py.runPython('import sys\nif "/home/pyodide/dk" not in sys.path: sys.path.insert(0, "/home/pyodide/dk")');
     motor = py.pyimport('dk_engine');
-    enviar({ tipo: 'pronto', versao: String(motor.VERSAO) });
+    // Endereços dos ficheiros do Python que este worker descarregou: o site guarda-os para funcionar sem ligação.
+    let recursos = [];
+    try { recursos = performance.getEntriesByType('resource').map((r) => r.name); } catch (e) { recursos = []; }
+    enviar({ tipo: 'pronto', versao: String(motor.VERSAO), recursos });
   } catch (e) {
     enviar({ tipo: 'falha', erro: String((e && e.message) || e) });
   }

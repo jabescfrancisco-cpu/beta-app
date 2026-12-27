@@ -58,6 +58,9 @@ const TIPOLOGIAS = {
   medias_moveis: ['VAR / SVAR'], alisamento: ['VAR / SVAR'], comparar: ['VAR / SVAR'],
   vec: ['VECM / cointegração', 'ARDL / NARDL', 'VAR / SVAR'], arch: ['VAR / SVAR', 'Limiar / não linear'],
   binario: ['Regressão (MQO)', 'Painel', 'Limiar / não linear'],
+  painel: ['Painel', 'Regressão (MQO)'], ardl: ['ARDL / NARDL', 'VECM / cointegração', 'Regressão (MQO)'],
+  quebras: ['Limiar / não linear', 'VAR / SVAR'], ciclo: ['Análise descritiva', 'VAR / SVAR'],
+  acp: ['Análise descritiva'], agrupamentos: ['Análise descritiva'],
 };
 
 // Variáveis de um resultado, já na origem (sem as transformações).

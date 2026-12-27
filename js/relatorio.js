@@ -316,7 +316,9 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
   const achadosPorAnalise = porAnalise.map(({ r }) => (comEstudos ? achadosDoResultado(r, r0.colunas || [], rotulos) : []));
   const comparacoes = achadosPorAnalise.map((a) => (comEstudos ? compararComEstudos(a, estudos, textoVar) : []));
   const METODO_TXT = { mqo: 'uma regressão linear por mínimos quadrados', binario: e0 => (e0.modelo === 'probit' ? 'um modelo probit' : 'um modelo logit'),
-    var: 'um VAR', vec: 'um modelo vectorial de correcção do erro', descrever: 'correlações simples' };
+    var: 'um VAR', vec: 'um modelo vectorial de correcção do erro', descrever: 'correlações simples',
+    painel: (e0) => ({ fixos: 'um modelo de efeitos fixos', aleatorios: 'um modelo de efeitos aleatórios', agrupado: 'uma regressão em painel por MQO agrupado' })[e0.efeitos] || 'um modelo de dados em painel',
+    ardl: (e0) => ((e0.assimetricas || []).length ? 'um modelo ARDL não linear' : 'um modelo ARDL') };
   const metodoTexto = (r) => { const m = METODO_TXT[r.tipo]; return typeof m === 'function' ? m(r.especificacao || {}) : m || 'o método deste relatório'; };
 
   // Introdução
@@ -334,6 +336,12 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
     else if (r.tipo === 'var') juntaObj(`estudar a dinâmica conjunta e a causalidade de Granger entre ${listaNomes(e.variaveis)}`);
     else if (r.tipo === 'vec') juntaObj(`testar a existência de um equilíbrio de longo prazo entre ${listaNomes(e.variaveis)}`);
     else if (r.tipo === 'arch') juntaObj(`medir a volatilidade de ${nomeVar(e.variavel)}`);
+    else if (r.tipo === 'painel') juntaObj(`estimar, com dados em painel, a relação entre ${nomeVar(e.y)} e ${listaNomes(e.xs)}`);
+    else if (r.tipo === 'ardl') juntaObj(`testar a existência de uma relação de longo prazo entre ${nomeVar(e.y)} e ${listaNomes(e.xs)}`);
+    else if (r.tipo === 'quebras') juntaObj(`identificar quebras estruturais em ${nomeVar(e.y)}`);
+    else if (r.tipo === 'ciclo') juntaObj(`separar a tendência e o ciclo de ${nomeVar(e.variavel)}`);
+    else if (r.tipo === 'acp') juntaObj(`resumir ${listaNomes((e.variaveis || []).slice(0, 4))}${(e.variaveis || []).length > 4 ? ', entre outras variáveis,' : ''} em componentes principais`);
+    else if (r.tipo === 'agrupamentos') juntaObj(`agrupar as observações segundo ${listaNomes((e.variaveis || []).slice(0, 4))}${(e.variaveis || []).length > 4 ? ', entre outras variáveis' : ''}`);
   }
   const conj = entrada ? `«${entrada.titulo}»` : 'fornecido pelo autor';
   const periodo = r0.estrutura === 'temporal' && r0.inicio ? `, que cobre o período de ${r0.inicio} a ${r0.fim}` : '';
@@ -446,7 +454,7 @@ export async function gerarRelatorio({ analises, entrada, resumo, estudos, opcoe
   texto.push(B.titulo('Apresentação e discussão dos resultados', 1));
   const contaTotal = { confirma: 0, diverge: 0, misto: 0, matiza: 0 };
   const jaCitados = new Set();
-  const semRelacoes = new Set(['medias_moveis', 'alisamento', 'arima', 'comparar', 'arch', 'raiz', 'inferencia']);
+  const semRelacoes = new Set(['medias_moveis', 'alisamento', 'arima', 'comparar', 'arch', 'raiz', 'inferencia', 'quebras', 'ciclo', 'acp', 'agrupamentos']);
   porAnalise.forEach(({ h, r, tabs, figs }, k) => {
     texto.push(B.titulo(capTitulo(r.titulo), 2));
     if (h.espec) texto.push(B.corpo(`Especificação: ${h.espec.replace(/ · /g, '; ')}.`.replace(/\.\.$/, '.')));

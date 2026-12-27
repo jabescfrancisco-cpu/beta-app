@@ -51,6 +51,11 @@ function zipArmazenado(ficheiros) {
   return new Blob([...partes, ...central, new Uint8Array(fim.buffer)], { type: MIME });
 }
 
+// Arquivo .zip genérico (por exemplo, os quadros em LaTeX na vista de artefacto, que não aceita ficheiros .tex).
+export function zipFicheiros(ficheiros) {
+  return new Blob([zipArmazenado(ficheiros)], { type: 'application/zip' });
+}
+
 // ------------------------------------------------------------------- utilitários
 const xml = (s) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -163,14 +168,14 @@ function graficoXml(g) {
       + eixoCat(5001, 5002, horiz ? 'l' : 'b', horiz, g.eixoX) + eixoVal(5002, 5001, horiz ? 'b' : 'l', { tituloE: g.eixoY, cruza: horiz ? 'max' : 'autoZero' }), g.series.length > 1);
   }
   if (g.tipo === 'dispersao') {
-    const s = g.series[0];
-    const ser = `<c:ser><c:idx val="0"/><c:order val="0"/>${tx(s)}<c:spPr><a:ln w="19050"><a:noFill/></a:ln></c:spPr>`
-      + `<c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="${CORES[0]}"><a:alpha val="70000"/></a:srgbClr></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:marker>`
-      + (g.tendencia ? `<c:trendline><c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="${CORES[1]}"/></a:solidFill></a:ln></c:spPr><c:trendlineType val="linear"/><c:dispRSqr val="1"/><c:dispEq val="1"/></c:trendline>` : '')
+    // uma série por grupo (k-médias) ou uma só série; a recta de tendência só na série única
+    const ser = g.series.map((s, i) => `<c:ser><c:idx val="${i}"/><c:order val="${i}"/>${tx(s)}<c:spPr><a:ln w="19050"><a:noFill/></a:ln></c:spPr>`
+      + `<c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="${s.cor || CORES[i % CORES.length]}"><a:alpha val="70000"/></a:srgbClr></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:marker>`
+      + (g.tendencia && g.series.length === 1 ? `<c:trendline><c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="${CORES[1]}"/></a:solidFill></a:ln></c:spPr><c:trendlineType val="linear"/><c:dispRSqr val="1"/><c:dispEq val="1"/></c:trendline>` : '')
       + `<c:xVal><c:numRef><c:f>${absRef(f, s.x[0], s.x[1], s.x[0], s.x[2])}</c:f></c:numRef></c:xVal>`
-      + `<c:yVal><c:numRef><c:f>${absRef(f, s.val[0], s.val[1], s.val[0], s.val[2])}</c:f></c:numRef></c:yVal><c:smooth val="0"/></c:ser>`;
+      + `<c:yVal><c:numRef><c:f>${absRef(f, s.val[0], s.val[1], s.val[0], s.val[2])}</c:f></c:numRef></c:yVal><c:smooth val="0"/></c:ser>`).join('');
     return envolver(g.titulo, `<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>${ser}<c:axId val="5001"/><c:axId val="5002"/></c:scatterChart>`
-      + eixoVal(5001, 5002, 'b', { tituloE: g.eixoX, entre: 'midCat', comGrelha: false }) + eixoVal(5002, 5001, 'l', { tituloE: g.eixoY, entre: 'midCat' }), false);
+      + eixoVal(5001, 5002, 'b', { tituloE: g.eixoX, entre: 'midCat', comGrelha: false }) + eixoVal(5002, 5001, 'l', { tituloE: g.eixoY, entre: 'midCat' }), g.series.length > 1);
   }
   return null;
 }
@@ -298,6 +303,21 @@ export function folhaDoGrafico(spec, nome) {
     const r1 = C + spec.classes.length;
     return { nome, linhas, estilos: estiloBase(C), larguras: larg(linhas), graficos: [{ tipo: 'colunas', titulo: t, cat: [0, C + 1, r1], gap: 5, ancora: ancora(2),
       series: [{ nomeRef: [1, C], val: [1, C + 1, r1], cor: CORES[0] }] }] };
+  }
+  if (spec.tipo === 'dispersao' && Array.isArray(spec.grupos) && Array.isArray(spec.nomes_grupos)) {
+    const pts = (spec.pontos || []).map((p, i) => [spec.rotulos ? String(spec.rotulos[i]) : String(i + 1), spec.nomes_grupos[spec.grupos[i]], p[0], p[1], spec.grupos[i]])
+      .filter((l) => numero(l[2]) && numero(l[3])).sort((a, b) => a[4] - b[4]);
+    const linhas = [...base, ['Observação', 'Grupo', spec.x_nome || 'X', spec.y_nome || 'Y'], ...pts.map((l) => l.slice(0, 4))];
+    const series = [];
+    let ini = 0;
+    for (let i = 1; i <= pts.length; i++) {
+      if (i === pts.length || pts[i][4] !== pts[ini][4]) {
+        series.push({ nomeRef: [1, C + 1 + ini], x: [2, C + 1 + ini, C + i], val: [3, C + 1 + ini, C + i], cor: CORES[pts[ini][4] % CORES.length] });
+        ini = i;
+      }
+    }
+    return { nome, linhas, estilos: estiloBase(C), larguras: larg(linhas), graficos: [{ tipo: 'dispersao', titulo: t, ancora: ancora(4),
+      eixoX: spec.x_nome, eixoY: spec.y_nome, series }] };
   }
   if (spec.tipo === 'dispersao') {
     const pts = (spec.pontos || []).map((p, i) => [spec.rotulos ? String(spec.rotulos[i]) : String(i + 1), p[0], p[1]]).filter((l) => numero(l[1]) && numero(l[2]));

@@ -3,6 +3,8 @@
 import { esc, fmtNum } from './formato.js';
 
 const COR = ['var(--c-foco)', 'var(--c-contraste)', 'var(--c-azul)', 'var(--c-ref)'];
+// Para mais de quatro séries ou grupos (por exemplo, os grupos das k-médias): cores que continuam distinguíveis nos dois temas.
+const COR_G = [...COR.slice(0, 3), 'var(--erro)', 'var(--tinta2)', 'var(--c-ref)', '#8A6BB5', 'var(--discreto)'];
 const LARG_DIGITO = 6.4; // largura média de um carácter a 11 px, em píxeis
 
 function escala(d0, d1, r0, r1) {
@@ -90,7 +92,7 @@ function afastar(itens, minimo = 15) {
 function linhas(spec, W) {
   const series = spec.series.filter((s) => s.valores.some(valido));
   const estreito = W < 520;
-  const H = estreito ? 240 : 290;
+  const H = spec._altura || (estreito ? 240 : 290);
   const [lo, hi] = limites(series.map((s) => s.valores));
   const tk = marcas(lo, hi);
   const ultimos = series.map((se) => {
@@ -108,8 +110,9 @@ function linhas(spec, W) {
   const px = escala(0, Math.max(1, n - 1), m.l, W - m.r);
   let s = grelhaY(tk, py, m.l, W - m.r) + eixoX(spec.x, px, H - 8, W - m.l - m.r);
   const rot = [];
+  const pal = series.length > COR.length ? COR_G : COR;
   series.forEach((se, k) => {
-    const cor = COR[k % COR.length];
+    const cor = pal[k % pal.length];
     s += `<path d="${caminho(px, py, se.valores)}" fill="none" style="stroke:${cor}" stroke-width="${k === 0 ? 2.6 : 2}"${se.tracejado ? ' stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`;
     const v = se.valores[ultimos[k]];
     if (valido(v)) rot.push({ y: py(v), x: px(ultimos[k]), texto: cortar(textos[k], maxCar), valor: cortar(fmtRotulo(v), maxCar), cor });
@@ -139,7 +142,7 @@ function multiplos(spec, W) {
 }
 
 function barras(spec, W) {
-  const H = 220;
+  const H = spec._altura || 220;
   const n = spec.valores.length;
   const faixa = valido(spec.faixa) ? [spec.faixa, -spec.faixa] : [];
   const tk = marcas(...limites([spec.valores, [0], faixa]), 4);
@@ -164,7 +167,7 @@ function barras(spec, W) {
 }
 
 function leque(spec, W) {
-  const H = spec.pequeno ? 210 : 280;
+  const H = spec._altura || (spec.pequeno ? 210 : 280);
   const nh = spec.historico.length, nf = spec.previsao.length, n = nh + nf;
   const rot = [...spec.x, ...spec.x_prev];
   const tk = marcas(...limites([spec.historico, spec.inf, spec.sup]), spec.pequeno ? 4 : 5);
@@ -228,7 +231,7 @@ function eixoNumX(tk, px, y) {
 }
 
 function histograma(spec, W) {
-  const H = 230;
+  const H = spec._altura || 230;
   const cl = spec.classes || [];
   if (!cl.length) return { svg: '', H: 40 };
   const lo = cl[0].de, hi = cl[cl.length - 1].ate;
@@ -264,7 +267,8 @@ function grelhaX(tk, px, y0, y1) {
 // com o valor numa coluna à direita. Uma categoria sem valor («…») separa os mais altos dos mais baixos.
 function ranking(spec, W) {
   const cats = (spec.categorias || []).map(String), vals = spec.valores || [];
-  const linha = 21;
+  // _altura (imagens para partilhar): linhas mais altas para o gráfico ocupar o espaço disponível
+  const linha = spec._altura ? Math.max(21, Math.min(46, Math.floor((spec._altura - 36) / Math.max(1, cats.length)))) : 21;
   const tk = marcas(...limites([vals, [0]]), W < 520 ? 3 : 5);
   const lo = tk.valores[0], hi = tk.valores[tk.valores.length - 1];
   const txtV = vals.map((v) => (valido(v) ? fmtRotulo(v) : ''));
@@ -277,11 +281,13 @@ function ranking(spec, W) {
   let s = grelhaX(tk, px, m.t, H - m.b);
   cats.forEach((c, i) => {
     const y = m.t + i * linha, v = vals[i];
-    s += `<text x="${m.l - 8}" y="${(y + linha * 0.7).toFixed(1)}" text-anchor="end" class="g-eixo" style="fill:var(--tinta)">${esc(cortar(c, 26))}</text>`;
+    const yt = (y + linha / 2 + 4).toFixed(1);
+    s += `<text x="${m.l - 8}" y="${yt}" text-anchor="end" class="g-eixo" style="fill:var(--tinta)">${esc(cortar(c, 26))}</text>`;
     if (!valido(v)) return;
     const x0 = Math.min(px(v), zero), w = Math.abs(px(v) - zero);
-    s += `<rect x="${x0.toFixed(1)}" y="${(y + 4).toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${linha - 8}" style="fill:${v >= 0 ? COR[0] : COR[1]}" opacity="0.85"/>`;
-    s += `<text x="${W - m.r + 8}" y="${(y + linha * 0.7).toFixed(1)}" class="g-eixo">${esc(txtV[i])}</text>`;
+    const folga = Math.max(4, Math.round(linha * 0.19));
+    s += `<rect x="${x0.toFixed(1)}" y="${(y + folga).toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${linha - 2 * folga}" style="fill:${v >= 0 ? COR[0] : COR[1]}" opacity="0.85"/>`;
+    s += `<text x="${W - m.r + 8}" y="${yt}" class="g-eixo">${esc(txtV[i])}</text>`;
   });
   return { svg: s, H };
 }
@@ -312,7 +318,7 @@ function caixasH(spec, W) {
 
 function caixas(spec, W) {
   if ((spec.grupos || []).length > 8) return caixasH(spec, W);
-  const H = 260;
+  const H = spec._altura || 260;
   const gs = spec.grupos || [];
   const vals = gs.flatMap((g) => [g.min, g.max, ...g.atipicos]);
   const tk = marcas(...limites([vals]), 5);
@@ -336,7 +342,7 @@ function caixas(spec, W) {
 }
 
 function dispersao(spec, W) {
-  const H = W < 520 ? 260 : 300;
+  const H = spec._altura || (W < 520 ? 260 : 300);
   const pts = (spec.pontos || []).filter((p) => valido(p[0]) && valido(p[1]));
   const tkx = marcas(...limites([pts.map((p) => p[0])]), W < 520 ? 4 : 6);
   const tky = marcas(...limites([pts.map((p) => p[1])]), 5);
@@ -348,8 +354,22 @@ function dispersao(spec, W) {
   const px = escala(x0, x1, m.l, W - m.r);
   const py = escala(y0, y1, H - m.b, m.t);
   let s = grelhaY(tky, py, m.l, W - m.r) + eixoNumX(tkx, px, H - 24);
+  if (spec.eixos_zero && x0 < 0 && x1 > 0) s += `<line x1="${px(0).toFixed(1)}" x2="${px(0).toFixed(1)}" y1="${m.t}" y2="${H - m.b}" class="g-zero"/>`;
   s += `<text x="${((m.l + W - m.r) / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="g-eixo">${esc(spec.x_nome || '')}</text>`;
   s += `<text x="${m.l}" y="12" class="g-eixo">${esc(spec.y_nome || '')}</text>`;
+  const grupos = Array.isArray(spec.grupos) ? spec.grupos : null;
+  const corP = (i) => (grupos ? COR_G[grupos[i] % COR_G.length] : 'var(--c-foco)');
+  if (grupos && Array.isArray(spec.nomes_grupos)) {
+    // legenda à direita, na linha do título do eixo vertical
+    let x = W - m.r;
+    for (let g = spec.nomes_grupos.length - 1; g >= 0; g--) {
+      const t = String(spec.nomes_grupos[g]);
+      const w = Math.round(t.length * LARG_DIGITO) + 18;
+      if (x - w < m.l + Math.round(String(spec.y_nome || '').length * LARG_DIGITO) + 12) break;
+      x -= w;
+      s += `<rect x="${x}" y="4" width="9" height="9" style="fill:${COR_G[g % COR_G.length]}"/><text x="${x + 13}" y="12" class="g-eixo">${esc(t)}</text>`;
+    }
+  }
   if (spec.reta && valido(spec.reta.a) && valido(spec.reta.b)) {
     const f = (x) => spec.reta.a + spec.reta.b * x;
     const clip = (x) => Math.min(Math.max(x, x0), x1);
@@ -360,11 +380,32 @@ function dispersao(spec, W) {
   const rot = Array.isArray(spec.rotulos) ? spec.rotulos : null;
   const idx = (spec.pontos || []).map((p, i) => [p, i]).filter(([p]) => valido(p[0]) && valido(p[1]));
   for (const [p, i] of idx) {
-    const dica = `${rot && rot[i] !== undefined ? `${rot[i]}: ` : ''}${fmtNum(p[0])}; ${fmtNum(p[1])}`;
-    s += `<circle cx="${px(p[0]).toFixed(1)}" cy="${py(p[1]).toFixed(1)}" r="3.6" style="fill:var(--c-foco)" fill-opacity="0.65"><title>${esc(dica)}</title></circle>`;
+    const dica = `${rot && rot[i] !== undefined ? `${rot[i]}: ` : ''}${grupos && spec.nomes_grupos ? `${spec.nomes_grupos[grupos[i]]}; ` : ''}${fmtNum(p[0])}; ${fmtNum(p[1])}`;
+    s += `<circle cx="${px(p[0]).toFixed(1)}" cy="${py(p[1]).toFixed(1)}" r="${grupos ? 4.2 : 3.6}" style="fill:${corP(i)}" fill-opacity="${grupos ? 0.85 : 0.65}"><title>${esc(dica)}</title></circle>`;
   }
-  // Num corte transversal, o nome das três unidades mais afastadas da recta fica escrito junto do ponto.
-  if (spec.rotular && rot && spec.reta && valido(spec.reta.a) && valido(spec.reta.b)) {
+  // Com poucos pontos (variáveis de uma análise de componentes, províncias), todos ficam com o nome escrito.
+  if (spec.rotular === 'todos' && rot) {
+    // colocação gulosa: primeiro os pontos mais afastados do centro; cada nome fica à direita, à esquerda, por cima ou por baixo
+    // do ponto, no primeiro lugar livre; sem lugar, o nome fica só na dica do ponto
+    const cx = (m.l + W - m.r) / 2, cy = (m.t + H - m.b) / 2;
+    const itens = idx.map(([p, i]) => ({ x: px(p[0]), y: py(p[1]), i })).sort((a, b) => Math.hypot(b.x - cx, b.y - cy) - Math.hypot(a.x - cx, a.y - cy));
+    const ocupado = itens.map((it) => ({ x0: it.x - 4, y0: it.y - 4, x1: it.x + 4, y1: it.y + 4 }));
+    const colide = (b) => ocupado.some((c) => !(b.x1 < c.x0 || b.x0 > c.x1 || b.y1 < c.y0 || b.y0 > c.y1));
+    for (const it of itens) {
+      const t = cortar(String(rot[it.i]), 22);
+      const w = t.length * LARG_DIGITO + 2;
+      for (const [x, y, anc] of [[it.x + 7, it.y + 4, 'start'], [it.x - 7, it.y + 4, 'end'], [it.x, it.y - 8, 'middle'], [it.x, it.y + 16, 'middle']]) {
+        const x0 = anc === 'start' ? x : anc === 'end' ? x - w : x - w / 2;
+        const b = { x0, y0: y - 10, x1: x0 + w, y1: y + 2 };
+        if (b.x0 < m.l - 6 || b.x1 > W - 2 || b.y0 < m.t - 16 || b.y1 > H - m.b + 2) continue;
+        if (colide(b)) continue;
+        ocupado.push(b);
+        s += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anc}" class="g-eixo" style="fill:var(--tinta)">${esc(t)}</text>`;
+        break;
+      }
+    }
+  } else if (spec.rotular && rot && spec.reta && valido(spec.reta.a) && valido(spec.reta.b)) {
+    // Num corte transversal, o nome das três unidades mais afastadas da recta fica escrito junto do ponto.
     const longe = idx.map(([p, i]) => [Math.abs(p[1] - (spec.reta.a + spec.reta.b * p[0])), p, i]).sort((a, b) => b[0] - a[0]).slice(0, 3);
     for (const [, p, i] of longe) {
       const x = px(p[0]), dir = x > (m.l + W - m.r) / 2;
@@ -462,10 +503,11 @@ export function desenhar(el, spec) {
   el._ro.observe(alvo);
 }
 
-export function figuraHtml(spec, i, larga = false) {
+export function figuraHtml(spec, i, larga = false, partilhar = false) {
   const fonte = spec.fonte ? `Fonte: ${esc(spec.fonte)}. Cálculos Data Kapital.` : 'Cálculos Data Kapital.';
+  const botao = partilhar && TIPOS[spec.tipo] ? `<button type="button" class="mini fig-imagem" data-acao="imagem" data-graf="${i}" title="Imagem com a marca Data Kapital, para as redes sociais">Criar imagem</button>` : '';
   return `<figure class="figura${larga ? ' larga' : ''}" data-graf="${i}">
-    <figcaption class="fig-titulo">${esc(spec.titulo || '')}</figcaption>
+    <figcaption class="fig-titulo${botao ? ' com-botao' : ''}"><span>${esc(spec.titulo || '')}</span>${botao}</figcaption>
     <div class="fig-svg"></div>
     <div class="fig-rodape"><span>${spec.nota ? esc(spec.nota) + ' ' : ''}${fonte}</span><em>We measure it!</em></div>
   </figure>`;
@@ -484,7 +526,7 @@ function carregarImagem(url) {
   });
 }
 
-export async function graficoPng(spec, largura = 900) {
+export async function graficoPng(spec, largura = 900, escala = 2) {
   const fn = TIPOS[spec.tipo];
   if (!fn) return null;
   const host = document.createElement('div');
@@ -506,7 +548,7 @@ export async function graficoPng(spec, largura = 900) {
     if (!img) { try { img = await carregarImagem(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`); } catch { img = null; } }
     URL.revokeObjectURL(blobUrl);
     if (!img) return null;
-    const esc2 = 2;
+    const esc2 = escala;
     const c = document.createElement('canvas');
     c.width = largura * esc2;
     c.height = H * esc2;
