@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beta · Data Kapital</title>
-<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. Reúne análise de dados (estatística descritiva e testes de hipóteses), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial simples, de Holt e de Holt-Winters, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, logit e probit, raiz unitária, VAR com causalidade de Granger, VEC e ARCH/GARCH). Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema, manuais de apoio em PDF, gráficos exportáveis para Excel e um relatório em Word com as tabelas em anexo no formato APA.">
+<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. Reúne análise de dados (estatística descritiva, testes de hipóteses, componentes principais, agrupamentos e hiato do produto), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, dados em painel, logit e probit, raiz unitária, quebras estruturais, ARDL e NARDL, VAR com causalidade de Granger, VEC e ARCH/GARCH), com casos prontos sobre a economia angolana. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e manuais de apoio, e pode ser exportado em gráficos editáveis, imagens para as redes sociais, quadros para artigos científicos, apresentação e relatório com as tabelas no formato APA. Funciona sem ligação depois da primeira visita.">
 <link rel="icon" href="assets/beta-emblema.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icone-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F2624">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body data-vista="analise" data-modo="aprender">
@@ -24,6 +27,14 @@
         <progress id="estadoBarra" max="100" value="0" aria-label="Progresso do motor"></progress>
         <button id="btRepetirMotor" type="button" class="mini" hidden>Tentar de novo</button>
       </div>
+      <details id="menuProjecto" class="menu-topo">
+        <summary class="botao-topo">Projecto</summary>
+        <div class="menu-lista">
+          <button id="btGuardarProjecto" type="button" disabled>Guardar projecto</button>
+          <label class="carregar">Abrir projecto<input id="inProjecto" type="file" accept=".json,application/json"></label>
+          <p>Um projecto reúne num ficheiro os seus dados, as variáveis criadas, o registo das análises e o relatório, para continuar mais tarde, neste ou noutro computador.</p>
+        </div>
+      </details>
       <button id="btRelatorioTopo" type="button" class="botao-topo">Extrair Relatório</button>
       <button id="btAssistente" type="button" class="botao-topo" aria-controls="pCopiloto" aria-expanded="false" hidden>Meu assistente Beta</button>
       <div id="modo" class="modo" role="radiogroup" aria-label="Modo de utilização">
@@ -50,10 +61,11 @@
     </button>
     <div id="infoConjunto" class="info-conjunto"></div>
     <div class="accoes-dados">
-      <label class="ligacao carregar">Carregar ficheiro CSV<input id="inFicheiro" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+      <label class="ligacao carregar">Carregar ficheiro<input id="inFicheiro" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      <button id="btColar" type="button" class="ligacao">Colar dados</button>
       <button id="btJuntar" type="button" class="ligacao" disabled>Juntar dados de outro conjunto</button>
     </div>
-    <p class="ajuda">Um ficheiro também pode ser arrastado para este painel: é lido neste navegador e não sai dele. Juntar dados acrescenta variáveis de outra base, por exemplo a inflação do INE à moeda do BNA.</p>
+    <p class="ajuda">Ficheiros CSV ou Excel, também arrastados para este painel, são lidos neste navegador e não saem dele. Juntar dados acrescenta variáveis de outra base, por exemplo a inflação do INE à moeda do BNA.</p>
     <div class="var-cabeca">
       <h3 class="sub">Variáveis</h3>
       <label class="oculto" for="inFiltro">Procurar variável</label>
@@ -73,7 +85,18 @@
       <form id="fCriar" class="form-criar">
         <label>Variável<select name="variavel"></select></label>
         <label>Transformação<select name="tipo"></select></label>
+        <label id="criarBase" hidden>Ano base<select name="base"></select></label>
+        <label id="criarDeflator" hidden>Deflator (índice de preços)<select name="deflator"></select></label>
         <button id="btCriar" type="submit" class="secundario precisa-motor" disabled>Criar</button>
+      </form>
+      <form id="fConverter" class="form-converter" hidden>
+        <p class="sub-criar">Converter a frequência</p>
+        <div class="linha-dummy">
+          <label>Para<select name="para"></select></label>
+          <label>Com<select name="metodo"><option value="media">a média do período</option><option value="soma">a soma do período</option><option value="fim">o valor do fim do período</option><option value="inicio">o valor do início do período</option></select></label>
+          <button type="submit" class="mini precisa-motor" disabled>Converter</button>
+        </div>
+        <p class="ajuda">Cria um conjunto novo em «Os meus dados», só com períodos completos. Use a média para taxas e preços, a soma para fluxos (exportações, crédito concedido) e o fim do período para saldos (moeda, reservas).</p>
       </form>
       <p class="sub-criar">Variáveis construídas</p>
       <div class="linha-accoes">
@@ -154,7 +177,7 @@
 <footer class="rodape">
   <img class="logo-rodape logo-claro" src="assets/dk-logo-claro.png" alt="Data Kapital" width="330" height="158">
   <img class="logo-rodape logo-escuro" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
-  <p>Beta, versão 0.6.0 (pré-visualização). Os cálculos correm neste navegador e os dados não saem dele. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
+  <p>Beta, versão 0.9.0 (pré-visualização). Os cálculos correm neste navegador e os dados não saem dele. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
   <p class="assinatura"><em>We measure it!</em></p>
 </footer>
 <script type="module" src="js/app.js"></script>
@@ -170,12 +193,56 @@
   </div>
   <div class="cat-corpo">
     <nav class="cat-classes" aria-label="Classes de dados"><ul id="catClasses"></ul>
-      <p class="cat-seus">Tem os seus dados? <label class="ligacao carregar">Carregar ficheiro CSV<input id="inFicheiroCat" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label></p></nav>
+      <p class="cat-seus">Tem os seus dados?<br><label class="ligacao carregar">Carregar ficheiro<input id="inFicheiroCat" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label> ou <button id="btColarCat" type="button" class="ligacao">colar dados</button></p></nav>
     <section class="cat-lista" aria-labelledby="tCatalogo">
       <p id="catResumo" class="cat-resumo" role="status"></p>
       <div id="catLista"></div>
     </section>
   </div>
+</dialog>
+
+<dialog id="dlgColar" class="dialogo" aria-labelledby="tColar">
+  <form id="fColar" method="dialog">
+    <div class="gaveta-topo"><h2 id="tColar">Colar dados</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <p class="ajuda">Copie a tabela numa folha de cálculo, com os nomes das colunas na primeira linha, e cole-a aqui. A coluna de tempo pode ter anos (2024), trimestres (2024T1) ou meses (2024-01).</p>
+    <label class="oculto" for="inColar">Dados a colar</label>
+    <textarea id="inColar" class="area-colar" rows="12" spellcheck="false" placeholder="ano	pib	inflacao&#10;2022	3,0	21,4&#10;2023	1,0	13,6&#10;2024	4,4	28,2"></textarea>
+    <div class="dialogo-accoes"><button type="button" class="secundario" data-fechar>Cancelar</button><button type="submit" class="primario">Usar estes dados</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgFolha" class="dialogo" aria-labelledby="tFolha">
+  <div class="gaveta-topo"><h2 id="tFolha">Que folha quer analisar?</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <p class="ajuda">O livro <strong id="folhaLivro"></strong> tem várias folhas com tabelas.</p>
+  <ul id="listaFolhas" class="cat-itens lista-folhas"></ul>
+</dialog>
+
+<dialog id="dlgImagem" class="dialogo dlg-imagem" aria-labelledby="tImagem">
+  <form id="fImagem" method="dialog">
+    <div class="gaveta-topo"><h2 id="tImagem">Imagem para partilhar</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <p class="ajuda">O gráfico com a marca Data Kapital, o título, a fonte dos dados e a assinatura, pronto para as redes sociais e para apresentações.</p>
+    <div class="img-corpo">
+      <div class="img-campos">
+        <fieldset class="img-formatos"><legend class="rot">Formato</legend>
+          <label class="caixa"><input type="radio" name="img_formato" value="quadrado" checked> Quadrado, 1080 × 1080 (Instagram, LinkedIn)</label>
+          <label class="caixa"><input type="radio" name="img_formato" value="paisagem"> Horizontal, 1600 × 900 (X, LinkedIn, diapositivos)</label>
+        </fieldset>
+        <label class="rot">Título<input type="text" name="img_titulo" maxlength="140"></label>
+        <label class="rot">Subtítulo (opcional)<input type="text" name="img_sub" maxlength="160"></label>
+        <label class="rot">Fonte dos dados<input type="text" name="img_fonte" maxlength="200" placeholder="Ex.: INE, Contas Nacionais Trimestrais"></label>
+      </div>
+      <div class="img-previa"><img id="imgPrevia" alt="Pré-visualização da imagem"><p id="imgEstado" class="ajuda" role="status" aria-live="polite"></p></div>
+    </div>
+    <div class="dialogo-accoes"><button type="button" class="secundario" data-fechar>Fechar</button><button id="btImagem" type="submit" class="primario">Descarregar imagem</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgLatex" class="dialogo dlg-latex" aria-labelledby="tLatex">
+  <div class="gaveta-topo"><h2 id="tLatex">Quadros em LaTeX</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <p id="latexInfo" class="ajuda"></p>
+  <label class="oculto" for="latexCodigo">Código LaTeX dos quadros</label>
+  <textarea id="latexCodigo" class="area-colar area-latex" rows="14" spellcheck="false" readonly></textarea>
+  <div class="dialogo-accoes"><button id="btLatexDesc" type="button" class="secundario">Descarregar ficheiro</button><button id="btLatexCopiar" type="button" class="primario">Copiar código</button></div>
 </dialog>
 
 <dialog id="dlgJuntar" class="dialogo" aria-labelledby="tJuntar">
