@@ -28,7 +28,7 @@ from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.filters.hp_filter import hpfilter
 from statsmodels.tsa.stattools import acf, adfuller, coint, kpss, pacf, zivot_andrews
 
-VERSAO = "0.5.0"
+VERSAO = "0.9.0"
 DADOS = {}  # nome -> {"df": DataFrame, "meta": dict}
 NOMES_TEMPO = {"ano", "year", "data", "date", "periodo", "período", "trimestre",
                "quarter", "mes", "mês", "month", "t", "tempo"}
@@ -300,6 +300,9 @@ def _codigo_transf(nova, t):
         parte = 0 if k == "hp_ciclo" else 1
         return ["from statsmodels.tsa.filters.hp_filter import hpfilter",
                 f'dados["{nova}"] = hpfilter({x}.dropna(), lamb={t.get("lambda", 1600)})[{parte}]']
+    if k == "hiato":
+        return ["from statsmodels.tsa.filters.hp_filter import hpfilter",
+                f'dados["{nova}"] = 100 * hpfilter(np.log({x}.dropna()), lamb={t.get("lambda", 1600)})[0]']
     if k == "tendencia":
         return [f'dados["{nova}"] = np.arange(1, len(dados) + 1)']
     if k == "dummy":
@@ -479,10 +482,29 @@ def resumo_ia(nome):
 NOMES_TRANSF = {"log": "log_{v}", "diff": "d_{v}", "diff2": "d2_{v}", "dlog": "cresc_{v}", "pct": "var_{v}",
                 "homologa": "vh_{v}", "lag": "{v}_l{k}", "quadrado": "quad_{v}", "raiz": "raiz_{v}", "inverso": "inv_{v}",
                 "padronizar": "z_{v}", "indice": "ind_{v}", "hp_ciclo": "ciclo_{v}", "hp_tendencia": "tend_{v}",
-                "mm": "mm{k}_{v}"}
+                "mm": "mm{k}_{v}", "sa": "{v}_sa", "interp": "{v}_comp", "indice_base": "ind_{v}_{b}", "real": "real_{v}",
+                "hiato": "hiato_{v}"}
 
 
-def _aplicar(s, tipo, k, freq):
+def _media_base(s, rot, base):
+    """Valor de referência de um período base: o próprio período ou, se for um ano numa série infra-anual, a média desse ano."""
+    base = str(base or "").strip()
+    rot = [str(r) for r in rot]
+    if base in rot:
+        v = s.iloc[rot.index(base)]
+        if pd.isna(v):
+            raise ErroMotor(f"A variável não tem valor em {base}.")
+        return float(v), base
+    if re.fullmatch(r"\d{4}", base):
+        idx = [j for j, r in enumerate(rot) if r.startswith(base)]
+        vals = s.iloc[idx].dropna() if idx else pd.Series(dtype=float)
+        if vals.empty:
+            raise ErroMotor(f"A variável não tem valores em {base}.")
+        return float(vals.mean()), base
+    raise ErroMotor(f"O período base «{base}» não existe na amostra.")
+
+
+def _aplicar(s, tipo, k, freq, rot=None, base=None, deflator=None, taxa=False):
     """Devolve a série transformada e informação adicional para o registo."""
     extra = {}
     positivos = (s.dropna() > 0).all()
@@ -532,20 +554,81 @@ def _aplicar(s, tipo, k, freq):
         ciclo, tend = hpfilter(x, lamb=lam)
         out = (ciclo if tipo == "hp_ciclo" else tend).reindex(s.index)
         extra["lambda"] = lam
+    elif tipo == "hiato":
+        # desvio face à tendência de Hodrick-Prescott do logaritmo, em percentagem (o hiato do produto, quando a série é o PIB real)
+        x = s.dropna()
+        if len(x) < 8:
+            raise ErroMotor("O filtro de Hodrick-Prescott precisa de pelo menos 8 observações.")
+        if (x <= 0).any():
+            raise ErroMotor("O hiato mede-se sobre o logaritmo e exige valores sempre positivos.")
+        lam = LAMBDA_HP.get(freq, 1600)
+        ciclo, _ = hpfilter(np.log(x), lamb=lam)
+        out = (100 * ciclo).reindex(s.index)
+        extra["lambda"] = lam
     elif tipo == "mm":
         k = max(2, k)
         out = s.rolling(k).mean()
+    elif tipo == "sa":
+        if freq not in ("trimestral", "mensal"):
+            raise ErroMotor("A dessazonalização aplica-se a dados trimestrais ou mensais.")
+        m = PERIODOS[freq]
+        x = s.dropna()
+        if len(x) < 2 * m + 1:
+            raise ErroMotor(f"Dessazonalizar exige pelo menos {2 * m + 1} observações seguidas ({'dois anos e um mês' if m == 12 else 'dois anos e um trimestre'}).")
+        if x.index[-1] - x.index[0] + 1 != len(x):
+            raise ErroMotor("A série tem valores em falta no meio. Preencha-os primeiro com «Valores em falta preenchidos».")
+        from statsmodels.tsa.seasonal import STL
+        # Ajuste multiplicativo (sobre o logaritmo) para níveis sempre positivos; aditivo para taxas e percentagens.
+        multiplicativo = bool((x > 0).all()) and not taxa
+        y = np.log(x) if multiplicativo else x
+        res = STL(y.values, period=m, robust=True).fit()
+        ajust = y.values - res.seasonal
+        out = pd.Series(np.exp(ajust) if multiplicativo else ajust, index=x.index).reindex(s.index)
+        extra.update(modelo="multiplicativo" if multiplicativo else "aditivo", periodo=m)
+    elif tipo == "interp":
+        falta = int(s.isna().sum())
+        out = s.interpolate(method="linear", limit_area="inside")
+        extra["preenchidos"] = int(falta - out.isna().sum())
+        if not extra["preenchidos"]:
+            raise ErroMotor("A variável não tem valores em falta entre a primeira e a última observação.")
+    elif tipo == "indice_base":
+        ref, b = _media_base(s, rot or [], base)
+        if ref == 0:
+            raise ErroMotor("O valor do período base é zero; escolha outro período.")
+        out = 100 * s / ref
+        extra["base"] = b
+    elif tipo == "real":
+        if deflator is None:
+            raise ErroMotor("Escolha a variável de preços que serve de deflator (por exemplo, o IPC ou o deflator do PIB).")
+        d = deflator.astype(float)
+        if (d.dropna() <= 0).any():
+            raise ErroMotor("O deflator tem de ser um índice de preços com valores positivos.")
+        if base:
+            ref, b = _media_base(d, rot or [], base)
+            out = s / d * ref
+            extra["base"] = b
+        else:
+            out = s / d * 100
     else:
         raise ErroMotor("Transformação desconhecida.")
     return out, k, extra
 
 
-def _criar(df, meta, variavel, tipo, lag=1, novo=None):
+def _criar(df, meta, variavel, tipo, lag=1, novo=None, base=None, deflator=None):
     s = _numerica(df, variavel)
     k = int(lag or 1)
-    freq = _frequencia(_rotulos(df, meta)) if meta.get("tempo") else None
-    out, k, extra = _aplicar(s, tipo, k, freq)
-    padrao = NOMES_TRANSF[tipo].format(v=variavel, k=k)
+    rot = _rotulos(df, meta)
+    freq = _frequencia(rot) if meta.get("tempo") else None
+    if tipo in ("sa", "interp", "indice_base", "real") and not meta.get("tempo"):
+        raise ErroMotor("Este tratamento aplica-se a séries temporais, ordenadas no tempo.")
+    d = _numerica(df, deflator) if tipo == "real" and deflator else None
+    rotulo = str(((meta.get("contexto") or {}).get("rotulos") or {}).get(variavel) or "")
+    origem = (meta.get("derivadas") or {}).get(variavel) or {}
+    taxa = "%" in rotulo or bool(re.match(r"(taxa|tx_|inflacao|cresc|var_|vh_|d_)", variavel)) or origem.get("tipo") in ("dlog", "pct", "homologa", "diff")
+    out, k, extra = _aplicar(s, tipo, k, freq, rot=rot, base=base, deflator=d, taxa=taxa)
+    if tipo == "real" and deflator:
+        extra["deflator"] = deflator
+    padrao = NOMES_TRANSF[tipo].format(v=variavel, k=k, b=re.sub(r"[^\w]", "", str(extra.get("base", ""))))
     novo = (novo or padrao).strip()
     if novo in df.columns and novo not in meta["derivadas"]:
         raise ErroMotor(f"Já existe uma variável chamada «{novo}».")
@@ -554,9 +637,9 @@ def _criar(df, meta, variavel, tipo, lag=1, novo=None):
     return novo
 
 
-def transformar(nome, variavel, tipo, lag=1, novo=None):
+def transformar(nome, variavel, tipo, lag=1, novo=None, base=None, deflator=None):
     df, meta = _conjunto(nome)
-    criada = _criar(df, meta, variavel, tipo, lag, novo)
+    criada = _criar(df, meta, variavel, tipo, lag, novo, base=base, deflator=deflator)
     r = resumo(nome)
     r["criada"] = criada
     return r
@@ -625,6 +708,64 @@ def criar_especial(nome, tipo, inicio=None, fim=None, novo=None):
     r = resumo(nome)
     r["criadas"] = criadas
     return r
+
+
+METODOS_FREQ = {"media": "médias do período", "soma": "somas do período", "fim": "valores do fim do período", "inicio": "valores do início do período"}
+
+
+def converter_frequencia(nome, para="trimestral", metodo="media"):
+    """Passa uma série mensal a trimestral ou anual, ou trimestral a anual. Só entram períodos completos."""
+    df, meta = _conjunto(nome)
+    t = meta.get("tempo")
+    rot = _rotulos(df, meta)
+    freq = _frequencia(rot) if t else None
+    if freq not in ("mensal", "trimestral"):
+        raise ErroMotor("A conversão de frequência aplica-se a séries mensais ou trimestrais.")
+    if para not in ("trimestral", "anual") or PERIODOS[para] >= PERIODOS[freq]:
+        raise ErroMotor("Escolha uma frequência mais baixa do que a actual (de mensal para trimestral ou anual, de trimestral para anual).")
+    if metodo not in METODOS_FREQ:
+        raise ErroMotor("Método de conversão desconhecido.")
+
+    def novo_rotulo(r):
+        r = str(r)
+        if freq == "mensal":
+            a, m = r.split("-")
+            return a if para == "anual" else f"{a}T{(int(m) - 1) // 3 + 1}"
+        a, q = re.fullmatch(r"(\d{4})\s*[TtQq](\d)", r).groups()
+        return a
+
+    por_grupo = PERIODOS[freq] // PERIODOS[para]
+    chave = pd.Series([novo_rotulo(r) for r in rot], index=df.index)
+    nums = [c for c in df.columns if c != t and pd.api.types.is_numeric_dtype(df[c])]
+    if not nums:
+        raise ErroMotor("O conjunto não tem variáveis numéricas para converter.")
+    linhas, incompletos = [], 0
+    for k, idx in chave.groupby(chave, sort=False).groups.items():
+        bloco = df.loc[idx, nums].astype(float)
+        if len(bloco) < por_grupo:
+            incompletos += 1
+            continue
+        lin = {"periodo": k}
+        for c in nums:
+            v = bloco[c]
+            if v.notna().sum() < por_grupo:
+                lin[c] = None
+            elif metodo == "media":
+                lin[c] = float(v.mean())
+            elif metodo == "soma":
+                lin[c] = float(v.sum())
+            elif metodo == "fim":
+                lin[c] = float(v.iloc[-1])
+            else:
+                lin[c] = float(v.iloc[0])
+        linhas.append(lin)
+    if len(linhas) < 3:
+        raise ErroMotor("Depois da conversão ficariam menos de três períodos completos.")
+    novo = pd.DataFrame(linhas)
+    texto = novo.to_csv(index=False)
+    return _limpar({"texto": texto, "de": freq, "para": para, "metodo": metodo, "descricao": METODOS_FREQ[metodo],
+                    "periodos": len(linhas), "incompletos": incompletos, "inicio": linhas[0]["periodo"], "fim": linhas[-1]["periodo"],
+                    "variaveis": nums, "fonte": meta.get("fonte")})
 
 
 def definir_fonte(nome, fonte=None):
@@ -3637,10 +3778,11 @@ DESCR_T = {"log": "o logaritmo", "diff": "a primeira diferença", "diff2": "a se
            "dlog": "a taxa de crescimento", "pct": "a variação percentual", "homologa": "a variação homóloga",
            "quadrado": "o quadrado", "raiz": "a raiz quadrada", "inverso": "o inverso", "padronizar": "o valor padronizado",
            "indice": "o índice", "hp_ciclo": "a componente cíclica", "hp_tendencia": "a tendência de Hodrick-Prescott",
+           "hiato": "o hiato face à tendência",
            "mm": "a média móvel"}
-UNID_T = {"log": None, "dlog": "%", "pct": "%", "homologa": "%", "quadrado": None, "raiz": None, "inverso": None,
+UNID_T = {"log": None, "dlog": "%", "pct": "%", "homologa": "%", "hiato": "%", "quadrado": None, "raiz": None, "inverso": None,
           "padronizar": "desvios-padrão", "indice": None}
-ESTACIONARIAS = {"diff", "diff2", "dlog", "pct", "homologa", "hp_ciclo", "padronizar"}
+ESTACIONARIAS = {"diff", "diff2", "dlog", "pct", "homologa", "hp_ciclo", "hiato", "padronizar"}
 UNIDADE_RE = re.compile(r"%|Kz|USD|dólar|barril|milh|milhar|TWh|kwanza", re.I)
 CONTRACCOES = {("de", "o"): "do", ("de", "a"): "da", ("de", "os"): "dos", ("de", "as"): "das",
                ("em", "o"): "no", ("em", "a"): "na", ("em", "os"): "nos", ("em", "as"): "nas",
@@ -5945,7 +6087,2129 @@ def combinar(nome, base, parte, variaveis=None, agregacao="media", fonte=None, u
             "notas": notas}
 
 
-FUNCOES = {"carregar_csv": carregar_csv, "combinar": combinar, "resumo": resumo, "resumo_ia": resumo_ia, "transformar": transformar,
+# ======================================================================= 0.8
+# Dados em painel, ARDL e NARDL, quebras estruturais, ciclo e hiato do produto, componentes principais e agrupamentos.
+
+def _mqo_np(X, y):
+    """MQO em numpy: coeficientes, resíduos e (X′X)⁻¹ (pseudo-inversa, robusta a colunas colineares)."""
+    XtXi = np.linalg.pinv(X.T @ X)
+    b = XtXi @ (X.T @ y)
+    return b, y - X @ b, XtXi
+
+
+def _cov_agrupada(X, e, g, XtXi, k):
+    """Covariâncias agrupadas por unidade (Liang e Zeger), com a correcção de pequenas amostras G/(G−1)·(N−1)/(N−k)."""
+    G = int(g.max()) + 1
+    somas = np.zeros((G, X.shape[1]))
+    np.add.at(somas, g, X * e[:, None])
+    n = len(e)
+    c = (G / (G - 1)) * ((n - 1) / max(1, n - k)) if G > 1 else 1.0
+    return c * XtXi @ (somas.T @ somas) @ XtXi
+
+
+def _singular(pl):
+    """«províncias» dá «província»; «regiões», «região»; «países», «país»."""
+    pl = str(pl or "unidades")
+    for a, b in (("ões", "ão"), ("ães", "ão"), ("ais", "al"), ("eis", "el"), ("íses", "ís"), ("ises", "is"), ("res", "r"), ("zes", "z")):
+        if pl.endswith(a):
+            return pl[: -len(a)] + b
+    if pl == "países":
+        return "país"
+    return pl[:-1] if pl.endswith("s") else pl
+
+
+def _coefs_quadro(nomes, b, V, gl, idx=None):
+    """Linhas de um quadro de coeficientes (t de Student com gl graus de liberdade)."""
+    idx = range(len(b)) if idx is None else idx
+    linhas, out = [], {}
+    tc = stats.t.ppf(0.975, gl)
+    for i in idx:
+        ep = math.sqrt(V[i, i]) if V[i, i] > 0 else float("nan")
+        t = b[i] / ep if ep and np.isfinite(ep) and ep > 0 else float("nan")
+        p = float(2 * stats.t.sf(abs(t), gl)) if np.isfinite(t) else float("nan")
+        linhas.append([nomes[i], float(b[i]), ep, t, p, b[i] - tc * ep, b[i] + tc * ep, _sig(p)])
+        out[nomes[i]] = {"coef": float(b[i]), "ep": ep, "t": t, "p": p}
+    return linhas, out
+
+
+EFEITOS_TXT = {"fixos": "efeitos fixos", "aleatorios": "efeitos aleatórios", "agrupado": "MQO agrupado"}
+EFEITOS_TIT = {"fixos": "Efeitos fixos", "aleatorios": "Efeitos aleatórios", "agrupado": "MQO agrupado"}
+
+
+def painel(nome, y, xs, efeitos="auto", tempo=False, erros="cluster", amostra=None):
+    df0, meta = _conjunto(nome)
+    pn = meta.get("painel")
+    if not pn:
+        est = _estrutura(meta)
+        raise ErroMotor("Os modelos de dados em painel pedem várias unidades observadas em vários períodos, por exemplo províncias em vários anos. "
+                        + {"temporal": "Este conjunto é uma série temporal: use a regressão linear ou os modelos de séries temporais.",
+                           "seccional": "Este conjunto é um corte transversal, com uma só observação por unidade: use a regressão linear."}.get(
+                            est, "Neste conjunto não foram reconhecidas uma coluna de unidades e outra de tempo."))
+    xs = [x for x in (xs or []) if x and x != y]
+    if not y or not xs:
+        raise ErroMotor("Escolha a variável dependente e pelo menos uma explicativa.")
+    efeitos = efeitos if efeitos in ("auto", "fixos", "aleatorios", "agrupado") else "auto"
+    erros = "habituais" if erros == "habituais" else "cluster"
+    tempo = bool(tempo)
+    cols = [y] + list(xs)
+    d = pd.DataFrame({c: _numerica(df0, c) for c in cols})
+    d["__id__"] = df0[pn["id"]].astype(str).str.strip()
+    d["__t__"] = df0[pn["tempo"]].map(_rotulo)
+    d = d.dropna(subset=cols).sort_values(["__id__", "__t__"]).reset_index(drop=True)
+    gid, unidades = pd.factorize(d["__id__"])
+    tid, periodos = pd.factorize(d["__t__"], sort=True)
+    n, N, P = len(d), len(unidades), len(periodos)
+    if N < 2 or P < 2:
+        raise ErroMotor("O painel precisa de pelo menos duas unidades e dois períodos com dados completos.")
+    Ti = np.bincount(gid, minlength=N).astype(float)
+    yv = d[y].to_numpy(float)
+    absorvidas = []
+    if tempo:
+        D = np.zeros((n, P - 1))
+        for j in range(1, P):
+            D[tid == j, j - 1] = 1.0
+        # explicativas que só variam no tempo (iguais para todas as unidades, como o ano) ficam absorvidas pelos efeitos de tempo
+        Zt = np.column_stack([np.ones(n), D])
+        for x in list(xs):
+            v = d[x].to_numpy(float)
+            r_ = v - Zt @ np.linalg.lstsq(Zt, v, rcond=None)[0]
+            if np.abs(r_).max() <= 1e-9 * (1 + np.abs(v).max()):
+                absorvidas.append(x)
+        xs = [x for x in xs if x not in absorvidas]
+        if not xs:
+            raise ErroMotor(f"{_cap(_lista(absorvidas))} só {'varia' if len(absorvidas) == 1 else 'variam'} no tempo, da mesma forma em todas as unidades, "
+                            "e fica absorvida pelos efeitos de tempo. Retire os efeitos de tempo ou escolha explicativas que variem entre unidades.")
+    Xb = d[list(xs)].to_numpy(float)
+    nomes = list(xs)
+    if tempo:
+        Xb = np.column_stack([Xb, D])
+        nomes += [f"Período {periodos[j]}" for j in range(1, P)]
+    K, kx = Xb.shape[1], len(xs)
+    if n <= K + N + 1:
+        raise ErroMotor(f"Há {n} observações completas para {K} coeficientes e {N} unidades: não chega para estimar os efeitos fixos. "
+                        "Retire explicativas ou os efeitos de tempo.")
+
+    def media_u(v):
+        return np.bincount(gid, weights=v, minlength=N) / Ti
+
+    ybar = media_u(yv)
+    Xbar = np.column_stack([media_u(Xb[:, j]) for j in range(K)])
+    # MQO agrupado
+    Xp = np.column_stack([np.ones(n), Xb])
+    bp, e_p, XtXi_p = _mqo_np(Xp, yv)
+    ssr_p, gl_p = float(e_p @ e_p), n - K - 1
+    V_p = _cov_agrupada(Xp, e_p, gid, XtXi_p, K + 1) if erros == "cluster" else (ssr_p / gl_p) * XtXi_p
+    # efeitos fixos (transformação within)
+    yw = yv - ybar[gid]
+    Xw_tudo = Xb - Xbar[gid]
+    varia = [bool(np.abs(Xw_tudo[:, j]).max() > 1e-10 * (1 + np.abs(Xb[:, j]).max())) for j in range(K)]
+    if not any(varia[:kx]):
+        raise ErroMotor("Nenhuma das explicativas varia ao longo do tempo dentro das unidades: o modelo de efeitos fixos não as consegue estimar. "
+                        "Use o MQO agrupado ou escolha explicativas que mudem no tempo.")
+    idx_f = [j for j in range(K) if varia[j]]
+    invariantes = [nomes[j] for j in range(kx) if not varia[j]]
+    Xw = Xw_tudo[:, idx_f]
+    Kf = len(idx_f)
+    bf, e_f, XtXi_f = _mqo_np(Xw, yw)
+    ssr_f, gl_f = float(e_f @ e_f), n - N - Kf
+    s2_f = ssr_f / gl_f
+    V_f_hab = s2_f * XtXi_f
+    V_f = _cov_agrupada(Xw, e_f, gid, XtXi_f, Kf + 1) if erros == "cluster" else V_f_hab
+    alfa = ybar - Xbar[:, idx_f] @ bf
+    a0 = float(yv.mean() - Xb[:, idx_f].mean(axis=0) @ bf)
+    desvio = alfa - a0
+    sst_w = float(yw @ yw)
+    r2w_f = 1 - ssr_f / sst_w if sst_w > 0 else None
+
+    def r2s(bx, idx):
+        xb_obs = Xb[:, idx] @ bx
+        xb_u = Xbar[:, idx] @ bx
+        r2o = float(np.corrcoef(yv, xb_obs)[0, 1] ** 2) if np.std(xb_obs) > 0 else None
+        r2b = float(np.corrcoef(ybar, xb_u)[0, 1] ** 2) if np.std(xb_u) > 0 and N > 2 else None
+        rw = yw - Xw_tudo[:, idx] @ bx
+        r2w = float(1 - (rw @ rw) / sst_w) if sst_w > 0 else None
+        return r2w, r2b, r2o
+
+    r2_f = (r2w_f,) + r2s(bf, idx_f)[1:]
+    num_gl = gl_p - gl_f
+    F_fe = ((ssr_p - ssr_f) / num_gl) / s2_f if num_gl > 0 else float("nan")
+    p_fe = float(stats.f.sf(F_fe, num_gl, gl_f)) if num_gl > 0 else None
+    # efeitos aleatórios (Swamy e Arora)
+    Xbe = np.column_stack([np.ones(N), Xbar])
+    rank_b = int(np.linalg.matrix_rank(Xbe))
+    re_ok = N > rank_b
+    br = V_r = V_r_hab = theta = s2_u = None
+    r2_r = (None, None, None)
+    if re_ok:
+        bb, eb, _ = _mqo_np(Xbe, ybar)
+        s2_b = float(eb @ eb) / (N - rank_b)
+        T_harm = N / float(np.sum(1.0 / Ti))
+        s2_u = max(0.0, s2_b - s2_f / T_harm)
+        theta = 1 - np.sqrt(s2_f / (Ti * s2_u + s2_f))
+        th = theta[gid]
+        Xr = np.column_stack([1 - th, Xb - th[:, None] * Xbar[gid]])
+        yr = yv - th * ybar[gid]
+        br, e_r, XtXi_r = _mqo_np(Xr, yr)
+        s2_r = float(e_r @ e_r) / (n - K - 1)
+        V_r_hab = s2_r * XtXi_r
+        V_r = _cov_agrupada(Xr, e_r, gid, XtXi_r, K + 1) if erros == "cluster" else V_r_hab
+        r2_r = r2s(br[1:], list(range(K)))
+    # teste LM de Breusch e Pagan (versão de Baltagi e Li para painéis não balanceados)
+    soma_u = np.bincount(gid, weights=e_p, minlength=N)
+    den = 2 * float(np.sum(Ti * (Ti - 1)))
+    LM = (n ** 2 / den) * (float(soma_u @ soma_u) / ssr_p - 1) ** 2 if den > 0 and ssr_p > 0 else float("nan")
+    p_lm = float(stats.chi2.sf(LM, 1)) if np.isfinite(LM) else None
+    # Hausman habitual e versão robusta de Mundlak, só para as explicativas que variam no tempo
+    tv = [j for j in idx_f if j < kx]
+    H = p_h = None
+    h_pd = True
+    gl_h = len(tv)
+    if re_ok and tv:
+        i_f = [idx_f.index(j) for j in tv]
+        i_r = [1 + j for j in tv]
+        dv = bf[i_f] - br[i_r]
+        Vd = V_f_hab[np.ix_(i_f, i_f)] - V_r_hab[np.ix_(i_r, i_r)]
+        Vd = (Vd + Vd.T) / 2
+        ev = np.linalg.eigvalsh(Vd)
+        tol = 1e-10 * max(1.0, float(np.abs(ev).max()))
+        h_pd = bool(np.all(ev > tol))
+        gl_h = len(dv) if h_pd else int(np.sum(ev > tol))
+        H = float(dv @ np.linalg.pinv(Vd) @ dv)
+        p_h = float(stats.chi2.sf(H, gl_h)) if H >= 0 and gl_h > 0 else None
+    F_m = p_m = None
+    if tv and N > len(tv) + 1:
+        Xm = np.column_stack([np.ones(n), Xb, Xbar[gid][:, tv]])
+        bm, e_m, XtXi_m = _mqo_np(Xm, yv)
+        Vm = _cov_agrupada(Xm, e_m, gid, XtXi_m, Xm.shape[1])
+        pos = list(range(1 + K, 1 + K + len(tv)))
+        cm, Vc = bm[pos], Vm[np.ix_(pos, pos)]
+        F_m = float(cm @ np.linalg.pinv(Vc) @ cm) / len(pos)
+        p_m = float(stats.f.sf(F_m, len(pos), N - 1))
+    # autocorrelação (Wooldridge) e dependência entre unidades (Pesaran)
+    F_w = p_w = None
+    try:
+        mesmo = np.r_[False, gid[1:] == gid[:-1]]
+        ii = np.where(mesmo)[0]
+        if len(ii) > len(idx_f) + 5:
+            dX = (Xb[ii] - Xb[ii - 1])[:, idx_f]
+            bd, ed, _ = _mqo_np(dX, yv[ii] - yv[ii - 1])
+            gd = gid[ii]
+            jj = np.where(np.r_[False, gd[1:] == gd[:-1]])[0]
+            if len(jj) > 5:
+                e1, e0, g2 = ed[jj], ed[jj - 1], gd[jj]
+                rho_w = float(e0 @ e1) / float(e0 @ e0)
+                u = e1 - rho_w * e0
+                G2 = len(np.unique(g2))
+                sm_ = np.bincount(g2, weights=e0 * u, minlength=N)
+                var_w = (float(sm_ @ sm_) / float(e0 @ e0) ** 2) * G2 / max(1, G2 - 1)
+                F_w = (rho_w + 0.5) ** 2 / var_w if var_w > 0 else None
+                p_w = float(stats.f.sf(F_w, 1, G2 - 1)) if F_w is not None and G2 > 1 else None
+    except Exception:  # noqa: BLE001
+        F_w = p_w = None
+    CD = p_cd = None
+    try:
+        R = np.full((N, P), np.nan)
+        R[gid, tid] = e_f
+        soma, pares = 0.0, 0
+        for i in range(N):
+            for j in range(i + 1, N):
+                c = ~np.isnan(R[i]) & ~np.isnan(R[j])
+                Tij = int(c.sum())
+                if Tij >= 3 and np.std(R[i, c]) > 0 and np.std(R[j, c]) > 0:
+                    soma += math.sqrt(Tij) * float(np.corrcoef(R[i, c], R[j, c])[0, 1])
+                    pares += 1
+        if pares:
+            CD = soma / math.sqrt(pares)
+            p_cd = float(2 * stats.norm.sf(abs(CD)))
+    except Exception:  # noqa: BLE001
+        CD = p_cd = None
+    # escolha do modelo
+    teste_h = p_m if erros == "cluster" and p_m is not None else p_h
+    if not re_ok:
+        recomendado = "fixos" if p_fe is not None and p_fe < 0.05 else "agrupado"
+    elif teste_h is not None and teste_h < 0.05:
+        recomendado = "fixos"
+    elif (p_lm is not None and p_lm < 0.05) or (p_fe is not None and p_fe < 0.05):
+        recomendado = "aleatorios" if teste_h is not None else "fixos"
+    else:
+        recomendado = "agrupado"
+    escolhido = recomendado if efeitos == "auto" else efeitos
+    if escolhido == "aleatorios" and not re_ok:
+        raise ErroMotor(f"Com {N} unidades e {K} explicativas, não há graus de liberdade para estimar a variância dos efeitos aleatórios. "
+                        "Use os efeitos fixos ou o MQO agrupado.")
+    gl_t = (N - 1) if erros == "cluster" else {"fixos": gl_f, "aleatorios": n - K - 1, "agrupado": gl_p}[escolhido]
+    gl_t = max(1, gl_t)
+    if escolhido == "fixos":
+        nomes_m, b_m, V_m = [nomes[j] for j in idx_f], bf, V_f
+        idx_mostrar = [i for i, j in enumerate(idx_f) if j < kx]
+        r2w, r2b, r2o = r2_f
+    elif escolhido == "aleatorios":
+        nomes_m, b_m, V_m = ["Constante"] + nomes, br, V_r
+        idx_mostrar = list(range(1 + kx))
+        r2w, r2b, r2o = r2_r
+    else:
+        nomes_m, b_m, V_m = ["Constante"] + nomes, bp, V_p
+        idx_mostrar = list(range(1 + kx))
+        r2w, r2b, r2o = r2s(bp[1:], list(range(K)))
+    linhas, est = _coefs_quadro(nomes_m, b_m, V_m, gl_t, idx_mostrar)
+    unid_pl = _nome_unid(meta)
+    unid_sg = _singular(unid_pl)
+    nota_ep = (f"Erros-padrão agrupados por {unid_sg} ({N} grupos), robustos à heterocedasticidade e à autocorrelação dentro de cada {unid_sg}."
+               if erros == "cluster" else "Erros-padrão habituais, que supõem erros homocedásticos e sem autocorrelação.")
+    quadros = [{"titulo": f"{EFEITOS_TIT[escolhido]}: variável dependente {y}",
+                "colunas": ["Variável", "Coeficiente", "Erro-padrão", "t", "p-valor", "IC 95% inf.", "IC 95% sup.", ""],
+                "formatos": ["txt", "num", "num", "num", "p", "num", "num", "txt"], "linhas": linhas,
+                "notas": nota_ep + (" Inclui efeitos de tempo (um por período), não mostrados." if tempo else "")
+                + (" A constante dos efeitos fixos é própria de cada " + unid_sg + "." if escolhido == "fixos" else "")
+                + " *** p < 0,01; ** p < 0,05; * p < 0,1."}]
+
+    def ep_de(V, i):
+        return math.sqrt(V[i, i]) if V is not None and V[i, i] > 0 else None
+
+    comp = []
+    for j, x in enumerate(xs):
+        lin = [x, float(bp[1 + j]), ep_de(V_p, 1 + j)]
+        lin += ([float(bf[idx_f.index(j)]), ep_de(V_f, idx_f.index(j))] if j in idx_f else [None, None])
+        lin += ([float(br[1 + j]), ep_de(V_r, 1 + j)] if re_ok else [None, None])
+        comp.append(lin)
+    quadros.append({"titulo": "Os três estimadores lado a lado", "colunas": ["Variável", "MQO agrupado", "Erro-padrão", "Efeitos fixos", "Erro-padrão",
+                                                                         "Efeitos aleatórios", "Erro-padrão"],
+                    "formatos": ["txt"] + ["num"] * 6, "linhas": comp,
+                    "notas": nota_ep + " Um traço indica que o modelo não estima o coeficiente."})
+    testes = []
+    if p_fe is not None:
+        testes.append([f"F de efeitos fixos", f"as constantes das {unid_pl} são iguais (não há efeitos fixos)", F_fe, f"{num_gl}; {gl_f}", p_fe, _decisao(p_fe)])
+    if p_lm is not None:
+        testes.append(["LM de Breusch e Pagan", "a variância dos efeitos aleatórios é nula", LM, "1", p_lm, _decisao(p_lm)])
+    if p_h is not None:
+        testes.append(["Hausman", "as diferenças entre efeitos fixos e aleatórios não são sistemáticas", H, str(gl_h), p_h, _decisao(p_h)])
+    if p_m is not None:
+        testes.append(["Hausman robusto (Mundlak)", "as médias das explicativas por " + unid_sg + " não entram no modelo", F_m,
+                       f"{len(tv)}; {N - 1}", p_m, _decisao(p_m)])
+    if p_w is not None:
+        testes.append(["Wooldridge", "sem autocorrelação de 1.ª ordem nos erros", F_w, f"1; {N - 1}", p_w, _decisao(p_w)])
+    if p_cd is not None:
+        testes.append(["CD de Pesaran", f"os erros das {unid_pl} não estão correlacionados entre si", CD, None, p_cd, _decisao(p_cd)])
+    quadros.append({"titulo": "Testes de especificação", "colunas": ["Teste", "H0", "Estatística", "gl", "p-valor", "Decisão"],
+                    "formatos": ["txt", "txt", "num", "txt", "p", "txt"], "linhas": testes,
+                    "notas": "O teste de Hausman usa as variâncias habituais; a versão de Mundlak usa erros agrupados e é válida com heterocedasticidade e autocorrelação."})
+    sig_u_fe = float(np.sqrt(np.average(desvio ** 2, weights=Ti)))
+    rho_var = (s2_u / (s2_u + s2_f)) if re_ok and s2_u is not None and (s2_u + s2_f) > 0 else (sig_u_fe ** 2 / (sig_u_fe ** 2 + s2_f))
+    comp_v = [["R² within (variação dentro das unidades)", r2w], ["R² between (variação entre unidades)", r2b], ["R² global", r2o],
+              ["σᵤ (desvio-padrão dos efeitos das unidades)", math.sqrt(s2_u) if re_ok and s2_u is not None else sig_u_fe],
+              ["σₑ (desvio-padrão do erro)", math.sqrt(s2_f)], ["ρ (parte da variância devida às unidades)", rho_var]]
+    if re_ok and theta is not None:
+        comp_v.append(["θ (peso da média de cada unidade nos efeitos aleatórios)", float(np.median(theta))])
+    comp_v += [["Unidades", N], ["Períodos", P], ["Observações", n]]
+    quadros.append({"titulo": "Ajustamento e componentes da variância", "colunas": ["Medida", "Valor"], "formatos": ["txt", "num"],
+                    "linhas": comp_v, "formatos_linhas": [None] * (len(comp_v) - 3) + ["int", "int", "int"],
+                    "notas": "Os R² referem-se ao modelo escolhido. σᵤ e ρ vêm da decomposição de Swamy e Arora"
+                             + ("." if re_ok else "; sem graus de liberdade para os efeitos aleatórios, usam os efeitos fixos estimados.")})
+    diag = []
+    if p_fe is not None:
+        diag.append({"nome": f"Diferenças permanentes entre {unid_pl} (F de efeitos fixos)", "estatistica": F_fe, "p": p_fe,
+                     "estado": "info", "texto": "As constantes das unidades diferem: o MQO agrupado fica enviesado." if p_fe < 0.05 else
+                     "Não se rejeita que as constantes das unidades sejam iguais."})
+    if p_lm is not None:
+        diag.append({"nome": "Efeitos aleatórios (LM de Breusch e Pagan)", "estatistica": LM, "p": p_lm, "estado": "info",
+                     "texto": "Há variância entre unidades: os efeitos aleatórios são preferíveis ao MQO agrupado." if p_lm < 0.05 else
+                     "Não se rejeita a ausência de efeitos aleatórios."})
+    if teste_h is not None:
+        diag.append({"nome": "Efeitos fixos ou aleatórios (" + ("Hausman robusto, Mundlak" if teste_h == p_m else "Hausman") + ")",
+                     "estatistica": F_m if teste_h == p_m else H, "p": teste_h, "estado": "info",
+                     "texto": "As diferenças entre unidades estão correlacionadas com as explicativas: use os efeitos fixos." if teste_h < 0.05 else
+                     "Não se rejeita a independência entre as diferenças das unidades e as explicativas: os efeitos aleatórios são consistentes."})
+    if p_w is not None:
+        diag.append({"nome": "Autocorrelação dos erros (Wooldridge)", "estatistica": F_w, "p": p_w,
+                     "estado": "ok" if p_w >= 0.05 or erros == "cluster" else "atencao",
+                     "texto": "Não há sinal de autocorrelação de primeira ordem." if p_w >= 0.05 else
+                     ("Há autocorrelação; os erros agrupados por unidade já a têm em conta." if erros == "cluster" else
+                      "Há autocorrelação: use erros agrupados por unidade.")})
+    if p_cd is not None:
+        diag.append({"nome": "Dependência entre unidades (CD de Pesaran)", "estatistica": CD, "p": p_cd,
+                     "estado": "ok" if p_cd >= 0.05 or tempo else "atencao",
+                     "texto": "Os erros das unidades não estão correlacionados entre si." if p_cd >= 0.05 else
+                     ("Há correlação entre unidades, em parte absorvida pelos efeitos de tempo." if tempo else
+                      "Há choques comuns às unidades: inclua efeitos de tempo.")})
+    fonte = meta.get("fonte")
+    ordem = np.argsort(-desvio)
+    cats = [str(unidades[i]) for i in ordem]
+    vals = [float(desvio[i]) for i in ordem]
+    nota_r = None
+    if len(cats) > 30:
+        nota_r = f"As 12 {unid_pl} mais acima e as 12 mais abaixo de {len(cats)}."
+        cats, vals = cats[:12] + ["…"] + cats[-12:], vals[:12] + [None] + vals[-12:]
+    graf = [{"tipo": "ranking", "titulo": f"Efeitos fixos: diferença de cada {unid_sg} face à média em {y}, descontadas as explicativas",
+             "categorias": cats, "valores": vals, "fonte": fonte, "nota": nota_r}]
+    j0 = idx_f.index(tv[0]) if tv else None
+    if j0 is not None:
+        xw0 = Xw[:, j0]
+        graf.append({"tipo": "dispersao", "titulo": f"Variação dentro das {unid_pl}: {xs[tv[0]]} e {y} em desvios face à média de cada {unid_sg}",
+                     "x_nome": f"{xs[tv[0]]} (desvio)", "y_nome": f"{y} (desvio)", "fonte": fonte,
+                     "pontos": [[float(a), float(b)] for a, b in zip(xw0, yw)],
+                     "rotulos": [f"{u} {t}" for u, t in zip(d["__id__"], d["__t__"])],
+                     "reta": {"a": 0.0, "b": float(bf[j0])},
+                     "nota": "A recta tem o declive estimado pelos efeitos fixos (sem as outras explicativas, os pontos podem afastar-se dela)."})
+    factos = {"n": n, "unidades": N, "periodos": P, "r2_within": r2w, "r2_between": r2b, "r2_global": r2o, "rho": rho_var,
+              "sigma_e": math.sqrt(s2_f), "f_fe": F_fe, "f_fe_p": p_fe, "lm": LM, "lm_p": p_lm, "hausman": H, "hausman_p": p_h,
+              "mundlak": F_m, "mundlak_p": p_m, "wooldridge_p": p_w, "cd": CD, "cd_p": p_cd}
+    for nm_, v in est.items():
+        nk = "Constante" if nm_ == "Constante" else nm_
+        factos[f"coef.{nk}"], factos[f"ep.{nk}"], factos[f"p.{nk}"] = v["coef"], v["ep"], v["p"]
+    for j, x in enumerate(xs):
+        if j in idx_f:
+            factos[f"fe_coef.{x}"] = float(bf[idx_f.index(j)])
+        if re_ok:
+            factos[f"re_coef.{x}"] = float(br[1 + j])
+        factos[f"pool_coef.{x}"] = float(bp[1 + j])
+    detalhe = [_secao_quadro(f"Efeitos fixos estimados por {unid_sg}", [unid_sg.capitalize(), "Diferença face à média", "Constante própria", "Períodos"],
+                             [[str(unidades[i]), float(desvio[i]), float(alfa[i]), int(Ti[i])] for i in ordem], ["txt", "num", "num", "int"],
+                             "Constante própria: média de cada unidade menos o efeito médio das explicativas. A diferença face à média pesa cada unidade pelo número de períodos.")]
+    if tempo:
+        it = [i for i, j in enumerate(idx_f) if j >= kx] if escolhido == "fixos" else [1 + j for j in range(kx, K)]
+        ld, _ = _coefs_quadro(nomes_m, b_m, V_m, gl_t, it)
+        detalhe.append(_secao_quadro("Efeitos de tempo (face ao primeiro período)", ["Período", "Coeficiente", "Erro-padrão", "t", "p-valor",
+                                                                                  "IC 95% inf.", "IC 95% sup.", ""], ld,
+                                     ["txt", "num", "num", "num", "p", "num", "num", "txt"]))
+    detalhe.append(_secao_nota("Como se calcula", [
+        "Efeitos fixos: subtrai-se a cada variável a média da sua unidade (transformação within) e estima-se por MQO; a constante de cada unidade é a "
+        "média de y menos o efeito médio das explicativas. Os graus de liberdade descontam uma constante por unidade.",
+        "Efeitos aleatórios: transformação de quase-médias, yᵢₜ − θᵢȳᵢ, com θᵢ = 1 − √(σ²ₑ / (Tᵢσ²ᵤ + σ²ₑ)); as variâncias vêm dos efeitos fixos (σ²ₑ) e "
+        "da regressão entre médias (σ²ᵤ), pelo método de Swamy e Arora.",
+        "Hausman: H = (b_EF − b_EA)′ [V(b_EF) − V(b_EA)]⁻¹ (b_EF − b_EA), qui-quadrado com tantos graus de liberdade como coeficientes comparados. "
+        "Versão de Mundlak: acrescentam-se ao MQO agrupado as médias das explicativas por unidade e testa-se, com erros agrupados, se são nulas.",
+        "LM de Breusch e Pagan, na forma de Baltagi e Li: LM = N² / (2ΣTᵢ(Tᵢ − 1)) · (Σᵢ(Σₜeᵢₜ)² / Σe² − 1)², qui-quadrado com 1 grau de liberdade.",
+        "Wooldridge: regressão em primeiras diferenças e teste de que a autocorrelação dos seus resíduos é −0,5. CD de Pesaran: média das correlações "
+        "entre os resíduos das unidades, normal padrão sem dependência."]))
+    leitura_info = {"escolhido": escolhido, "recomendado": recomendado, "pedido": efeitos, "erros": erros, "tempo": tempo, "N": N, "P": P, "n": n,
+                    "Tmin": int(Ti.min()), "Tmax": int(Ti.max()), "unid_pl": unid_pl, "unid_sg": unid_sg, "re_ok": re_ok,
+                    "coef": {x: est[x]["coef"] for x in xs if x in est}, "p": {x: est[x]["p"] for x in xs if x in est},
+                    "invariantes": invariantes, "absorvidas": absorvidas, "p_fe": p_fe, "p_lm": p_lm, "p_h": p_h, "h_pd": h_pd, "p_m": p_m, "teste_h": teste_h,
+                    "p_w": p_w, "p_cd": p_cd, "r2w": r2w, "r2o": r2o, "rho": rho_var,
+                    "topo": [(str(unidades[i]), float(desvio[i])) for i in ordem[:3]],
+                    "fundo": [(str(unidades[i]), float(desvio[i])) for i in ordem[::-1][:3]]}
+    try:
+        leitura = _leitura_painel(meta, y, list(xs), leitura_info)
+    except Exception as ex:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(ex).__name__}: {ex}"}
+    cov_c = 'cov_type="clustered", cluster_entity=True' if erros == "cluster" else 'cov_type="unadjusted"'
+    fx = " + ".join(xs)
+    codigo = _codigo_base(nome) + [
+        "# O pacote linearmodels (Kevin Sheppard) estima os mesmos modelos fora do navegador: pip install linearmodels",
+        "from linearmodels.panel import PanelOLS, PooledOLS, RandomEffects",
+        f'd = dados.dropna(subset={cols!r}).set_index(["{pn["id"]}", "{pn["tempo"]}"])',
+        f'ef = PanelOLS.from_formula("{y} ~ {fx} + EntityEffects{" + TimeEffects" if tempo else ""}", d).fit({cov_c})',
+        f'ea = RandomEffects.from_formula("{y} ~ 1 + {fx}", d).fit({cov_c})',
+        f'ag = PooledOLS.from_formula("{y} ~ 1 + {fx}", d).fit({cov_c})',
+        "print(ef.summary); print(ea.summary)"]
+    return _limpar({"tipo": "painel", "titulo": f"Dados em painel ({EFEITOS_TXT[escolhido]}): {y}", "leitura": leitura,
+                    "especificacao": {"y": y, "xs": list(xs), "efeitos": escolhido, "pedido": efeitos, "recomendado": recomendado,
+                                      "tempo": tempo, "erros": erros, "n": n, "unidades": N, "periodos": P,
+                                      "inicio": str(periodos[0]), "fim": str(periodos[-1])},
+                    "metricas": [{"nome": "Modelo", "valor": EFEITOS_TIT[escolhido], "fmt": "txt"},
+                                 {"nome": "R² within" if escolhido == "fixos" else "R² global", "valor": r2w if escolhido == "fixos" else r2o, "fmt": "num"},
+                                 {"nome": unid_pl.capitalize(), "valor": N, "fmt": "int"},
+                                 {"nome": "Observações", "valor": n, "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": diag, "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": []})
+
+
+def _leitura_painel(meta, y, xs, info):
+    dy = _dv(meta, y)
+    pl, sg = info["unid_pl"], info["unid_sg"]
+    seccoes, qual = [], []
+    bal = info["Tmin"] == info["Tmax"]
+    p1 = (f"Os dados formam um painel de {info['N']} {pl} observadas em {info['P']} períodos"
+          + (", sempre os mesmos para todas" if bal else f", entre {info['Tmin']} e {info['Tmax']} por {sg} (painel não balanceado)")
+          + f", num total de {info['n']} observações. Num painel, cada {sg} aparece várias vezes, o que permite separar o que distingue as {pl} "
+          "de forma permanente do que muda ao longo do tempo. Foram estimados três modelos: o MQO agrupado, que ignora essa estrutura; o de efeitos "
+          f"fixos, que dá a cada {sg} a sua própria constante e usa apenas a variação dentro de cada uma; e o de efeitos aleatórios, que trata as "
+          "diferenças entre unidades como aleatórias e independentes das explicativas.")
+    frases = []
+    if info["p_fe"] is not None:
+        frases.append(f"O teste F rejeita que as constantes das {pl} sejam todas iguais ({_tp(info['p_fe'])}): há diferenças permanentes entre "
+                      f"{pl}, que o MQO agrupado ignora." if info["p_fe"] < 0.05 else
+                      f"O teste F não rejeita que as constantes das {pl} sejam iguais ({_tp(info['p_fe'])}): depois de considerar as explicativas, "
+                      "não há sinal de diferenças permanentes entre unidades.")
+    if info["p_lm"] is not None:
+        frases.append(f"O teste LM de Breusch e Pagan {'rejeita' if info['p_lm'] < 0.05 else 'não rejeita'} a ausência de efeitos aleatórios "
+                      f"({_tp(info['p_lm'])}).")
+    th = info["teste_h"]
+    if th is not None:
+        nome_h = "O teste de Hausman, na versão robusta de Mundlak," if th == info["p_m"] else "O teste de Hausman"
+        frases.append(f"{nome_h} rejeita que as diferenças entre {pl} sejam independentes das explicativas ({_tp(th)}): os efeitos aleatórios "
+                      "ficariam enviesados, e os efeitos fixos são o estimador consistente." if th < 0.05 else
+                      f"{nome_h} não rejeita que as diferenças entre {pl} sejam independentes das explicativas ({_tp(th)}): os efeitos "
+                      "aleatórios são consistentes e mais precisos do que os fixos.")
+        if th < 0.05 and info["p_fe"] is not None and info["p_fe"] >= 0.05:
+            frases.append(f"Os dois resultados conciliam-se: as constantes das {pl} não diferem de forma significativa, mas o efeito das "
+                          f"explicativas na comparação entre {pl} é diferente do efeito dentro de cada uma, e só este último fica protegido de "
+                          "características permanentes não observadas.")
+    rec, esc = info["recomendado"], info["escolhido"]
+    if info["pedido"] == "auto":
+        frases.append(f"Por estes testes, o modelo adequado é o de {EFEITOS_TXT[esc]}, que é o apresentado.")
+    elif esc == rec:
+        frases.append(f"O modelo pedido, o de {EFEITOS_TXT[esc]}, é também o que os testes indicam.")
+    else:
+        frases.append(f"Foi pedido o modelo de {EFEITOS_TXT[esc]}, mas os testes apontam para o de {EFEITOS_TXT[rec]}.")
+    seccoes.append({"titulo": "Escolha do modelo", "paragrafos": [p1, " ".join(frases)]})
+    if esc == "fixos":
+        intro = (f"Com efeitos fixos, cada coeficiente mede o efeito da variação de uma variável dentro da mesma {sg} ao longo do tempo: as "
+                 f"diferenças permanentes entre {pl} ficam nas constantes próprias e não contaminam a estimativa. ")
+    elif esc == "aleatorios":
+        intro = f"Com efeitos aleatórios, cada coeficiente combina a comparação entre {pl} com a evolução de cada uma ao longo do tempo. "
+    else:
+        intro = f"No MQO agrupado, cada coeficiente mistura a comparação entre {pl} com a evolução de cada uma ao longo do tempo. "
+    partes = []
+    for x in xs:
+        if x not in info["coef"]:
+            continue
+        b, p = info["coef"][x], info["p"][x]
+        ef = _efeito_coef(dy, _dv(meta, x), b)
+        partes.append(f"{_cap(ef)} ({_sig_txt(p)})." if p is not None and p < 0.1 else
+                      f"O coeficiente {_com('de', _dv(meta, x)['nome'])} não é estatisticamente significativo ({_tp(p)}): não há evidência de efeito.")
+    for x in info["invariantes"]:
+        if esc == "fixos":
+            partes.append(f"{_cap(_dv(meta, x)['nome'])} não muda ao longo do tempo dentro de cada {sg} e fica absorvida pelas constantes próprias: "
+                          "o seu efeito não pode ser estimado com efeitos fixos.")
+    ajuste = ""
+    if esc == "fixos" and info["r2w"] is not None:
+        ajuste = (f" As explicativas explicam {_tpct(100 * info['r2w'], 1)} da variação {_com('de', dy['nome'])} dentro das {pl} (R² within)"
+                  + (f" e {_tpct(100 * info['r2o'], 1)} da variação total (R² global)." if info["r2o"] is not None else "."))
+    elif info["r2o"] is not None:
+        ajuste = f" O modelo explica {_tpct(100 * info['r2o'], 1)} da variação total {_com('de', dy['nome'])} (R² global)."
+    seccoes.append({"titulo": "Efeitos das variáveis", "paragrafos": [intro + " ".join(partes) + ajuste]})
+    u = dy["unidade"]
+
+    def item(par):
+        return f"{_sujeito(par[0])} ({'+' if par[1] >= 0 else ''}{_tdif(par[1], u)})".replace("+−", "−")
+
+    p3 = (f"Descontado o efeito das explicativas, as {pl} com o nível mais alto {_com('de', dy['nome'])} são {_lista([item(t) for t in info['topo']])}; "
+          f"as de nível mais baixo são {_lista([item(t) for t in info['fundo']])}. ")
+    rho = info["rho"]
+    if rho is not None:
+        p3 += (f"As diferenças permanentes entre {pl} respondem por {_tpct(100 * rho, 0)} da variância dos erros (ρ): "
+               + ("pesam muito, e ignorá-las, como faz o MQO agrupado, distorce os resultados." if rho >= 0.5 else
+                  "têm um peso relevante, mas a maior parte da variação é comum ou transitória." if rho >= 0.15 else
+                  "têm pouco peso face à variação ao longo do tempo."))
+    seccoes.append({"titulo": f"Diferenças entre {pl}", "paragrafos": [p3]})
+    if info["pedido"] != "auto" and esc != rec:
+        qual.append(_q("atencao", "O modelo pedido não é o que os testes indicam",
+                       f"Os testes de especificação apontam para o modelo de {EFEITOS_TXT[rec]}. "
+                       + ("Com diferenças entre unidades correlacionadas com as explicativas, os efeitos aleatórios e o MQO agrupado ficam enviesados."
+                          if rec == "fixos" else "Os efeitos fixos continuam consistentes, mas desperdiçam a variação entre unidades e são menos precisos."
+                          if rec == "aleatorios" else "Sem diferenças permanentes entre unidades, o MQO agrupado é o modelo mais simples e eficiente."),
+                       {"rotulo": f"Estimar com {EFEITOS_TXT[rec]}", "passos": [{"tipo": "sel", "metodo": "painel", "valores": {"efeitos": rec}}]}))
+    if info["erros"] == "cluster" and info["N"] < 20:
+        qual.append(_q("atencao", f"Poucas {pl} para erros agrupados",
+                       f"Com {info['N']} {pl}, os erros-padrão agrupados podem subestimar a incerteza; a literatura recomenda pelo menos 20 a 50 grupos "
+                       "(Cameron e Miller, 2015). Leia com cautela os p-valores próximos de 5%."))
+    if info["p_w"] is not None and info["p_w"] < 0.05 and info["erros"] != "cluster":
+        qual.append(_q("problema", "Autocorrelação dos erros",
+                       f"O teste de Wooldridge rejeita a ausência de autocorrelação ({_tp(info['p_w'])}). Com erros habituais, os erros-padrão ficam "
+                       "subestimados e os testes t parecem mais significativos do que são.",
+                       {"rotulo": f"Usar erros agrupados por {sg}", "passos": [{"tipo": "sel", "metodo": "painel", "valores": {"erros": "cluster"}}]}))
+    if info["p_cd"] is not None and info["p_cd"] < 0.05 and not info["tempo"]:
+        qual.append(_q("atencao", f"Choques comuns às {pl}",
+                       f"O teste CD de Pesaran indica correlação entre os erros das {pl} ({_tp(info['p_cd'])}), típica de choques que atingem todas ao "
+                       "mesmo tempo, como o preço do petróleo ou a inflação nacional. Os efeitos de tempo absorvem esses choques comuns.",
+                       {"rotulo": "Incluir efeitos de tempo", "passos": [{"tipo": "sel", "metodo": "painel", "valores": {"tempo": True}}]}))
+    if info["P"] <= 3:
+        qual.append(_q("atencao", "Poucos períodos",
+                       f"Com {info['P']} períodos, a variação dentro de cada {sg} é escassa e os efeitos fixos são estimados com pouca precisão."))
+    if not info["h_pd"] and info["teste_h"] == info["p_h"] and info["p_h"] is not None:
+        qual.append(_q("info", "Teste de Hausman com inversa generalizada",
+                       "A diferença entre as matrizes de covariâncias dos dois estimadores não é definida positiva, situação frequente em amostras "
+                       "pequenas. O teste usa a inversa generalizada; a versão de Mundlak, com erros agrupados, é mais fiável."))
+    if info.get("absorvidas"):
+        ab = info["absorvidas"]
+        qual.append(_q("info", "Variáveis absorvidas pelos efeitos de tempo",
+                       f"{_cap(_lista([_dv(meta, x)['nome'] for x in ab]))} só {'varia' if len(ab) == 1 else 'variam'} no tempo, da mesma forma em todas as "
+                       f"{pl}, e {'fica absorvida' if len(ab) == 1 else 'ficam absorvidas'} pelos efeitos de tempo: {'foi retirada' if len(ab) == 1 else 'foram retiradas'} "
+                       "do modelo. Os efeitos de tempo captam tudo o que é comum às unidades em cada período."))
+    if not bal:
+        qual.append(_q("info", "Painel não balanceado",
+                       f"Nem todas as {pl} têm o mesmo número de períodos. Os estimadores lidam com isso, mas se as observações em falta não forem "
+                       "aleatórias, por exemplo unidades que deixam de reportar em anos maus, os resultados podem ficar enviesados."))
+    return {"sintese": _sintese(qual, "O modelo"), "seccoes": seccoes, "qualidade": qual}
+
+
+# ------------------------------------------------------------- ARDL e NARDL
+LAGS_FREQ = {"anual": 2, "trimestral": 4, "mensal": 6}
+HORIZONTE_FREQ = {"anual": 10, "trimestral": 20, "mensal": 36}
+ROMANO = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V"}
+
+
+def _serie_continua(df0, meta, cols, amostra, metodo_txt, minimo):
+    """Bloco de períodos seguidos com observações completas, para modelos com desfasamentos."""
+    if not meta.get("tempo"):
+        raise ErroMotor(_sem_tempo(meta, metodo_txt))
+    rot_todos = _rotulos(df0, meta)
+    i0, i1 = _janela(rot_todos, amostra)
+    d = pd.DataFrame({c: _numerica(df0, c) for c in cols}).iloc[i0:i1].reset_index(drop=True)
+    rot = rot_todos[i0:i1]
+    ok = d.notna().all(axis=1).to_numpy()
+    if not ok.any():
+        raise ErroMotor("Não há observações completas para as variáveis escolhidas.")
+    a, b = int(np.argmax(ok)), len(ok) - int(np.argmax(ok[::-1]))
+    if not ok[a:b].all():
+        falta = [rot[i] for i in range(a, b) if not ok[i]][:3]
+        raise ErroMotor(f"Há valores em falta no meio da amostra ({', '.join(falta)}). Os modelos com desfasamentos precisam de períodos seguidos: "
+                        "preencha os valores em falta em «Criar variáveis» ou encurte a amostra.")
+    d, rot = d.iloc[a:b].reset_index(drop=True), rot[a:b]
+    if len(d) < minimo:
+        raise ErroMotor(f"{metodo_txt} precisa de pelo menos {minimo} observações seguidas, e a amostra tem {len(d)}.")
+    return d, rot
+
+
+def _cusum_rls(yv, X):
+    """CUSUM e CUSUM dos quadrados dos resíduos recursivos (Brown, Durbin e Evans, 1975), com as bandas de 5%."""
+    from statsmodels.regression.recursive_ls import RecursiveLS
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        r = RecursiveLS(np.asarray(yv, float), np.asarray(X, float)).fit()
+    cs, cq = np.asarray(r.cusum, float), np.asarray(r.cusum_squares, float)
+    dd = max(r.nobs_diffuse, r.loglikelihood_burn)
+    pts = np.linspace(dd, r.nobs, len(cs))
+    lo, up = r._cusum_significance_bounds(0.05, points=pts)
+    loq, upq = r._cusum_squares_significance_bounds(0.05, points=np.linspace(dd, r.nobs, len(cq)))
+    return {"inicio": int(dd), "cusum": cs, "cusum_inf": np.asarray(lo), "cusum_sup": np.asarray(up),
+            "cusumq": cq, "cusumq_inf": np.asarray(loq), "cusumq_sup": np.asarray(upq),
+            "sai_cusum": bool(np.any(cs > up) or np.any(cs < lo)), "sai_cusumq": bool(np.any(cq > upq) or np.any(cq < loq))}
+
+
+def _graf_cusum(cus, rot, fonte):
+    x = rot[-len(cus["cusum"]):]
+    xq = rot[-len(cus["cusumq"]):]
+    return [{"tipo": "linhas", "titulo": "Estabilidade dos coeficientes: CUSUM dos resíduos recursivos", "x": x, "fonte": fonte,
+             "series": [{"nome": "CUSUM", "valores": cus["cusum"].tolist()},
+                        {"nome": "Limite de 5%", "valores": cus["cusum_sup"].tolist(), "tracejado": True},
+                        {"nome": "Limite de 5% ", "valores": cus["cusum_inf"].tolist(), "tracejado": True}],
+             "nota": "Se a linha sair das bandas, os coeficientes mudam ao longo da amostra."},
+            {"tipo": "linhas", "titulo": "Estabilidade da variância: CUSUM dos quadrados", "x": xq, "fonte": fonte,
+             "series": [{"nome": "CUSUM dos quadrados", "valores": cus["cusumq"].tolist()},
+                        {"nome": "Limite de 5%", "valores": cus["cusumq_sup"].tolist(), "tracejado": True},
+                        {"nome": "Limite de 5% ", "valores": cus["cusumq_inf"].tolist(), "tracejado": True}],
+             "nota": "Se a linha sair das bandas, a variância dos erros não é constante."}]
+
+
+def ardl(nome, y, xs, assimetricas=None, max_lags=None, criterio="aic", caso=3, amostra=None):
+    from statsmodels.tsa.ardl import pss_critical_values as PSS
+    from statsmodels.tsa.ardl.model import _pss_pvalue
+    df0, meta = _conjunto(nome)
+    xs = [x for x in (xs or []) if x and x != y]
+    if not y or not xs:
+        raise ErroMotor("Escolha a variável dependente e pelo menos uma explicativa.")
+    if len(xs) > 4:
+        raise ErroMotor("Use no máximo quatro explicativas: o número de especificações a comparar cresce depressa com cada variável.")
+    assim = [x for x in (assimetricas or []) if x in xs]
+    caso = 5 if str(caso) == "5" else 3
+    criterio = "bic" if criterio == "bic" else "aic"
+    d, rot = _serie_continua(df0, meta, [y] + xs, amostra, "O modelo ARDL", 24)
+    freq = _frequencia(rot)
+    n = len(d)
+    Y = d[y].to_numpy(float)
+    reg, nomes_reg, origem = [], [], {}
+    for x in xs:
+        v = d[x].to_numpy(float)
+        if x in assim:
+            dx = np.diff(v, prepend=v[0])
+            reg += [np.cumsum(np.maximum(dx, 0)), np.cumsum(np.minimum(dx, 0))]
+            nomes_reg += [f"{x}⁺", f"{x}⁻"]
+            origem[f"{x}⁺"], origem[f"{x}⁻"] = (x, "+"), (x, "−")
+        else:
+            reg.append(v)
+            nomes_reg.append(x)
+            origem[x] = (x, "")
+    k = len(reg)
+    R = np.column_stack(reg)
+    dY = np.r_[np.nan, np.diff(Y)]
+    dR = np.vstack([np.full(k, np.nan), np.diff(R, axis=0)])
+    P = int(max_lags) if str(max_lags or "").strip() not in ("", "None") else LAGS_FREQ.get(freq, 2)
+    P = max(1, min(P, 8, (n - 12) // (3 + 2 * k)))
+
+    def desenho(p, qs, t0):
+        T = np.arange(t0, n)
+        cols, nomes_c = [np.ones(len(T))], ["Constante"]
+        if caso == 5:
+            cols.append(np.arange(1, len(T) + 1, dtype=float))
+            nomes_c.append("Tendência")
+        cols.append(Y[T - 1])
+        nomes_c.append(f"{y}(−1)")
+        for j in range(k):
+            cols.append(R[T - 1, j])
+            nomes_c.append(f"{nomes_reg[j]}(−1)")
+        for i in range(1, p):
+            cols.append(dY[T - i])
+            nomes_c.append(f"Δ{y}(−{i})")
+        for j in range(k):
+            for i in range(qs[j]):
+                cols.append(dR[T - i, j])
+                nomes_c.append(f"Δ{nomes_reg[j]}" + (f"(−{i})" if i else ""))
+        return np.column_stack(cols), dY[T], nomes_c
+
+    def ic(p, qs):
+        X, yy, _ = desenho(p, qs, P)
+        b = np.linalg.lstsq(X, yy, rcond=None)[0]
+        ssr = float(np.sum((yy - X @ b) ** 2))
+        m, kk = len(yy), X.shape[1]
+        return m * math.log(ssr / m) + (2 * kk if criterio == "aic" else kk * math.log(m))
+
+    import itertools
+    grelha = range(1, P + 1)
+    total = P ** (k + 1)
+    if total <= 3000:
+        melhor = min(itertools.product(grelha, repeat=k + 1), key=lambda o: ic(o[0], o[1:]))
+        avaliados = total
+    else:  # descida coordenada a partir da ordem máxima
+        atual, avaliados = [P] * (k + 1), 0
+        valor = ic(atual[0], atual[1:])
+        for _ in range(6):
+            mudou = False
+            for pos in range(k + 1):
+                for v in grelha:
+                    cand = atual.copy()
+                    cand[pos] = v
+                    c = ic(cand[0], cand[1:])
+                    avaliados += 1
+                    if c < valor - 1e-12:
+                        atual, valor, mudou = cand, c, True
+            if not mudou:
+                break
+        melhor = tuple(atual)
+    p_, qs = melhor[0], list(melhor[1:])
+    t0 = max(p_, max(qs), 1)
+    X, yy, nomes_c = desenho(p_, qs, t0)
+    res = sm.OLS(yy, X).fit()
+    b, V, gl = res.params, res.cov_params(), int(res.df_resid)
+    iy = nomes_c.index(f"{y}(−1)")
+    il = [iy] + [nomes_c.index(f"{nm}(−1)") for nm in nomes_reg]
+    bl, Vl = b[il], V[np.ix_(il, il)]
+    F = float(bl @ np.linalg.solve(Vl, bl) / len(il))
+    pct = list(PSS.crit_percentiles)
+    lo_v, up_v = PSS.crit_vals[(k, caso, False)], PSS.crit_vals[(k, caso, True)]
+    cv = {pc: (float(lo_v[i]), float(up_v[i])) for i, pc in enumerate(pct)}
+    p_lo, p_up = float(_pss_pvalue(F, k, caso, False)), float(_pss_pvalue(F, k, caso, True))
+    lo5, up5 = cv[95]
+    decisao = "coint" if F > up5 else "sem" if F < lo5 else "inconclusivo"
+    rho, ep_rho = float(b[iy]), math.sqrt(V[iy, iy])
+    t_rho = rho / ep_rho
+    p_rho = float(2 * stats.t.sf(abs(t_rho), gl))
+    meia = math.log(0.5) / math.log(1 + rho) if -1 < rho < 0 else None
+    lr = {}
+    for nm in nomes_reg:
+        j = nomes_c.index(f"{nm}(−1)")
+        th = float(b[j])
+        val = -th / rho
+        g = np.zeros(len(b))
+        g[j], g[iy] = -1 / rho, th / rho ** 2
+        ep = float(math.sqrt(max(g @ V @ g, 0)))
+        t = val / ep if ep > 0 else float("nan")
+        lr[nm] = {"coef": val, "ep": ep, "t": t, "p": float(2 * stats.t.sf(abs(t), gl)) if np.isfinite(t) else None}
+    # testes de assimetria (NARDL)
+    assim_t = {}
+    for x in assim:
+        jp, jn = nomes_c.index(f"{x}⁺(−1)"), nomes_c.index(f"{x}⁻(−1)")
+        r_ = np.zeros(len(b))
+        r_[jp], r_[jn] = 1, -1
+        Flp = float((r_ @ b) ** 2 / (r_ @ V @ r_))
+        sp = [i for i, nm in enumerate(nomes_c) if nm.startswith(f"Δ{x}⁺")]
+        sn = [i for i, nm in enumerate(nomes_c) if nm.startswith(f"Δ{x}⁻")]
+        r2_ = np.zeros(len(b))
+        r2_[sp], r2_[sn] = 1, -1
+        Fcp = float((r2_ @ b) ** 2 / (r2_ @ V @ r2_)) if (sp or sn) else None
+        assim_t[x] = {"lp_f": Flp, "lp_p": float(stats.f.sf(Flp, 1, gl)),
+                      "cp_f": Fcp, "cp_p": float(stats.f.sf(Fcp, 1, gl)) if Fcp is not None else None,
+                      "soma_pos": float(b[sp].sum()) if sp else 0.0, "soma_neg": float(b[sn].sum()) if sn else 0.0}
+    # multiplicadores dinâmicos acumulados: resposta de y a uma mudança permanente de uma unidade em cada regressor
+    H = HORIZONTE_FREQ.get(freq, 12)
+    phi = [float(b[nomes_c.index(f"Δ{y}(−{i})")]) for i in range(1, p_)]
+
+    def multiplicador(nm):
+        j = nomes_c.index(f"{nm}(−1)")
+        th = float(b[j])
+        pis = [float(b[nomes_c.index(f"Δ{nm}" + (f"(−{i})" if i else ""))]) for i in range(qs[nomes_reg.index(nm)])]
+        yl, dyl, out = [0.0], [], []
+        for h in range(H + 1):
+            dxh = [1.0 if h - i == 0 else 0.0 for i in range(len(pis))]
+            v = rho * yl[-1] + th * (1.0 if h >= 1 else 0.0) + sum(phi[i - 1] * (dyl[-i] if len(dyl) >= i else 0.0) for i in range(1, p_)) \
+                + sum(pis[i] * dxh[i] for i in range(len(pis)))
+            dyl.append(v)
+            yl.append(yl[-1] + v)
+            out.append(yl[-1])
+        return out
+
+    mult = {nm: multiplicador(nm) for nm in nomes_reg}
+    # diagnósticos
+    L = max(1, min({"anual": 2, "trimestral": 4, "mensal": 12}.get(freq, 4), len(yy) // 10))
+    diag, testes = [], []
+    try:
+        bg, bgp, _, _ = acorr_breusch_godfrey(res, nlags=L)
+        diag.append({"nome": f"Autocorrelação dos resíduos (Breusch-Godfrey, {L})", "estatistica": float(bg), "p": float(bgp), "estado": _estado(bgp),
+                     "texto": "Sem sinal de autocorrelação: os desfasamentos captam a dinâmica." if bgp >= 0.05 else
+                     "Há autocorrelação: com a dependente desfasada entre as explicativas, os coeficientes ficam enviesados."})
+        testes.append(_linha_teste("Breusch-Godfrey", f"sem autocorrelação até à ordem {L}", float(bg), str(L), float(bgp), stats.chi2.ppf(0.95, L)))
+    except Exception:  # noqa: BLE001
+        bgp = None
+    bp, bpp, _, _ = het_breuschpagan(res.resid, X)
+    diag.append({"nome": "Heterocedasticidade (Breusch-Pagan)", "estatistica": float(bp), "p": float(bpp), "estado": _estado(bpp),
+                 "texto": "Variância dos erros constante a 5%." if bpp >= 0.05 else "A variância dos erros não é constante: os testes t ficam menos fiáveis."})
+    testes.append(_linha_teste("Breusch-Pagan", "variância dos erros constante", float(bp), str(X.shape[1] - 1), float(bpp), stats.chi2.ppf(0.95, X.shape[1] - 1)))
+    jb, jbp, _, _ = jarque_bera(res.resid)
+    diag.append({"nome": "Normalidade dos resíduos (Jarque-Bera)", "estatistica": float(jb), "p": float(jbp), "estado": _estado(jbp),
+                 "texto": "Não se rejeita a normalidade." if jbp >= 0.05 else "Resíduos não normais: em amostras pequenas, os testes ficam aproximados."})
+    testes.append(_linha_teste("Jarque-Bera", "resíduos normais", float(jb), "2", float(jbp), stats.chi2.ppf(0.95, 2)))
+    try:
+        rr = linear_reset(res, power=2, test_type="fitted", use_f=True)
+        reset_p = float(rr.pvalue)
+        diag.append({"nome": "Forma funcional (RESET de Ramsey)", "estatistica": float(np.squeeze(rr.fvalue)), "p": reset_p, "estado": _estado(reset_p),
+                     "texto": "Sem sinal de má especificação." if reset_p >= 0.05 else "Pode faltar uma não linearidade ou uma variável."})
+    except Exception:  # noqa: BLE001
+        reset_p = None
+    cus = None
+    try:
+        cus = _cusum_rls(yy, X)
+        diag.append({"nome": "Estabilidade dos coeficientes (CUSUM)", "estatistica": None, "p": None, "estado": "atencao" if cus["sai_cusum"] else "ok",
+                     "texto": "A CUSUM sai das bandas de 5%: os coeficientes mudam ao longo da amostra." if cus["sai_cusum"] else
+                     "A CUSUM fica dentro das bandas de 5%: coeficientes estáveis."})
+        diag.append({"nome": "Estabilidade da variância (CUSUM dos quadrados)", "estatistica": None, "p": None,
+                     "estado": "atencao" if cus["sai_cusumq"] else "ok",
+                     "texto": "A CUSUM dos quadrados sai das bandas de 5%: a variância muda ao longo da amostra." if cus["sai_cusumq"] else
+                     "A CUSUM dos quadrados fica dentro das bandas de 5%."})
+    except Exception:  # noqa: BLE001
+        cus = None
+    integ = {}
+    for v in [y] + xs:
+        try:
+            integ[v] = _d_sugerido(d[v])
+        except Exception:  # noqa: BLE001
+            integ[v] = None
+    fonte = meta.get("fonte")
+    rotm = rot[t0:]
+    ordem_txt = f"ARDL({p_}, {', '.join(str(q) for q in qs)})"
+    quadros = [{"titulo": f"Teste dos limites de Pesaran, Shin e Smith: F = {_t(F)}",
+                "colunas": ["", "Limite inferior, I(0)", "Limite superior, I(1)"], "formatos": ["txt", "num", "num"],
+                "linhas": [["Valor crítico a 10%", cv[90][0], cv[90][1]], ["Valor crítico a 5%", cv[95][0], cv[95][1]],
+                           ["Valor crítico a 1%", cv[99][0], cv[99][1]], ["p-valor do F", p_lo, p_up]],
+                "formatos_linhas": [None, None, None, "p"],
+                "notas": f"H0: não há relação de longo prazo. Caso {ROMANO[caso]} ({'constante e tendência não restritas' if caso == 5 else 'constante não restrita, sem tendência'}), "
+                         f"k = {k} regressores{' (as componentes positiva e negativa contam como regressores distintos)' if assim else ''}. "
+                         "Valores críticos e p-valores assintóticos, das superfícies de resposta da biblioteca statsmodels, indexados pelo número de regressores."}]
+    lin_lr = [[nm, v["coef"], v["ep"], v["t"], v["p"], _sig(v["p"])] for nm, v in lr.items()]
+    quadros.append({"titulo": f"Coeficientes de longo prazo: variável dependente {y}", "colunas": ["Variável", "Coeficiente", "Erro-padrão", "t", "p-valor", ""],
+                    "formatos": ["txt", "num", "num", "num", "p", "txt"], "linhas": lin_lr,
+                    "notas": f"Coeficiente de longo prazo = −θ/ρ, em que θ é o coeficiente do regressor desfasado e ρ o de {y}(−1); erros-padrão pelo método delta."})
+    ci = res.conf_int(0.05)
+    lin_c = [[nomes_c[i], float(b[i]), math.sqrt(V[i, i]), float(res.tvalues[i]), float(res.pvalues[i]), _sig(res.pvalues[i])] for i in range(len(b))]
+    quadros.append({"titulo": f"Forma de correcção do erro, {ordem_txt}: variável dependente Δ{y}",
+                    "colunas": ["Termo", "Coeficiente", "Erro-padrão", "t", "p-valor", ""], "formatos": ["txt", "num", "num", "num", "p", "txt"],
+                    "linhas": lin_c,
+                    "notas": f"O coeficiente de {y}(−1) é a velocidade de ajustamento ao equilíbrio (termo de correcção do erro). Ordem escolhida pelo "
+                             f"{criterio.upper()} entre {avaliados} especificações, com até {P} desfasamentos. R² = {_t(res.rsquared, 3)}; N = {len(yy)}."})
+    if assim_t:
+        la = []
+        for x, a in assim_t.items():
+            la.append([f"Longo prazo: {x}", f"o efeito de longo prazo de uma subida e de uma descida de {x} é o mesmo", a["lp_f"], f"1; {gl}", a["lp_p"], _decisao(a["lp_p"])])
+            if a["cp_p"] is not None:
+                la.append([f"Curto prazo: {x}", "a soma dos efeitos de curto prazo das subidas e das descidas é a mesma", a["cp_f"], f"1; {gl}", a["cp_p"], _decisao(a["cp_p"])])
+        quadros.append({"titulo": "Testes de assimetria (NARDL)", "colunas": ["Teste", "H0", "F", "gl", "p-valor", "Decisão"],
+                        "formatos": ["txt", "txt", "num", "txt", "p", "txt"], "linhas": la,
+                        "notas": "Testes de Wald sobre a forma de correcção do erro (Shin, Yu e Greenwood-Nimmo, 2014)."})
+    quadros.append({"titulo": "Ordem de integração das variáveis", "colunas": ["Variável", "Ordem provável"], "formatos": ["txt", "txt"],
+                    "linhas": [[v, f"I({o})" if o is not None else "—"] for v, o in integ.items()],
+                    "notas": "Pelos testes ADF e KPSS, em nível e em primeira diferença. O teste dos limites é válido com I(0) e I(1), mas não com I(2)."})
+    graf = []
+    sers = []
+    dy_log = _dv(meta, y)["tipo"] == "log"
+    for nm in nomes_reg:
+        x0, sinal = origem[nm]
+        um = "1%" if dy_log and _dv(meta, x0)["tipo"] == "log" else "1"
+        if sinal == "−":
+            sers.append({"nome": f"Descida de {um} em {x0}", "valores": [-v for v in mult[nm]]})
+        else:
+            sers.append({"nome": f"{'Subida' if sinal == '+' or assim else 'Aumento'} de {um} em {x0}", "valores": mult[nm]})
+    graf.append({"tipo": "linhas", "titulo": f"Multiplicadores dinâmicos: efeito acumulado em {y} de uma mudança permanente em cada variável",
+                 "x": [str(h) for h in range(H + 1)], "series": sers, "separar": len(sers) > 4, "fonte": fonte,
+                 "nota": f"Horizonte em {_palavras_freq(freq)[1]} depois da mudança. O efeito converge para o coeficiente de longo prazo."})
+    if decisao != "sem":
+        comb = sum(lr[nm]["coef"] * R[:, j] for j, nm in enumerate(nomes_reg))
+        ajuste = float(np.mean(Y) - np.mean(comb))
+        graf.append({"tipo": "linhas", "titulo": f"{y} e a relação de longo prazo", "x": rot, "fonte": fonte,
+                     "series": [{"nome": y, "valores": Y.tolist()}, {"nome": "Longo prazo", "valores": (comb + ajuste).tolist(), "tracejado": True}],
+                     "nota": f"A relação de longo prazo combina as explicativas com os coeficientes de longo prazo, centrada na média de {y}."})
+    if cus:
+        graf += _graf_cusum(cus, rotm, fonte)
+    factos = {"f_limites": F, "f_limites_p_i0": p_lo, "f_limites_p_i1": p_up, "cv5_i0": lo5, "cv5_i1": up5, "k": k,
+              "ect": rho, "ect_p": p_rho, "meia_vida": meia, "r2": float(res.rsquared), "n": int(len(yy)), "bg_p": bgp, "bp_p": float(bpp),
+              "jb_p": float(jbp), "reset_p": reset_p, "p": p_}
+    for nm, v in lr.items():
+        factos[f"lr.{nm}"], factos[f"lr_p.{nm}"] = v["coef"], v["p"]
+    for x, a in assim_t.items():
+        factos[f"assim_lp_p.{x}"], factos[f"assim_cp_p.{x}"] = a["lp_p"], a["cp_p"]
+    for j, nm in enumerate(nomes_reg):
+        factos[f"q.{nm}"] = qs[j]
+        i0_ = nomes_c.index(f"Δ{nm}")
+        factos[f"impacto.{nm}"], factos[f"impacto_p.{nm}"] = float(b[i0_]), float(res.pvalues[i0_])
+    detalhe = [_secao_quadro("Testes de diagnóstico em detalhe", ["Teste", "H0", "Estatística", "gl", "p-valor", "Valor crítico 5%", "Decisão"], testes,
+                             ["txt", "txt", "num", "txt", "p", "num", "txt"]),
+               _secao_quadro("Multiplicadores dinâmicos acumulados", ["Horizonte"] + [s["nome"] for s in sers],
+                             [[str(h)] + [s["valores"][h] for s in sers] for h in range(H + 1)]),
+               _secao_texto("Saída completa do estimador", str(res.summary(xname=nomes_c, yname=f"D.{y}")),
+                            "Formato original da biblioteca statsmodels, em inglês."),
+               _secao_nota("Como se calcula", [
+                   f"Forma de correcção do erro sem restrições: Δyₜ = c{' + δt' if caso == 5 else ''} + ρyₜ₋₁ + Σθⱼxⱼ,ₜ₋₁ + Σφᵢ Δyₜ₋ᵢ + ΣΣπⱼᵢ Δxⱼ,ₜ₋ᵢ + εₜ, "
+                   "estimada por MQO. As ordens de cada variável escolhem-se comparando todas as combinações numa amostra comum.",
+                   "Teste dos limites: F de Wald da hipótese ρ = θ₁ = … = θₖ = 0. Abaixo do limite inferior, não há relação de longo prazo; acima do "
+                   "superior, há relação qualquer que seja a ordem de integração; entre os dois, o resultado depende dessa ordem.",
+                   "Coeficiente de longo prazo de xⱼ: −θⱼ/ρ. Velocidade de ajustamento: ρ; meia-vida de um desvio: ln(0,5)/ln(1 + ρ).",
+                   "NARDL: cada variável assimétrica divide-se nas somas acumuladas das variações positivas (x⁺) e negativas (x⁻), que entram como "
+                   "regressores distintos; os testes de Wald comparam os seus coeficientes."])]
+    info = {"ordem": ordem_txt, "criterio": criterio, "avaliados": avaliados, "caso": caso, "F": F, "cv": cv, "p_lo": p_lo, "p_up": p_up,
+            "decisao": decisao, "k": k, "rho": rho, "p_rho": p_rho, "meia": meia, "lr": lr, "assim": assim_t, "origem": origem,
+            "impacto": {nm: (factos[f"impacto.{nm}"], factos[f"impacto_p.{nm}"]) for nm in nomes_reg}, "integ": integ, "bg_p": bgp,
+            "bp_p": float(bpp), "cus": cus, "n": int(len(yy)), "freq": freq, "P": P, "assimetricas": assim}
+    try:
+        leitura = _leitura_ardl(meta, y, xs, info)
+    except Exception as ex:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(ex).__name__}: {ex}"}
+    codigo = _codigo_base(nome, amostra) + [
+        "from statsmodels.tsa.ardl import UECM",
+        f"d = dados[{[y] + xs!r}].dropna().reset_index(drop=True)",
+    ]
+    for x in assim:
+        codigo += [f'dx = d["{x}"].diff().fillna(0)', f'd["{x}_pos"] = dx.clip(lower=0).cumsum()', f'd["{x}_neg"] = dx.clip(upper=0).cumsum()']
+    cols_x = [f"{origem[nm][0]}_{'pos' if origem[nm][1] == '+' else 'neg'}" if origem[nm][1] else nm for nm in nomes_reg]
+    codigo += [f'res = UECM(d["{y}"], {p_}, d[{cols_x!r}], {dict(zip(cols_x, qs))!r}, trend="{"ct" if caso == 5 else "c"}").fit()',
+               "print(res.summary())",
+               f"# Atenção: na versão 0.14 do statsmodels, bounds_test procura os valores críticos com k = {k + 1}; os do Beta usam k = {k} regressores, como na tabela de Pesaran, Shin e Smith.",
+               f"print(res.bounds_test(case={caso}))"]
+    tit = "NARDL" if assim else "ARDL"
+    return _limpar({"tipo": "ardl", "titulo": f"{tit}: {y}", "leitura": leitura,
+                    "especificacao": {"y": y, "xs": list(xs), "assimetricas": assim, "ordem": ordem_txt, "criterio": criterio, "caso": caso,
+                                      "max_lags": P, "n": int(len(yy)), "amostra": [rotm[0], rotm[-1]], "decisao": decisao},
+                    "metricas": [{"nome": "F dos limites", "valor": F, "fmt": "num"},
+                                 {"nome": "Limites a 5%", "valor": f"{_t(lo5)} e {_t(up5)}", "fmt": "txt"},
+                                 {"nome": "Correcção do erro (ρ)", "valor": rho, "fmt": "num"},
+                                 {"nome": "Observações", "valor": int(len(yy)), "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": diag, "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": []})
+
+
+def _leitura_ardl(meta, y, xs, info):
+    dy = _dv(meta, y)
+    seccoes, qual = [], []
+    sg, pl = _palavras_freq(info.get("freq"))
+    nx = _lista([_dv(meta, x)["nome"] for x in xs])
+    lo5, up5 = info["cv"][95]
+    p1 = (f"O modelo autorregressivo com desfasamentos distribuídos (ARDL) relaciona {dy['nome']} com o seu próprio passado e com o presente e o "
+          f"passado {_com('de', nx)}. Escrito na forma de correcção do erro, permite testar se as variáveis partilham uma relação de equilíbrio "
+          "de longo prazo pelo teste dos limites de Pesaran, Shin e Smith, válido tanto com variáveis estacionárias como com variáveis "
+          "integradas de ordem 1, desde que nenhuma seja de ordem 2. "
+          f"Os desfasamentos foram escolhidos pelo critério {'de Akaike' if info['criterio'] == 'aic' else 'de Schwarz'} entre {info['avaliados']} "
+          f"especificações: {info['ordem']}.")
+    if info["assimetricas"]:
+        p1 += (f" Para {_lista([_dv(meta, x)['nome'] for x in info['assimetricas']])}, as subidas e as descidas entram separadas, como no ARDL não "
+               "linear (NARDL) de Shin, Yu e Greenwood-Nimmo, para que possam ter efeitos diferentes.")
+    F = info["F"]
+    p2 = f"A estatística F do teste é de {_t(F)}; a 5%, os limites são {_t(lo5)}, se todas as variáveis forem I(0), e {_t(up5)}, se forem todas I(1). "
+    integ = info["integ"]
+    if info["decisao"] == "coint":
+        p2 += ("Como F excede o limite superior, rejeita-se a ausência de relação de longo prazo, qualquer que seja a ordem de integração das "
+               f"variáveis: há cointegração (limite superior: {_tp(info['p_up'])}).")
+    elif info["decisao"] == "sem":
+        p2 += ("Como F fica abaixo do limite inferior, não se rejeita a ausência de relação de longo prazo: as variáveis não partilham um equilíbrio, "
+               "e a relação entre elas deve ser estudada em diferenças, por exemplo num VAR.")
+    else:
+        p2 += "Como F fica entre os dois limites, o teste é inconclusivo: a resposta depende da ordem de integração das variáveis. "
+        ords = [o for o in integ.values() if o is not None]
+        if ords and all(o == 1 for o in ords):
+            p2 += "Os testes de raiz unitária indicam variáveis I(1), caso em que vale o limite superior: não se rejeita a ausência de cointegração."
+        elif ords and all(o == 0 for o in ords):
+            p2 += "Os testes de raiz unitária indicam variáveis I(0), caso em que vale o limite inferior: rejeita-se a ausência de relação de longo prazo."
+        else:
+            p2 += "Com variáveis de ordens diferentes, a conclusão fica em aberto; o termo de correcção do erro, abaixo, dá uma indicação adicional."
+    seccoes.append({"titulo": "Relação de longo prazo: o teste dos limites", "paragrafos": [p1, p2]})
+    ords = [o for o in integ.values() if o is not None]
+    efectiva = info["decisao"]
+    if efectiva == "inconclusivo" and ords and all(o == 1 for o in ords):
+        efectiva = "sem"
+    elif efectiva == "inconclusivo" and ords and all(o == 0 for o in ords):
+        efectiva = "coint"
+    partes = []
+    if efectiva == "sem":
+        partes.append("Sem relação de longo prazo, os coeficientes de longo prazo do quadro não têm interpretação económica e não são comentados.")
+    else:
+        for x in xs:
+            dx = _dv(meta, x)
+            if x in info["assimetricas"]:
+                vp, vn = info["lr"][f"{x}⁺"], info["lr"][f"{x}⁻"]
+                if vp["p"] is not None and vp["p"] < 0.1:
+                    frase_p = _efeito_coef(dy, dx, vp["coef"]).replace("um aumento de", "uma subida de", 1)
+                    partes.append(f"No longo prazo, {frase_p} ({_sig_txt(vp['p'])}).")
+                else:
+                    partes.append(f"O efeito de longo prazo das subidas {_com('de', dx['nome'])} não é significativo ({_tp(vp['p'])}).")
+                bn = vn["coef"]
+                if vn["p"] is not None and vn["p"] < 0.1:
+                    if dy["tipo"] == "log" and dx["tipo"] == "log":
+                        efn = (f"uma descida de 1% {_com('em', dx.get('base_nome') or dx['nome'])} associa-se a {_mov(-bn, casas=2, pct=True)} "
+                               f"{_com('em', dy.get('base_nome') or dy['nome'])}")
+                    else:
+                        efn = f"uma descida de {_um(dx['unidade'])} {_com('em', dx['nome'])} associa-se a {_mov(-bn, dy['unidade'])} {_com('em', dy['nome'])}"
+                    partes.append(f"Por seu lado, {efn} ({_sig_txt(vn['p'])}).")
+                else:
+                    partes.append(f"O efeito de longo prazo das descidas também não é significativo ({_tp(vn['p'])})."
+                                  if not (vp["p"] is not None and vp["p"] < 0.1) else
+                                  f"O efeito de longo prazo das descidas não é significativo ({_tp(vn['p'])}).")
+                a = info["assim"][x]
+                partes.append(f"O teste de Wald {'rejeita' if a['lp_p'] < 0.05 else 'não rejeita'} a simetria de longo prazo ({_tp(a['lp_p'])}): "
+                              + ("as subidas e as descidas têm efeitos diferentes, o que justifica o modelo não linear." if a["lp_p"] < 0.05 else
+                                 "não há evidência de que subidas e descidas tenham efeitos diferentes, e um ARDL linear seria suficiente."))
+            else:
+                v = info["lr"][x]
+                if v["p"] is not None and v["p"] < 0.1:
+                    partes.append(f"No longo prazo, {_efeito_coef(dy, dx, v['coef'])} ({_sig_txt(v['p'])}).")
+                else:
+                    partes.append(f"O coeficiente de longo prazo {_com('de', dx['nome'])} não é significativo ({_tp(v['p'])}).")
+    seccoes.append({"titulo": "Coeficientes de longo prazo", "paragrafos": [" ".join(partes)]})
+    rho, prho = info["rho"], info["p_rho"]
+    pc_aj = min(100, -100 * rho)
+    if rho < 0 and prho < 0.05 and rho > -2 and efectiva != "coint":
+        p4 = (f"O coeficiente {_com('de', dy['nome'])} desfasado, ρ = {_t(rho, 3)} ({_tp(prho)}), é negativo e significativo, mas, como o teste "
+              "dos limites não confirma uma relação de longo prazo, não basta para concluir que há ajustamento ao equilíbrio: sem cointegração, "
+              "a estatística t deste coeficiente não segue a distribuição habitual. ")
+    elif rho < 0 and prho < 0.05 and rho > -2:
+        p4 = (f"O coeficiente {_com('de', dy['nome'])} desfasado, ρ = {_t(rho, 3)} ({_tp(prho)}), é o termo de correcção do erro: negativo e "
+              f"significativo, confirma o ajustamento ao equilíbrio. Em cada {sg}, corrige-se cerca de {_tpct(pc_aj, 1 if pc_aj < 10 else 0)} do desvio "
+              "face à relação de longo prazo")
+        p4 += (f", o que dá uma meia-vida de {_t(info['meia'], 1)} {pl}. " if info.get("meia") else ", com oscilação em torno do equilíbrio. ")
+    elif rho < 0:
+        p4 = (f"O termo de correcção do erro, ρ = {_t(rho, 3)}, é negativo mas não significativo ({_tp(prho)}): a evidência de ajustamento ao "
+              "equilíbrio é fraca. ")
+    else:
+        p4 = (f"O termo de correcção do erro, ρ = {_t(rho, 3)}, não é negativo: o modelo não converge para um equilíbrio, e os coeficientes de "
+              "longo prazo não têm sentido. ")
+    imp = []
+    for nm, (c, p) in info["impacto"].items():
+        x0, sinal = info["origem"][nm]
+        if p is not None and p < 0.05:
+            quem = (f"as subidas {_com('de', _dv(meta, x0)['nome'])}" if sinal == "+" else f"as descidas {_com('de', _dv(meta, x0)['nome'])}" if sinal == "−"
+                    else _dv(meta, x0)["nome"])
+            imp.append(f"{quem} ({_t(c, 3)}, {_tp(p)})")
+    if imp:
+        p4 += f"No curto prazo, têm efeito imediato no próprio {sg} {_lista(imp)}."
+    else:
+        p4 += f"No curto prazo, nenhuma das explicativas tem um efeito imediato significativo no próprio {sg}."
+    for x, a in info["assim"].items():
+        if a["cp_p"] is not None:
+            p4 += (f" A simetria de curto prazo {_com('de', _dv(meta, x)['nome'])} {'é rejeitada' if a['cp_p'] < 0.05 else 'não é rejeitada'} "
+                   f"({_tp(a['cp_p'])}).")
+    seccoes.append({"titulo": "Ajustamento ao equilíbrio e curto prazo", "paragrafos": [p4]})
+    i2 = [v for v, o in integ.items() if o is not None and o >= 2]
+    if i2:
+        qual.append(_q("problema", "Variáveis integradas de ordem 2",
+                       f"{_cap(_lista([_dv(meta, v)['nome'] for v in i2]))} {'parece' if len(i2) == 1 else 'parecem'} I(2). Os limites do teste supõem "
+                       "variáveis I(0) ou I(1); com variáveis I(2), use taxas de variação em vez de níveis."))
+    if integ.get(y) == 0 and efectiva != "sem":
+        qual.append(_q("atencao", "Variável dependente estacionária",
+                       f"{_cap(dy['nome'])} parece estacionária. Nesse caso, um F acima do limite pode reflectir apenas a reversão à média da própria "
+                       "variável, e não uma relação com as explicativas: confirme que o termo de correcção do erro e os coeficientes de longo prazo "
+                       "são significativos."))
+    if info["bg_p"] is not None and info["bg_p"] < 0.05:
+        qual.append(_q("problema", "Autocorrelação dos resíduos",
+                       f"O teste de Breusch-Godfrey rejeita a ausência de autocorrelação ({_tp(info['bg_p'])}). Com a dependente desfasada entre as "
+                       "explicativas, isso enviesa os coeficientes e invalida o teste dos limites, que supõe erros sem autocorrelação. Aumente o "
+                       "número máximo de desfasamentos.",
+                       {"rotulo": "Aumentar os desfasamentos", "passos": [{"tipo": "sel", "metodo": "ardl", "valores": {"max_lags": min(8, info["P"] + 2)}}]}))
+    cus = info.get("cus")
+    if cus and (cus["sai_cusum"] or cus["sai_cusumq"]):
+        qual.append(_q("atencao", "Instabilidade ao longo da amostra",
+                       ("A CUSUM" if cus["sai_cusum"] else "A CUSUM dos quadrados") + " sai das bandas de 5%: "
+                       + ("os coeficientes mudam ao longo da amostra. " if cus["sai_cusum"] else "a variância dos erros muda ao longo da amostra. ")
+                       + "Procure as datas das mudanças em Quebras estruturais e considere uma variável binária para o período afectado."))
+    if info["bp_p"] < 0.05:
+        qual.append(_q("info", "Variância dos erros não constante",
+                       f"O teste de Breusch-Pagan indica heterocedasticidade ({_tp(info['bp_p'])}). Os coeficientes continuam centrados, mas os "
+                       "erros-padrão e o teste dos limites, derivado com variância constante, ficam aproximados."))
+    if info["n"] < 80:
+        qual.append(_q("info", "Valores críticos assintóticos",
+                       f"Com {info['n']} observações, os valores críticos assintóticos de Pesaran, Shin e Smith tendem a ser baixos de mais; os de "
+                       "Narayan (2005) para amostras pequenas são mais exigentes. Um F perto do limite superior deve ser lido com cautela."))
+    if rho >= 0 or rho <= -2:
+        qual.append(_q("problema", "Termo de correcção do erro fora do intervalo",
+                       f"O coeficiente {_com('de', dy['nome'])} desfasado deveria estar entre −2 e 0; com ρ = {_t(rho, 3)}, o modelo não descreve um "
+                       "ajustamento ao equilíbrio. Reveja as variáveis e os desfasamentos."))
+    return {"sintese": _sintese(qual, "O modelo"), "seccoes": seccoes, "qualidade": qual}
+
+
+# ---------------------------------------------------------- quebras estruturais
+# Distribuição assintótica do sup-F de Andrews (1993), simulada com 120 000 pontes brownianas numa grelha de 2 000 pontos:
+# quantis por número de coeficientes testados (q) e proporção aparada em cada ponta (π0). Ver ferramentas/tabela_supf.py.
+SUPF_PROBS = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.925, 0.95, 0.975, 0.99, 0.995, 0.999]
+SUPF_PI0 = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
+SUPF_TAB = {
+    (1, 0.05): [1.716, 2.076, 2.62, 3.111, 3.608, 4.136, 4.745, 5.496, 6.483, 7.163, 8.116, 8.774, 9.681, 11.187, 13.163, 14.633, 18.2],
+    (1, 0.1): [1.414, 1.734, 2.234, 2.695, 3.163, 3.673, 4.251, 4.979, 5.968, 6.641, 7.566, 8.225, 9.119, 10.637, 12.62, 14.081, 17.566],
+    (1, 0.15): [1.205, 1.486, 1.954, 2.383, 2.832, 3.323, 3.893, 4.598, 5.555, 6.227, 7.151, 7.801, 8.708, 10.238, 12.209, 13.643, 17.088],
+    (1, 0.2): [1.026, 1.284, 1.714, 2.116, 2.538, 3.003, 3.554, 4.235, 5.172, 5.837, 6.755, 7.395, 8.308, 9.799, 11.795, 13.284, 16.747],
+    (1, 0.25): [0.867, 1.102, 1.483, 1.86, 2.255, 2.706, 3.232, 3.903, 4.819, 5.474, 6.368, 7.01, 7.9, 9.402, 11.391, 12.848, 16.375],
+    (1, 0.3): [0.715, 0.918, 1.264, 1.606, 1.979, 2.403, 2.906, 3.551, 4.446, 5.072, 5.973, 6.58, 7.456, 8.962, 10.913, 12.437, 16.051],
+    (2, 0.05): [1.606, 1.873, 2.261, 2.586, 2.908, 3.239, 3.608, 4.041, 4.602, 4.976, 5.51, 5.86, 6.362, 7.209, 8.323, 9.156, 10.94],
+    (2, 0.1): [1.388, 1.633, 1.999, 2.319, 2.626, 2.953, 3.317, 3.742, 4.301, 4.683, 5.198, 5.571, 6.068, 6.896, 7.965, 8.824, 10.671],
+    (2, 0.15): [1.215, 1.447, 1.799, 2.107, 2.408, 2.73, 3.089, 3.512, 4.071, 4.447, 4.964, 5.32, 5.814, 6.642, 7.74, 8.557, 10.446],
+    (2, 0.2): [1.071, 1.292, 1.62, 1.92, 2.213, 2.525, 2.879, 3.299, 3.859, 4.232, 4.745, 5.103, 5.605, 6.415, 7.505, 8.351, 10.207],
+    (2, 0.25): [0.933, 1.139, 1.454, 1.742, 2.023, 2.327, 2.673, 3.093, 3.643, 4.018, 4.526, 4.881, 5.369, 6.185, 7.245, 8.084, 10.024],
+    (2, 0.3): [0.797, 0.987, 1.285, 1.556, 1.829, 2.126, 2.463, 2.876, 3.422, 3.789, 4.296, 4.649, 5.134, 5.95, 7.019, 7.84, 9.777],
+    (3, 0.05): [1.538, 1.755, 2.057, 2.312, 2.555, 2.804, 3.078, 3.399, 3.816, 4.095, 4.47, 4.725, 5.087, 5.674, 6.414, 6.983, 8.151],
+    (3, 0.1): [1.347, 1.556, 1.852, 2.1, 2.342, 2.588, 2.858, 3.181, 3.599, 3.871, 4.249, 4.508, 4.866, 5.465, 6.206, 6.751, 7.907],
+    (3, 0.15): [1.201, 1.401, 1.693, 1.936, 2.169, 2.413, 2.683, 3.002, 3.422, 3.703, 4.074, 4.334, 4.7, 5.284, 6.034, 6.565, 7.741],
+    (3, 0.2): [1.079, 1.266, 1.548, 1.786, 2.019, 2.261, 2.528, 2.845, 3.266, 3.539, 3.915, 4.173, 4.532, 5.132, 5.877, 6.409, 7.614],
+    (3, 0.25): [0.956, 1.136, 1.407, 1.643, 1.869, 2.106, 2.374, 2.69, 3.105, 3.387, 3.764, 4.016, 4.366, 4.975, 5.698, 6.274, 7.519],
+    (3, 0.3): [0.838, 1.009, 1.268, 1.496, 1.717, 1.953, 2.212, 2.526, 2.936, 3.222, 3.591, 3.845, 4.19, 4.799, 5.54, 6.088, 7.312],
+    (4, 0.05): [1.485, 1.67, 1.929, 2.143, 2.345, 2.549, 2.773, 3.035, 3.375, 3.595, 3.892, 4.093, 4.371, 4.835, 5.415, 5.852, 6.886],
+    (4, 0.1): [1.318, 1.501, 1.754, 1.962, 2.164, 2.37, 2.595, 2.854, 3.195, 3.419, 3.718, 3.918, 4.199, 4.666, 5.232, 5.693, 6.71],
+    (4, 0.15): [1.188, 1.367, 1.617, 1.824, 2.024, 2.231, 2.454, 2.714, 3.049, 3.282, 3.578, 3.784, 4.059, 4.521, 5.088, 5.555, 6.554],
+    (4, 0.2): [1.075, 1.249, 1.494, 1.697, 1.897, 2.101, 2.326, 2.586, 2.919, 3.149, 3.453, 3.655, 3.936, 4.386, 4.984, 5.389, 6.441],
+    (4, 0.25): [0.967, 1.134, 1.373, 1.576, 1.769, 1.975, 2.198, 2.458, 2.793, 3.018, 3.325, 3.534, 3.813, 4.267, 4.846, 5.252, 6.344],
+    (4, 0.3): [0.858, 1.017, 1.251, 1.45, 1.64, 1.842, 2.063, 2.324, 2.659, 2.88, 3.188, 3.396, 3.675, 4.134, 4.722, 5.115, 6.226],
+    (5, 0.05): [1.447, 1.611, 1.843, 2.027, 2.202, 2.378, 2.567, 2.784, 3.068, 3.253, 3.503, 3.672, 3.908, 4.283, 4.78, 5.13, 5.925],
+    (5, 0.1): [1.296, 1.459, 1.686, 1.874, 2.047, 2.226, 2.416, 2.637, 2.919, 3.109, 3.362, 3.534, 3.767, 4.151, 4.63, 4.986, 5.777],
+    (5, 0.15): [1.182, 1.344, 1.567, 1.751, 1.928, 2.105, 2.298, 2.521, 2.803, 2.994, 3.247, 3.423, 3.658, 4.037, 4.511, 4.896, 5.694],
+    (5, 0.2): [1.075, 1.237, 1.461, 1.642, 1.818, 1.995, 2.188, 2.411, 2.694, 2.881, 3.141, 3.315, 3.551, 3.934, 4.406, 4.791, 5.587],
+    (5, 0.25): [0.978, 1.133, 1.352, 1.535, 1.71, 1.885, 2.078, 2.301, 2.585, 2.774, 3.034, 3.21, 3.446, 3.837, 4.307, 4.663, 5.436],
+    (5, 0.3): [0.878, 1.027, 1.244, 1.424, 1.596, 1.772, 1.962, 2.186, 2.473, 2.664, 2.915, 3.091, 3.329, 3.717, 4.207, 4.561, 5.372],
+}
+
+
+def _supf_p(F, q, pi0):
+    """p-valor assintótico e valor crítico a 5% do sup-F, por interpolação na tabela simulada."""
+    q = min(max(int(q), 1), 5)
+    p0 = min(SUPF_PI0, key=lambda p: abs(p - pi0))
+    qs = SUPF_TAB[(q, p0)]
+    cv5 = qs[SUPF_PROBS.index(0.95)]
+    if F <= qs[0]:
+        return 1 - SUPF_PROBS[0], cv5
+    if F >= qs[-1]:
+        return 0.0009, cv5
+    return float(1 - np.interp(F, qs, SUPF_PROBS)), cv5
+
+
+def _ssr_segmentos(Y, X, h):
+    """Soma dos quadrados dos resíduos do MQO em cada segmento [i, j] com pelo menos h observações (somas acumuladas)."""
+    n, k = X.shape
+    SXX = np.zeros((n + 1, k, k))
+    SXX[1:] = np.cumsum(X[:, :, None] * X[:, None, :], axis=0)
+    SXY = np.zeros((n + 1, k))
+    SXY[1:] = np.cumsum(X * Y[:, None], axis=0)
+    SYY = np.zeros(n + 1)
+    SYY[1:] = np.cumsum(Y ** 2)
+    S = np.full((n, n), np.inf)
+    for i in range(0, n - h + 1):
+        j = np.arange(i + h - 1, n)
+        A, c, yy = SXX[j + 1] - SXX[i], SXY[j + 1] - SXY[i], SYY[j + 1] - SYY[i]
+        b = np.einsum("mij,mj->mi", np.linalg.pinv(A), c)
+        S[i, j] = np.maximum(yy - np.einsum("mi,mi->m", c, b), 0.0)
+    return S
+
+
+def _bai_perron(S, n, h, M):
+    """Programação dinâmica de Bai e Perron (2003): SSR mínima com m quebras e as respectivas datas, m = 0…M."""
+    opt = np.full((M + 1, n), np.inf)
+    arg = np.full((M + 1, n), -1, dtype=int)
+    opt[0] = S[0]
+    for m in range(1, M + 1):
+        for j in range((m + 1) * h - 1, n):
+            bs = np.arange(m * h - 1, j - h + 1)
+            if not len(bs):
+                continue
+            v = opt[m - 1, bs] + S[bs + 1, j]
+            i = int(np.argmin(v))
+            opt[m, j], arg[m, j] = v[i], bs[i]
+    datas = {0: []}
+    for m in range(1, M + 1):
+        if not np.isfinite(opt[m, n - 1]):
+            break
+        b, fins = n - 1, []
+        for mm in range(m, 0, -1):
+            b = int(arg[mm, b])
+            fins.append(b)
+        datas[m] = sorted(fins)
+    return {m: float(opt[m, n - 1]) for m in datas}, datas
+
+
+def quebras(nome, y, xs=None, data=None, aparar=0.15, max_quebras=5, amostra=None):
+    df0, meta = _conjunto(nome)
+    xs = [x for x in (xs or []) if x and x != y][:4]
+    if not y:
+        raise ErroMotor("Escolha a variável.")
+    d, rot = _serie_continua(df0, meta, [y] + xs, amostra, "A análise de quebras estruturais", 20)
+    n = len(d)
+    freq = _frequencia(rot)
+    try:
+        aparar = float(str(aparar).replace(",", "."))
+    except ValueError:
+        aparar = 0.15
+    aparar = min(max(aparar, 0.05), 0.3)
+    Y = d[y].to_numpy(float)
+    X = np.column_stack([np.ones(n)] + [d[x].to_numpy(float) for x in xs])
+    k = X.shape[1]
+    h = max(int(math.floor(aparar * n)), k + 2, 3)
+    M = max(0, min(int(max_quebras or 5), n // h - 1, 8))
+    # escala para estabilidade numérica (as SSR mudam só por um factor comum)
+    my, sy = float(Y.mean()), float(Y.std()) or 1.0
+    Ys = (Y - my) / sy
+    Xs = X.copy()
+    for j in range(1, k):
+        mj, sj = Xs[:, j].mean(), Xs[:, j].std() or 1.0
+        Xs[:, j] = (Xs[:, j] - mj) / sj
+    S = _ssr_segmentos(Ys, Xs, h)
+    ssr_m, datas = _bai_perron(S, n, h, M)
+    ms = sorted(ssr_m)
+    bic, lwz = {}, {}
+    for m in ms:
+        pm = (m + 1) * k + m
+        s = ssr_m[m] * sy ** 2
+        bic[m] = math.log(s / n) + pm * math.log(n) / n
+        lwz[m] = math.log(s / max(1, n - pm)) + pm * 0.299 * math.log(n) ** 2.1 / n
+    m_bic = min(bic, key=bic.get)
+    m_lwz = min(lwz, key=lwz.get)
+    # resíduos do modelo sem quebras: com autocorrelação, o BIC escolhe quebras a mais e usa-se o LWZ (Bai e Perron, 2003)
+    b0 = np.linalg.lstsq(X, Y, rcond=None)[0]
+    e0 = Y - X @ b0
+    L = max(1, min({"anual": 2, "trimestral": 4, "mensal": 12}.get(freq, 4), n // 10))
+    try:
+        p_lb = float(acorr_ljungbox(e0, lags=[L], return_df=True)["lb_pvalue"].iloc[0])
+    except Exception:  # noqa: BLE001
+        p_lb = None
+    criterio = "LWZ" if p_lb is not None and p_lb < 0.05 else "BIC"
+    m_esc = m_lwz if criterio == "LWZ" else m_bic
+    # sup-F (Quandt e Andrews): Chow em cada data possível
+    s_tot = S[0, n - 1]
+    cand = list(range(h - 1, n - h))
+    Fseq = []
+    for b in cand:
+        s12 = S[0, b] + S[b + 1, n - 1]
+        Fseq.append(((s_tot - s12) / k) / (s12 / (n - 2 * k)) if s12 > 0 else float("nan"))
+    Fseq = np.asarray(Fseq)
+    supF = p_supF = cv_supF = data_supF = None
+    if len(cand) and np.isfinite(Fseq).any():
+        ib = int(np.nanargmax(Fseq))
+        supF, data_supF = float(Fseq[ib]), rot[cand[ib] + 1]
+        p_supF, cv_supF = _supf_p(supF, k, h / n)
+    # Chow na data indicada
+    chow = None
+    if data not in (None, ""):
+        if str(data) not in rot:
+            raise ErroMotor(f"A data {data} não está na amostra ({rot[0]} a {rot[-1]}).")
+        s0 = rot.index(str(data))
+        if s0 < k + 1 or n - s0 < k + 1:
+            raise ErroMotor(f"Para o teste de Chow, cada lado da data precisa de pelo menos {k + 1} observações; escolha uma data mais central.")
+        s1 = float(np.sum((Ys[:s0] - Xs[:s0] @ np.linalg.lstsq(Xs[:s0], Ys[:s0], rcond=None)[0]) ** 2))
+        s2 = float(np.sum((Ys[s0:] - Xs[s0:] @ np.linalg.lstsq(Xs[s0:], Ys[s0:], rcond=None)[0]) ** 2))
+        fc = ((s_tot - s1 - s2) / k) / ((s1 + s2) / (n - 2 * k))
+        chow = {"data": str(data), "f": float(fc), "p": float(stats.f.sf(fc, k, n - 2 * k)), "gl": (k, n - 2 * k)}
+    # regimes escolhidos
+    fins = datas[m_esc]
+    limites = [-1] + fins + [n - 1]
+    regimes = []
+    ajust = np.empty(n)
+    for r in range(len(limites) - 1):
+        a, b = limites[r] + 1, limites[r + 1]
+        Xr, Yr = X[a:b + 1], Y[a:b + 1]
+        br = np.linalg.lstsq(Xr, Yr, rcond=None)[0]
+        ajust[a:b + 1] = Xr @ br
+        er = Yr - Xr @ br
+        gl_r = max(1, len(Yr) - k)
+        Vr = np.linalg.pinv(Xr.T @ Xr) * float(er @ er) / gl_r
+        regimes.append({"inicio": rot[a], "fim": rot[b], "n": int(b - a + 1), "coef": br.tolist(),
+                        "ep": np.sqrt(np.maximum(np.diag(Vr), 0)).tolist(), "media": float(Yr.mean()), "dp": float(Yr.std(ddof=1)) if len(Yr) > 1 else None})
+    datas_q = [rot[b + 1] for b in fins]
+    raiz = None
+    if not xs:
+        try:
+            raiz = _d_sugerido(pd.Series(Y))
+        except Exception:  # noqa: BLE001
+            raiz = None
+    cus = None
+    try:
+        cus = _cusum_rls(Y, X)
+    except Exception:  # noqa: BLE001
+        cus = None
+    fonte = meta.get("fonte")
+    nomes_coef = ["Constante" if not xs else "Constante"] + xs
+    quadros = []
+    lin_r = []
+    for i, rg in enumerate(regimes):
+        lin = [f"{i + 1}.º: {rg['inicio']} a {rg['fim']}", rg["n"], rg["media"]]
+        if xs:
+            for j in range(k):
+                lin += [rg["coef"][j], rg["ep"][j]]
+        else:
+            lin += [rg["ep"][0], rg["dp"]]
+        lin_r.append(lin)
+    cols_r = (["Regime", "N", f"Média de {y}"] + [c for nm in nomes_coef for c in (nm, "Erro-padrão")] if xs else
+              ["Regime", "N", f"Média de {y}", "Erro-padrão da média", "Desvio-padrão"])
+    quadros.append({"titulo": f"Regimes estimados ({m_esc} {'quebra' if m_esc == 1 else 'quebras'}, pelo {criterio})", "colunas": cols_r,
+                    "formatos": ["txt", "int"] + ["num"] * (len(cols_r) - 2), "linhas": lin_r,
+                    "notas": ""
+                             + f"Datas por minimização global da soma dos quadrados dos resíduos (Bai e Perron), com regimes de pelo menos {h} observações "
+                             f"({_tpct(100 * h / n, 0)} da amostra)."})
+    lin_ic = [[str(m), ssr_m[m] * sy ** 2, bic[m], lwz[m], ", ".join(rot[b + 1] for b in datas[m]) or "—"] for m in ms]
+    quadros.append({"titulo": "Número de quebras: critérios de informação", "colunas": ["Quebras", "SQ resíduos", "BIC", "LWZ", "Datas (início do novo regime)"],
+                    "formatos": ["txt", "num", "num", "num", "txt"], "linhas": lin_ic,
+                    "notas": "Escolhe-se o número com o menor critério. O LWZ (Liu, Wu e Zidek) penaliza mais os parâmetros e tende a escolher menos quebras."})
+    testes = []
+    if supF is not None:
+        testes.append(["sup-F de Quandt e Andrews", "nenhuma quebra (coeficientes constantes)", supF, f"{k}; {n - 2 * k}", p_supF,
+                       f"Data mais provável: {data_supF}"])
+    if chow:
+        testes.append([f"Chow em {chow['data']}", "coeficientes iguais antes e depois da data", chow["f"], f"{chow['gl'][0]}; {chow['gl'][1]}", chow["p"],
+                       _decisao(chow["p"])])
+    quadros.append({"titulo": "Testes de quebra estrutural", "colunas": ["Teste", "H0", "F", "gl", "p-valor", "Resultado"],
+                    "formatos": ["txt", "txt", "num", "txt", "p", "txt"], "linhas": testes,
+                    "notas": f"O p-valor do sup-F é assintótico (Andrews, 1993), interpolado numa tabela simulada com 120 000 réplicas; valor crítico a 5%: {_t(cv_supF)}."
+                    if supF is not None else None})
+    diag = []
+    if supF is not None:
+        diag.append({"nome": "Quebra em data desconhecida (sup-F)", "estatistica": supF, "p": p_supF, "estado": "info",
+                     "texto": f"Há evidência de uma quebra; a data mais provável é {data_supF}." if p_supF < 0.05 else "Não há evidência de uma quebra a 5%."})
+    if cus:
+        diag.append({"nome": "Estabilidade dos coeficientes (CUSUM)", "estatistica": None, "p": None, "estado": "atencao" if cus["sai_cusum"] else "ok",
+                     "texto": "A CUSUM sai das bandas de 5%." if cus["sai_cusum"] else "A CUSUM fica dentro das bandas de 5%."})
+        diag.append({"nome": "Estabilidade da variância (CUSUM dos quadrados)", "estatistica": None, "p": None,
+                     "estado": "atencao" if cus["sai_cusumq"] else "ok",
+                     "texto": "A CUSUM dos quadrados sai das bandas de 5%." if cus["sai_cusumq"] else "A CUSUM dos quadrados fica dentro das bandas de 5%."})
+    if p_lb is not None:
+        diag.append({"nome": f"Autocorrelação dos resíduos (Ljung-Box, {L})", "estatistica": None, "p": p_lb, "estado": _estado(p_lb),
+                     "texto": "Sem autocorrelação: os testes F são fiáveis." if p_lb >= 0.05 else
+                     "Há autocorrelação: os testes F tendem a encontrar quebras a mais."})
+    graf = [{"tipo": "linhas", "titulo": f"{y}: observado e ajustado em cada regime", "x": rot, "fonte": fonte,
+             "series": [{"nome": "Observado", "valores": Y.tolist()}, {"nome": "Ajustado por regime", "valores": ajust.tolist(), "tracejado": True}],
+             "nota": ("A linha tracejada é a média de cada regime." if not xs else "A linha tracejada usa os coeficientes de cada regime.")
+             + (f" Quebras em {_lista(datas_q)}." if datas_q else "")}]
+    if supF is not None:
+        graf.append({"tipo": "linhas", "titulo": "Estatística F de Chow em cada data possível", "x": [rot[b + 1] for b in cand], "fonte": fonte,
+                     "series": [{"nome": "F de Chow", "valores": [None if not np.isfinite(v) else float(v) for v in Fseq]},
+                                {"nome": "Valor crítico do sup-F a 5%", "valores": [cv_supF] * len(cand), "tracejado": True}],
+                     "nota": "O máximo da curva é o sup-F; acima da linha tracejada, a quebra é significativa a 5%."})
+    if cus:
+        graf += _graf_cusum(cus, rot, fonte)
+    factos = {"n": n, "k": k, "aparar": aparar, "h": h, "n_quebras": m_esc, "n_quebras_bic": m_bic, "n_quebras_lwz": m_lwz, "supf": supF, "supf_p": p_supF,
+              "supf_cv5": cv_supF, "lb_p": p_lb}
+    if chow:
+        factos["chow"], factos["chow_p"] = chow["f"], chow["p"]
+    for m in ms:
+        factos[f"bic.{m}"], factos[f"lwz.{m}"] = bic[m], lwz[m]
+    for i, rg in enumerate(regimes):
+        factos[f"media_regime.{i + 1}"] = rg["media"]
+        for j, nm in enumerate(nomes_coef):
+            factos[f"coef_regime.{i + 1}.{nm}"] = rg["coef"][j]
+    detalhe = [_secao_quadro("Estatística F de Chow por data", ["Data (início do novo regime)", "F"],
+                             [[rot[b + 1], None if not np.isfinite(v) else float(v)] for b, v in zip(cand, Fseq)], ["txt", "num"]),
+               _secao_nota("Como se calcula", [
+                   "Chow: F = [(SQR − SQR₁ − SQR₂)/k] / [(SQR₁ + SQR₂)/(N − 2k)], com SQR do modelo sem quebra e SQR₁, SQR₂ dos dois sub-períodos.",
+                   "sup-F (Quandt e Andrews): o maior F de Chow entre as datas possíveis, deixando de fora as pontas da amostra. Como a data é escolhida "
+                   "pelos dados, o F não segue a distribuição habitual; o p-valor vem da distribuição assintótica de Andrews, tabelada por simulação.",
+                   "Bai e Perron: para cada número de quebras, as datas minimizam a soma total dos quadrados dos resíduos, por programação dinâmica. "
+                   "BIC = ln(SQR/N) + p·ln(N)/N e LWZ = ln(SQR/(N − p)) + p·0,299·ln(N)^2,1/N, com p = (m + 1)k + m parâmetros.",
+                   "CUSUM e CUSUM dos quadrados: somas acumuladas dos resíduos recursivos (Brown, Durbin e Evans), com bandas de 5%."])]
+    orig_y = _orig_transf(meta, y)[0]
+    sug = (orig_y, "dlog" if _positiva(df0, orig_y) and not str(_dv(meta, orig_y)["unidade"] or "").startswith("%") else "diff")
+    info = {"y": y, "xs": xs, "sug": sug, "n": n, "k": k, "h": h, "aparar": aparar, "M": M, "m_bic": m_bic, "m_lwz": m_lwz, "datas": datas_q,
+            "criterio": criterio, "m": m_esc, "datas_bic": [rot[b + 1] for b in datas[m_bic]], "datas_lwz": [rot[b + 1] for b in datas[m_lwz]], "regimes": regimes, "supF": supF, "p_supF": p_supF, "data_supF": data_supF,
+            "chow": chow, "cus": cus, "p_lb": p_lb, "raiz": raiz, "freq": freq, "nomes_coef": nomes_coef}
+    try:
+        leitura = _leitura_quebras(meta, info)
+    except Exception as ex:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(ex).__name__}: {ex}"}
+    codigo = _codigo_base(nome, amostra) + [
+        "# O pacote ruptures procura quebras com o mesmo critério (pip install ruptures); a CUSUM está no statsmodels.",
+        "from statsmodels.regression.recursive_ls import RecursiveLS",
+        f"d = dados[{[y] + xs!r}].dropna()",
+        f"X = sm.add_constant(d[{xs!r}])" if xs else 'X = np.ones((len(d), 1))',
+        f'res = RecursiveLS(d["{y}"], X).fit()',
+        "res.plot_cusum(); res.plot_cusum_squares()"]
+    return _limpar({"tipo": "quebras", "titulo": f"Quebras estruturais: {y}", "leitura": leitura,
+                    "especificacao": {"y": y, "xs": xs, "data": chow["data"] if chow else None, "aparar": aparar, "max_quebras": M,
+                                      "quebras": datas_q, "n": n, "amostra": [rot[0], rot[-1]]},
+                    "metricas": [{"nome": f"Quebras ({criterio})", "valor": m_esc, "fmt": "int"},
+                                 {"nome": "sup-F (p-valor)", "valor": p_supF, "fmt": "p"},
+                                 {"nome": "Data mais provável", "valor": data_supF or "—", "fmt": "txt"},
+                                 {"nome": "Observações", "valor": n, "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": diag, "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": []})
+
+
+def _leitura_quebras(meta, info):
+    dy = _dv(meta, info["y"])
+    u = dy["unidade"]
+    seccoes, qual = [], []
+    xs = info["xs"]
+    modelo = (f"o nível médio {_com('de', dy['nome'])}" if not xs else
+              f"a relação entre {dy['nome']} e {_lista([_dv(meta, x)['nome'] for x in xs])}, com todos os coeficientes livres de mudar")
+    p1 = ("Uma quebra estrutural é uma mudança duradoura a partir de uma data: no nível médio de uma série ou no efeito de uma variável sobre "
+          f"outra. Aqui procuram-se mudanças {_com('em', modelo)}. ")
+    frases = []
+    if info["supF"] is not None:
+        frases.append(f"O teste sup-F de Quandt e Andrews, que procura a data mais provável sem a fixar de antemão, dá F = {_t(info['supF'])} em "
+                      f"{info['data_supF']} ({_tp(info['p_supF'])}, p-valor assintótico): "
+                      + ("há evidência de pelo menos uma quebra." if info["p_supF"] < 0.05 else "não há evidência de uma quebra a 5%."))
+    cus = info.get("cus")
+    if cus:
+        frases.append(f"A CUSUM {'sai' if cus['sai_cusum'] else 'fica dentro'} das bandas de 5%, e a CUSUM dos quadrados "
+                      f"{'sai' if cus['sai_cusumq'] else 'fica dentro'} delas"
+                      + ("; as duas confirmam a estabilidade." if not cus["sai_cusum"] and not cus["sai_cusumq"] else
+                         ": a instabilidade está sobretudo na variância dos erros." if not cus["sai_cusum"] else
+                         ": os coeficientes mudam ao longo da amostra." if not cus["sai_cusumq"] else ": coeficientes e variância mudam ao longo da amostra."))
+    ch = info.get("chow")
+    if ch:
+        frases.append(f"O teste de Chow na data indicada, {ch['data']}, {'rejeita' if ch['p'] < 0.05 else 'não rejeita'} a igualdade dos coeficientes "
+                      f"antes e depois (F = {_t(ch['f'])}, {_tp(ch['p'])}).")
+    seccoes.append({"titulo": "Há quebras estruturais?", "paragrafos": [p1 + " ".join(frases)]})
+    m, crit = info["m"], info["criterio"]
+    p2 = (f"O procedimento de Bai e Perron estima as datas que minimizam a soma dos quadrados dos resíduos, com até {info['M']} quebras e regimes de "
+          f"pelo menos {info['h']} observações. O número de quebras escolhe-se por um critério de informação: "
+          + ("o bayesiano (BIC), já que os resíduos não mostram autocorrelação. " if crit == "BIC" else
+             "como os resíduos têm autocorrelação, usa-se o LWZ de Liu, Wu e Zidek, mais exigente do que o BIC, que nestas condições encontra quebras a mais. "))
+    if m == 0:
+        p2 += f"Pelo {crit}, não há quebras: a relação mantém-se estável ao longo da amostra."
+    else:
+        p2 += f"O {crit} escolhe {m} {'quebra' if m == 1 else 'quebras'}, com início dos novos regimes em {_lista(info['datas'])}. "
+        outro, mo, do = ("LWZ", info["m_lwz"], info["datas_lwz"]) if crit == "BIC" else ("BIC", info["m_bic"], info["datas_bic"])
+        if mo != m:
+            p2 += (f"O {outro} indicaria {mo} {'quebra' if mo == 1 else 'quebras'}" + (f" ({_lista(do)})." if do else ".") + " ")
+        ev = _eventos_txt(meta, info["datas"])
+        if ev:
+            p2 += ev
+    paras = [p2]
+    if m > 0:
+        rg = info["regimes"]
+        ordinal = ["primeiro", "segundo", "terceiro", "quarto", "quinto", "sexto", "sétimo", "oitavo", "nono"]
+        if not xs:
+            partes = []
+            for i, r in enumerate(rg):
+                desc = f"no {ordinal[i]} regime, de {r['inicio']} a {r['fim']}, a média é de {_tu(r['media'], u)}"
+                if i:
+                    desc += f" ({'mais' if r['media'] > rg[i - 1]['media'] else 'menos'} {_tdif(abs(r['media'] - rg[i - 1]['media']), u)} do que no anterior)"
+                partes.append(desc)
+            paras.append(_cap(_lista_pv(partes)) + ".")
+        else:
+            partes = []
+            for j, x in enumerate(xs, start=1):
+                vals = [f"{_t(r['coef'][j], 3)} ({r['inicio']} a {r['fim']})" for r in rg]
+                partes.append(f"o coeficiente {_com('de', _dv(meta, x)['nome'])} passa por {_lista(vals)}")
+            paras.append(f"Entre regimes, {_lista_pv(partes)}.")
+    seccoes.append({"titulo": "Datas e regimes", "paragrafos": paras})
+    if info["p_lb"] is not None and info["p_lb"] < 0.05:
+        qual.append(_q("atencao", "Autocorrelação dos resíduos",
+                       f"Os resíduos do modelo sem quebras têm autocorrelação ({_tp(info['p_lb'])}). Os testes F supõem erros independentes e, com "
+                       "autocorrelação, tendem a rejeitar a estabilidade com demasiada facilidade; por isso, o número de quebras foi escolhido pelo "
+                       "critério LWZ. Dê mais peso às quebras grandes e às que coincidem com acontecimentos conhecidos."))
+    if info["raiz"] is not None and info["raiz"] >= 1:
+        nivel = info["sug"][1] == "dlog"
+        qual.append(_q("atencao", "A série pode ter raiz unitária",
+                       f"{_cap(dy['nome'])} parece não estacionária. Num passeio aleatório, os testes de quebra na média encontram quebras espúrias; mas "
+                       "uma quebra verdadeira também faz uma série estacionária parecer não estacionária. Esclareça em Raiz unitária, onde o teste de "
+                       "Zivot e Andrews admite uma quebra" + (", ou analise a taxa de variação." if nivel else "."),
+                       {"rotulo": "Analisar a taxa de variação", "passos": [{"tipo": "transf", "metodo": "quebras", "variaveis": {info["sug"][0]: "dlog"}}]}
+                       if nivel else None))
+    if info["h"] < 10:
+        qual.append(_q("info", "Regimes curtos",
+                       f"Cada regime pode ter apenas {info['h']} observações. Regimes curtos captam episódios passageiros, que não são quebras "
+                       "duradouras; aumente a proporção aparada nas pontas para exigir regimes mais longos."))
+    return {"sintese": _sintese(qual, "A análise"), "seccoes": seccoes, "qualidade": qual}
+
+
+# ------------------------------------------------------- ciclo e hiato do produto
+HAMILTON_FREQ = {"anual": (2, 1), "trimestral": (8, 4), "mensal": (24, 12)}
+LAMBDA_RU = {"anual": 6.25, "trimestral": 1600, "mensal": 129600}
+
+
+def _episodios(c):
+    """Sequências de períodos com o mesmo sinal: [(início, fim, sinal)]."""
+    out, ini = [], None
+    for i, v in enumerate(c):
+        if not np.isfinite(v):
+            continue
+        sg_ = 1 if v >= 0 else -1
+        if ini is None:
+            ini, atual = i, sg_
+        elif sg_ != atual:
+            out.append((ini, i - 1, atual))
+            ini, atual = i, sg_
+    if ini is not None:
+        out.append((ini, len(c) - 1, atual))
+    return out
+
+
+def ciclo(nome, variavel, metodo="ambos", lamb=None, log=None, amostra=None):
+    df0, meta = _conjunto(nome)
+    d, rot = _serie_continua(df0, meta, [variavel], amostra, "O filtro de Hodrick e Prescott", 16)
+    freq = _frequencia(rot)
+    if freq not in HAMILTON_FREQ:
+        raise ErroMotor("O filtro precisa de uma série anual, trimestral ou mensal, com a coluna de tempo reconhecida.")
+    n = len(d)
+    s = d[variavel].to_numpy(float)
+    dv = _dv(meta, variavel)
+    taxa = bool((dv["unidade"] or "").startswith("%") or dv["tipo"] in ESTACIONARIAS
+                or re.search(r"taxa|tx_|infla|cresc|var_|homolog|juro|desemp|spread", variavel, re.I))
+    if log in (None, "", "auto"):
+        usar_log = bool((s > 0).all() and not taxa and dv["tipo"] != "log")
+    else:
+        usar_log = str(log).lower() not in ("false", "0", "nao", "não")
+    if usar_log and not (s > 0).all():
+        raise ErroMotor("O logaritmo exige valores sempre positivos; desmarque a opção para medir o desvio na unidade da série.")
+    z = 100 * np.log(s) if usar_log else s.copy()
+    try:
+        lam = float(str(lamb).replace(",", ".")) if lamb not in (None, "", "auto") else float(LAMBDA_HP[freq])
+    except ValueError:
+        lam = float(LAMBDA_HP[freq])
+    metodo = metodo if metodo in ("hp", "hamilton", "ambos") else "ambos"
+    tend = np.asarray(hpfilter(z, lam)[1], float)
+    c_hp = z - tend
+    hh, pp = HAMILTON_FREQ[freq]
+    c_ham = np.full(n, np.nan)
+    avisos = []
+    if metodo in ("hamilton", "ambos"):
+        if n >= hh + pp + 12:
+            Xh = np.column_stack([np.ones(n - hh - pp + 1)] + [z[pp - 1 - j: n - hh - j] for j in range(pp)])
+            yh = z[pp - 1 + hh:]
+            bh = np.linalg.lstsq(Xh, yh, rcond=None)[0]
+            c_ham[pp - 1 + hh:] = yh - Xh @ bh
+        elif metodo == "hamilton":
+            raise ErroMotor(f"O filtro de Hamilton precisa de pelo menos {hh + pp + 12} observações com esta frequência.")
+        else:
+            avisos.append("A série é curta de mais para o filtro de Hamilton; mostra-se só o filtro de Hodrick e Prescott.")
+            metodo = "hp"
+    principal = c_ham if metodo == "hamilton" else c_hp
+    nome_m = "Hamilton" if metodo == "hamilton" else "Hodrick e Prescott"
+    unid = "%" if usar_log else (dv["unidade"] or "")
+    ok = np.isfinite(principal)
+    idx = np.where(ok)[0]
+    ult = float(principal[idx[-1]])
+    dp = float(np.std(principal[ok], ddof=1))
+    imax, imin = int(idx[np.argmax(principal[ok])]), int(idx[np.argmin(principal[ok])])
+    eps = _episodios(principal)
+    atual = eps[-1]
+    pos = float(np.mean(principal[ok] >= 0))
+    per_ano = PERIODOS.get(freq, 1)
+    cresc_pot = float((tend[-1] - tend[-1 - per_ano])) if n > per_ano and usar_log else None
+    var_tend = float(tend[-1] - tend[-1 - per_ano]) if n > per_ano and not usar_log else None
+    corr = None
+    both = np.isfinite(c_ham) & np.isfinite(c_hp)
+    if metodo == "ambos" and both.sum() > 5:
+        corr = float(np.corrcoef(c_hp[both], c_ham[both])[0, 1])
+    vales = sorted([(int(a + np.argmin(principal[a:b + 1])), float(np.min(principal[a:b + 1]))) for a, b, sg_ in eps if sg_ < 0 and b - a >= 0],
+                   key=lambda t: t[1])[:3]
+    picos = sorted([(int(a + np.argmax(principal[a:b + 1])), float(np.max(principal[a:b + 1]))) for a, b, sg_ in eps if sg_ > 0],
+                   key=lambda t: -t[1])[:3]
+    saz = None
+    if freq in ("mensal", "trimestral"):
+        saz = _sazonalidade(s if not usar_log else np.log(s), SAZ_PERIODO.get(freq, 1))
+    fonte = meta.get("fonte")
+    pib = bool(re.search(r"(?<![a-z])pib|gdp|produto interno|valor acrescentado|(?<![a-z])vab|output", variavel + " " + str(dv["nome"]), re.I))
+    nominal = bool(re.search(r"correntes|nominal", str(dv["nome"]) + " " + str((meta.get("contexto") or {}).get("rotulos", {}).get(variavel, "")), re.I))
+    t_niv = np.exp(tend / 100) if usar_log else tend
+    graf = [{"tipo": "linhas", "titulo": f"{variavel} e a sua tendência ({'produto potencial' if pib else 'filtro de Hodrick e Prescott'})", "x": rot,
+             "series": [{"nome": variavel, "valores": s.tolist()}, {"nome": "Tendência (HP)", "valores": t_niv.tolist(), "tracejado": True}],
+             "fonte": fonte},
+            {"tipo": "barras", "titulo": f"{'Hiato do produto' if pib else 'Desvio face à tendência'} ({nome_m}){', em % da tendência' if usar_log else ''}",
+             "x": rot, "valores": [None if not np.isfinite(v) else float(v) for v in principal], "fonte": fonte,
+             "nota": "Acima de zero, a série está acima da tendência; abaixo, está abaixo."}]
+    if metodo == "ambos":
+        graf.append({"tipo": "linhas", "titulo": "O desvio face à tendência pelos dois filtros", "x": rot, "fonte": fonte,
+                     "series": [{"nome": "Hodrick e Prescott", "valores": c_hp.tolist()},
+                                {"nome": "Hamilton", "valores": [None if not np.isfinite(v) else float(v) for v in c_ham]}],
+                     "nota": f"O filtro de Hamilton mede o desvio face à previsão feita {hh} {_palavras_freq(freq)[1] if hh > 1 else _palavras_freq(freq)[0]} antes."})
+    m_ult = 12 if freq == "mensal" else 8
+    lin = [[rot[i], float(s[i]), float(t_niv[i]), float(c_hp[i])] + ([None if not np.isfinite(c_ham[i]) else float(c_ham[i])] if metodo != "hp" else [])
+           for i in range(max(0, n - m_ult), n)]
+    cols = ["Período", "Valor", "Tendência (HP)", "Desvio HP" + (" (%)" if usar_log else "")] + (["Desvio Hamilton" + (" (%)" if usar_log else "")] if metodo != "hp" else [])
+    quadros = [{"titulo": f"{'Hiato do produto' if pib else 'Desvio face à tendência'} nos últimos períodos", "colunas": cols,
+                "formatos": ["txt"] + ["num"] * (len(cols) - 1), "linhas": lin,
+                "notas": (f"Desvio em percentagem da tendência: 100 × (ln y − tendência de ln y). " if usar_log else f"Desvio na unidade da série ({unid or 'sem unidade'}). ")
+                         + f"Filtro de Hodrick e Prescott com λ = {_t(lam, 2 if lam < 100 else 0)}"
+                         + (f"; filtro de Hamilton com h = {hh} e {pp} desfasamentos." if metodo != "hp" else ".")}]
+    res_l = [["λ (suavização)", lam], ["Desvio-padrão do " + ("hiato" if pib else "desvio"), dp],
+             [f"Máximo ({rot[imax]})", float(principal[imax])], [f"Mínimo ({rot[imin]})", float(principal[imin])],
+             ["Períodos acima da tendência (%)", 100 * pos]]
+    if cresc_pot is not None:
+        res_l.append(["Crescimento anual da tendência no fim da amostra (%)", cresc_pot])
+    if var_tend is not None:
+        res_l.append([f"Variação anual da tendência no fim da amostra ({unid or 'unidades'})", var_tend])
+    if corr is not None:
+        res_l.append(["Correlação entre os desvios HP e Hamilton", corr])
+    quadros.append({"titulo": "Resumo do ciclo", "colunas": ["Medida", "Valor"], "formatos": ["txt", "num"], "linhas": res_l,
+                    "notas": f"Medidas calculadas com o filtro de {nome_m}."})
+    factos = {"hiato_ultimo": ult, "dp_hiato": dp, "max_hiato": float(principal[imax]), "min_hiato": float(principal[imin]), "pct_acima": 100 * pos,
+              "lambda": lam, "n": n, "hiato_hp_ultimo": float(c_hp[-1])}
+    if metodo != "hp" and np.isfinite(c_ham[-1]):
+        factos["hiato_hamilton_ultimo"] = float(c_ham[-1])
+    if cresc_pot is not None:
+        factos["cresc_potencial"] = cresc_pot
+    if corr is not None:
+        factos["corr_hp_hamilton"] = corr
+    detalhe = [_secao_quadro("Série, tendência e desvios em todos os períodos", cols,
+                             [[rot[i], float(s[i]), float(t_niv[i]), float(c_hp[i])] + ([None if not np.isfinite(c_ham[i]) else float(c_ham[i])] if metodo != "hp" else [])
+                              for i in range(n)], ["txt"] + ["num"] * (len(cols) - 1)),
+               _secao_nota("Como se calcula", [
+                   "Hodrick e Prescott: a tendência τ minimiza Σ(yₜ − τₜ)² + λΣ[(τₜ₊₁ − τₜ) − (τₜ − τₜ₋₁)]². Quanto maior λ, mais suave a tendência. "
+                   "Valores habituais: 100 em dados anuais (6,25 segundo Ravn e Uhlig), 1 600 em trimestrais e 14 400 em mensais (129 600 segundo Ravn e Uhlig).",
+                   f"Hamilton: regride-se yₜ₊ₕ em yₜ, yₜ₋₁, …, yₜ₋ₚ₊₁ (h = {hh}, p = {pp} nesta frequência); o desvio é o erro dessa previsão a h períodos. "
+                   "Não usa observações futuras e não depende da escolha de λ.",
+                   "Com o logaritmo, o desvio lê-se em percentagem da tendência; sem ele, na unidade da série."])]
+    info = {"variavel": variavel, "pib": pib, "usar_log": usar_log, "unid": unid, "lam": lam, "freq": freq, "metodo": metodo, "nome_m": nome_m,
+            "ult": ult, "rot_ult": rot[idx[-1]], "atual": (rot[atual[0]], atual[1] - atual[0] + 1, atual[2]), "dp": dp,
+            "max": (rot[imax], float(principal[imax])), "min": (rot[imin], float(principal[imin])), "pos": pos, "cresc_pot": cresc_pot,
+            "var_tend": var_tend, "corr": corr, "ham_ult": float(c_ham[-1]) if np.isfinite(c_ham[-1]) else None, "hp_ult": float(c_hp[-1]),
+            "vales": [(rot[i], v) for i, v in vales], "picos": [(rot[i], v) for i, v in picos], "saz": saz, "n": n, "taxa": taxa, "hh": hh,
+            "nominal": nominal}
+    try:
+        leitura = _leitura_ciclo(meta, info)
+    except Exception as ex:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(ex).__name__}: {ex}"}
+    codigo = _codigo_base(nome, amostra) + [
+        "from statsmodels.tsa.filters.hp_filter import hpfilter",
+        f's = dados["{variavel}"].dropna()',
+        "z = 100 * np.log(s)" if usar_log else "z = s",
+        f"ciclo, tendencia = hpfilter(z, lamb={lam:g})",
+        f"# Hamilton (2018): regressão de z(t+{hh}) em z(t), …, z(t−{pp - 1})",
+        f"X = sm.add_constant(pd.concat([z.shift({hh} + j) for j in range({pp})], axis=1)).dropna()",
+        "hamilton = (z - sm.OLS(z.loc[X.index], X).fit().fittedvalues).dropna()"]
+    tit = "Hiato do produto" if pib else "Ciclo e tendência"
+    return _limpar({"tipo": "ciclo", "titulo": f"{tit}: {variavel}", "leitura": leitura,
+                    "especificacao": {"variavel": variavel, "metodo": metodo, "lambda": lam, "log": usar_log, "n": n, "amostra": [rot[0], rot[-1]]},
+                    "metricas": [{"nome": "Último desvio" + (" (%)" if usar_log else ""), "valor": ult, "fmt": "num"},
+                                 {"nome": "Desvio-padrão", "valor": dp, "fmt": "num"},
+                                 {"nome": "Crescimento da tendência (% ao ano)" if cresc_pot is not None else "λ", "valor": cresc_pot if cresc_pot is not None else lam, "fmt": "num"},
+                                 {"nome": "Observações", "valor": n, "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": [], "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": avisos})
+
+
+def _leitura_ciclo(meta, info):
+    dv = _dv(meta, info["variavel"])
+    seccoes, qual = [], []
+    pib, ul = info["pib"], info["usar_log"]
+    sg, pl = _palavras_freq(info["freq"])
+    u = info["unid"]
+
+    def val(v):
+        if ul:
+            return ("+" if v >= 0 else "−") + _t(abs(v), 1) + "%"
+        return ("+" if v >= 0 else "") + _tu(v, u if u and not u.startswith("%") else None) + (" pontos percentuais" if u.startswith("%") else "")
+
+    tend_txt = "o produto potencial" if pib else "a tendência"
+    hiato_txt = "o hiato do produto" if pib else "o desvio face à tendência"
+    p1 = (f"O filtro de Hodrick e Prescott separa {dv['nome']} numa tendência suave e num ciclo. "
+          + ("No caso do produto, a tendência lê-se como o produto potencial, o nível compatível com uma utilização normal da capacidade "
+             "produtiva, e o ciclo é o hiato do produto: positivo quando a economia produz acima do potencial, negativo quando produz abaixo. " if pib else
+             "A tendência resume a evolução de fundo da série e o ciclo mede os desvios temporários face a ela. ")
+          + f"Usou-se λ = {_t(info['lam'], 2 if info['lam'] < 100 else 0)}"
+          + (", o valor habitual para esta frequência" if info["lam"] == LAMBDA_HP.get(info["freq"]) else "")
+          + (", e a série entra em logaritmo, pelo que o desvio se lê em percentagem da tendência." if ul else ", com o desvio medido na unidade da série."))
+    if info["metodo"] != "hp":
+        p1 += (f" Para comparação, calculou-se também o filtro de Hamilton, que mede o desvio face ao que se poderia prever {info['hh']} "
+               f"{pl if info['hh'] > 1 else sg} antes e não depende da escolha de λ.")
+    seccoes.append({"titulo": "Tendência e ciclo", "paragrafos": [p1]})
+    ini, dur, sinal = info["atual"]
+    quem = ("a produção está acima do potencial" if info["ult"] >= 0 else "a produção está abaixo do potencial") if pib else \
+        ("a série está acima da tendência" if info["ult"] >= 0 else "a série está abaixo da tendência")
+    p2 = (f"No último período, {info['rot_ult']}, {hiato_txt} é de {val(info['ult'])}, pelo filtro de {info['nome_m']}: {quem}"
+          + (f", situação que se mantém desde {ini} ({dur} {sg if dur == 1 else pl})." if dur > 1 else f", uma mudança de sinal face ao período anterior."))
+    if info["metodo"] == "ambos" and info["ham_ult"] is not None:
+        mesmo = (info["ham_ult"] >= 0) == (info["hp_ult"] >= 0)
+        p2 += (f" O filtro de Hamilton dá {val(info['ham_ult'])}, " + ("com o mesmo sinal, o que reforça o diagnóstico." if mesmo else
+                                                                      "com o sinal contrário: o diagnóstico sobre a posição actual no ciclo é incerto."))
+    if info["cresc_pot"] is not None:
+        p2 += (f" No fim da amostra, {tend_txt} cresce cerca de {_t(info['cresc_pot'], 1)}% ao ano"
+               + (", um ritmo que serve de referência para o crescimento sem pressões inflacionistas." if pib and not info["nominal"] else
+                  ", em termos nominais, o que inclui a subida dos preços." if info["nominal"] else "."))
+    seccoes.append({"titulo": "Posição actual no ciclo", "paragrafos": [p2]})
+    p3 = (f"Ao longo da amostra, {hiato_txt} tem um desvio-padrão de {_t(info['dp'], 2)}{'%' if ul else ''} e a série passa "
+          f"{_tpct(100 * info['pos'], 0)} dos períodos acima {_com('de', tend_txt)}. O maior desvio positivo ocorre em {info['max'][0]} ({val(info['max'][1])}) "
+          f"e o maior negativo em {info['min'][0]} ({val(info['min'][1])}).")
+    if info["vales"]:
+        p3 += f" Os vales mais fundos registam-se em {_lista([f'{r} ({val(v)})' for r, v in info['vales']])}."
+        ev = _eventos_txt(meta, [r for r, _ in info["vales"]])
+        if ev:
+            p3 += " " + ev
+    if info["corr"] is not None:
+        p3 += (f" Os dois filtros têm uma correlação de {_t(info['corr'], 2)}: "
+               + ("descrevem ciclos semelhantes." if info["corr"] >= 0.7 else "concordam apenas em parte, o que é comum, porque o filtro de Hamilton dá ciclos mais longos e irregulares."
+                  if info["corr"] >= 0.3 else "descrevem ciclos diferentes; leia as datas com cautela."))
+    seccoes.append({"titulo": "Os ciclos da amostra", "paragrafos": [p3]})
+    if info["metodo"] != "hamilton":
+        qual.append(_q("info", "Os valores finais são provisórios",
+                       "O filtro de Hodrick e Prescott usa observações anteriores e posteriores a cada período. No fim da amostra faltam as posteriores, "
+                       f"e por isso {hiato_txt} dos últimos períodos é revisto quando chegam novos dados. Hamilton (2018) mostra também que o filtro pode "
+                       "criar ciclos que não existem nos dados; a comparação com o filtro de Hamilton ajuda a confirmar o diagnóstico."))
+    if info["saz"] is not None and abs(info["saz"]) >= 0.3:
+        qual.append(_q("atencao", "A série parece ter sazonalidade",
+                       f"A autocorrelação sazonal das variações é de {_t(info['saz'], 2)}. Com sazonalidade, o ciclo mistura o padrão do ano com os "
+                       "desvios de fundo. Dessazonalize primeiro a série em «Criar variáveis» e aplique o filtro à série dessazonalizada."))
+    if info["nominal"] and pib:
+        qual.append(_q("atencao", "Série a preços correntes",
+                       "A série está a preços correntes: a tendência e o hiato misturam a evolução dos preços com a da produção. O hiato do produto "
+                       "mede-se sobre o PIB real, em volume; use uma série a preços constantes ou deflacione esta em «Criar variáveis»."))
+    anos = info["n"] / PERIODOS.get(info["freq"], 1)
+    if anos < 12:
+        qual.append(_q("atencao", "Amostra curta para medir ciclos",
+                       f"A amostra cobre cerca de {_t(anos, 0)} anos, pouco mais do que um ou dois ciclos económicos. A tendência fica muito sensível aos "
+                       "primeiros e últimos anos."))
+    if info["taxa"] and pib:
+        qual.append(_q("info", "Série em taxa",
+                       "A variável parece ser uma taxa de crescimento. O hiato do produto mede-se sobre o nível do produto real, em logaritmo; aplique o "
+                       "filtro ao nível."))
+    return {"sintese": _sintese(qual, "A análise"), "seccoes": seccoes, "qualidade": qual}
+
+
+# ------------------------------------------------ componentes principais e agrupamentos
+KMO_TXT = [(0.9, "excelente"), (0.8, "muito bom"), (0.7, "médio"), (0.6, "medíocre"), (0.5, "fraco"), (0.0, "inaceitável")]
+
+
+def _dados_multi(nome, variaveis, amostra, metodo_txt):
+    df0, meta = _conjunto(nome)
+    vs = [v for v in dict.fromkeys(variaveis or []) if v]
+    if len(vs) < 2:
+        raise ErroMotor(f"{metodo_txt} precisa de pelo menos duas variáveis numéricas.")
+    d, rot = _quadro((df0, meta), vs, amostra if meta.get("tempo") else None)
+    n = len(d)
+    if n < len(vs) + 3:
+        raise ErroMotor(f"Há {n} observações completas para {len(vs)} variáveis: {metodo_txt.lower()} precisa de mais observações do que variáveis.")
+    Xv = d[vs].to_numpy(float)
+    sd = Xv.std(axis=0, ddof=1)
+    paradas = [v for v, s_ in zip(vs, sd) if not s_ > 0]
+    if paradas:
+        raise ErroMotor(f"{_cap(_lista(paradas))} não {'varia' if len(paradas) == 1 else 'variam'} na amostra; retire-{'a' if len(paradas) == 1 else 'as'}.")
+    Z = (Xv - Xv.mean(axis=0)) / sd
+    return df0, meta, rot, vs, Xv, Z
+
+
+def _componentes(Z):
+    R = np.corrcoef(Z, rowvar=False)
+    ev, V = np.linalg.eigh(R)
+    o = np.argsort(ev)[::-1]
+    ev, V = np.maximum(ev[o], 0.0), V[:, o]
+    for j in range(V.shape[1]):
+        if V[:, j].sum() < 0:
+            V[:, j] *= -1
+    return R, ev, V
+
+
+def _rotulos_unidades(meta, rot):
+    """Nome de cada observação, com artigo nas províncias («o Huambo»), para os textos."""
+    painel = bool(meta.get("painel"))
+    return [_sujeito(r, painel=painel) for r in rot]
+
+
+def _intervalos(rot, idx):
+    """Períodos de um grupo, juntos em intervalos seguidos: «2015-01 a 2016-06, 2020-03»."""
+    out, ini, ant = [], None, None
+    for i in sorted(idx):
+        if ini is None:
+            ini = ant = i
+        elif i == ant + 1:
+            ant = i
+        else:
+            out.append(rot[ini] if ini == ant else f"{rot[ini]} a {rot[ant]}")
+            ini = ant = i
+    if ini is not None:
+        out.append(rot[ini] if ini == ant else f"{rot[ini]} a {rot[ant]}")
+    return out
+
+
+def acp(nome, variaveis, componentes=None, amostra=None):
+    df0, meta, rot, vs, Xv, Z = _dados_multi(nome, variaveis, amostra, "A análise de componentes principais")
+    n, p = Z.shape
+    R, ev, V = _componentes(Z)
+    cargas = V * np.sqrt(ev)
+    kaiser = int(np.sum(ev > 1))
+    try:
+        m = int(componentes) if str(componentes or "").strip() not in ("", "auto", "None") else max(1, kaiser)
+    except ValueError:
+        m = max(1, kaiser)
+    m = max(1, min(m, p, 6))
+    mm = max(m, min(2, p))
+    scores = Z @ V[:, :mm] / np.sqrt(np.where(ev[:mm] > 0, ev[:mm], 1.0))
+    var_pct = 100 * ev / ev.sum()
+    acum = np.cumsum(var_pct)
+    comun = (cargas[:, :m] ** 2).sum(axis=1)
+    kmo = kmo_v = None
+    try:
+        Ri = np.linalg.inv(R)
+        Pc = -Ri / np.sqrt(np.outer(np.diag(Ri), np.diag(Ri)))
+        np.fill_diagonal(Pc, 0)
+        R0 = R.copy()
+        np.fill_diagonal(R0, 0)
+        kmo = float((R0 ** 2).sum() / ((R0 ** 2).sum() + (Pc ** 2).sum()))
+        kmo_v = ((R0 ** 2).sum(axis=0) / ((R0 ** 2).sum(axis=0) + (Pc ** 2).sum(axis=0))).tolist()
+    except np.linalg.LinAlgError:
+        pass
+    det = float(np.linalg.det(R))
+    chi = p_bart = None
+    gl_b = p * (p - 1) // 2
+    if det > 0 and n > p:
+        chi = float(-(n - 1 - (2 * p + 5) / 6) * math.log(det))
+        p_bart = float(stats.chi2.sf(chi, gl_b))
+    fonte = meta.get("fonte")
+    nomes_cp = [f"CP{j + 1}" for j in range(p)]
+    quadros = [{"titulo": "Valores próprios e variância explicada", "colunas": ["Componente", "Valor próprio", "% da variância", "% acumulada"],
+                "formatos": ["txt", "num", "num", "num"], "linhas": [[nomes_cp[j], float(ev[j]), float(var_pct[j]), float(acum[j])] for j in range(p)],
+                "notas": f"Componentes da matriz de correlações (variáveis padronizadas). Critério de Kaiser: valor próprio acima de 1. Retidas: {m}."}]
+    lin_c = []
+    for i, v in enumerate(vs):
+        lin_c.append([v] + [float(cargas[i, j]) for j in range(mm)] + [float(comun[i])] + ([float(kmo_v[i])] if kmo_v else []))
+    quadros.append({"titulo": "Pesos das variáveis (correlação com cada componente)",
+                    "colunas": ["Variável"] + nomes_cp[:mm] + ["Comunalidade"] + (["KMO"] if kmo_v else []),
+                    "formatos": ["txt"] + ["num"] * (mm + 1 + (1 if kmo_v else 0)), "linhas": lin_c,
+                    "notas": ("Comunalidade: parte da variância de cada variável explicada pela componente retida. " if m == 1 else
+                              f"Comunalidade: parte da variância de cada variável explicada pelas {m} componentes retidas. ")
+                             + "Sinais orientados para que a soma dos pesos de cada componente seja positiva."})
+    adeq = []
+    if kmo is not None:
+        adeq.append(["KMO de Kaiser, Meyer e Olkin", "medida de adequação da amostra", kmo, None, None, next(t for lim, t in KMO_TXT if kmo >= lim)])
+    if p_bart is not None:
+        adeq.append(["Esfericidade de Bartlett", "a matriz de correlações é a identidade (variáveis independentes)", chi, str(gl_b), p_bart, _decisao(p_bart)])
+    quadros.append({"titulo": "Adequação dos dados", "colunas": ["Teste", "H0 ou medida", "Valor", "gl", "p-valor", "Leitura"],
+                    "formatos": ["txt", "txt", "num", "txt", "p", "txt"], "linhas": adeq})
+    graf = [{"tipo": "linhas", "titulo": "Valores próprios das componentes (gráfico de sedimentação)", "x": nomes_cp, "fonte": fonte,
+             "series": [{"nome": "Valor próprio", "valores": ev.tolist()}, {"nome": "Critério de Kaiser", "valores": [1.0] * p, "tracejado": True}]}]
+    if p >= 2:
+        graf.append({"tipo": "dispersao", "titulo": "Pesos das variáveis nas duas primeiras componentes", "x_nome": f"CP1 ({_t(var_pct[0], 1)}%)",
+                     "y_nome": f"CP2 ({_t(var_pct[1], 1)}%)", "fonte": fonte, "pontos": [[float(cargas[i, 0]), float(cargas[i, 1])] for i in range(p)],
+                     "rotulos": vs, "rotular": "todos", "eixos_zero": True})
+    temporal = bool(meta.get("tempo"))
+    if temporal:
+        graf.append({"tipo": "linhas", "titulo": "Evolução das primeiras componentes (valores padronizados)", "x": rot, "fonte": fonte,
+                     "series": [{"nome": nomes_cp[j], "valores": scores[:, j].tolist()} for j in range(min(mm, 2))]})
+    else:
+        ordem = np.argsort(-scores[:, 0])
+        cats, vals = [str(rot[i]) for i in ordem], [float(scores[i, 0]) for i in ordem]
+        nota_r = None
+        if len(cats) > 30:
+            nota_r = f"As 12 observações mais altas e as 12 mais baixas de {len(cats)}."
+            cats, vals = cats[:12] + ["…"] + cats[-12:], vals[:12] + [None] + vals[-12:]
+        graf.append({"tipo": "ranking", "titulo": "Posição de cada observação na primeira componente (valores padronizados)", "categorias": cats,
+                     "valores": vals, "fonte": fonte, "nota": nota_r})
+        if p >= 2:
+            graf.append({"tipo": "dispersao", "titulo": "Observações nas duas primeiras componentes", "x_nome": "CP1", "y_nome": "CP2", "fonte": fonte,
+                         "pontos": [[float(a), float(b)] for a, b in scores[:, :2]], "rotulos": [str(r) for r in rot],
+                         "rotular": "todos" if n <= 30 else False, "eixos_zero": True})
+    factos = {"n": n, "p": p, "retidas": m, "kmo": kmo, "bartlett": chi, "bartlett_p": p_bart}
+    for j in range(p):
+        factos[f"valor_proprio.{j + 1}"], factos[f"variancia.{j + 1}"], factos[f"acumulada.{j + 1}"] = float(ev[j]), float(var_pct[j]), float(acum[j])
+    for i, v in enumerate(vs):
+        for j in range(mm):
+            factos[f"carga.{v}.{j + 1}"] = float(cargas[i, j])
+    detalhe = [_secao_quadro("Valores das componentes em cada observação (padronizados)", ["Observação"] + nomes_cp[:mm],
+                             [[str(rot[i])] + [float(scores[i, j]) for j in range(mm)] for i in range(n)]),
+               _secao_quadro("Matriz de correlações", ["Variável"] + vs, [[vs[i]] + [float(R[i, j]) for j in range(p)] for i in range(p)]),
+               _secao_nota("Como se calcula", [
+                   "As variáveis são padronizadas (média 0, desvio-padrão 1) e decompõe-se a sua matriz de correlações R = VΛV′. Cada componente é uma "
+                   "combinação das variáveis com os pesos de uma coluna de V; o valor próprio λ é a variância que resume.",
+                   "Peso (carga) de uma variável numa componente: √λ vezes o elemento de V, igual à correlação entre as duas. Valor de cada observação: "
+                   "combinação das variáveis padronizadas, dividida por √λ para ter variância 1.",
+                   "KMO: compara as correlações simples com as parciais; perto de 1, as variáveis partilham factores comuns. Bartlett: "
+                   "χ² = −(N − 1 − (2p + 5)/6) ln|R|, com p(p − 1)/2 graus de liberdade."])]
+    info = {"vs": vs, "n": n, "p": p, "m": m, "kaiser": kaiser, "ev": ev.tolist(), "var_pct": var_pct.tolist(), "acum": acum.tolist(),
+            "cargas": cargas[:, :mm].tolist(), "kmo": kmo, "p_bart": p_bart, "temporal": temporal, "rot": rot,
+            "nomes_obs": _rotulos_unidades(meta, rot) if not temporal else rot, "scores1": scores[:, 0].tolist(),
+            "r_media": float(np.mean(np.abs(R[np.triu_indices(p, 1)]))) if p > 1 else None}
+    try:
+        leitura = _leitura_acp(meta, info)
+    except Exception as ex:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(ex).__name__}: {ex}"}
+    codigo = _codigo_base(nome, amostra) + [
+        f"d = dados[{vs!r}].dropna()",
+        "z = (d - d.mean()) / d.std()",
+        "valores, vectores = np.linalg.eigh(z.corr())",
+        "ordem = valores.argsort()[::-1]",
+        "valores, vectores = valores[ordem], vectores[:, ordem]",
+        "cargas = pd.DataFrame(vectores * np.sqrt(valores), index=d.columns)",
+        "print(valores / valores.sum())",
+        "print(cargas.iloc[:, :2])"]
+    return _limpar({"tipo": "acp", "titulo": "Componentes principais: " + ", ".join(vs[:4]) + (", …" if len(vs) > 4 else ""), "leitura": leitura,
+                    "especificacao": {"variaveis": vs, "retidas": m, "n": n, "amostra": [rot[0], rot[-1]] if temporal else None},
+                    "metricas": [{"nome": "Componentes retidas", "valor": m, "fmt": "int"},
+                                 {"nome": "Variância explicada (%)", "valor": float(acum[m - 1]), "fmt": "num"},
+                                 {"nome": "KMO", "valor": kmo, "fmt": "num"},
+                                 {"nome": "Observações", "valor": n, "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": [], "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": []})
+
+
+def _leitura_acp(meta, info):
+    seccoes, qual = [], []
+    vs, p, m = info["vs"], info["p"], info["m"]
+    nomes = {v: _dv(meta, v)["nome"] for v in vs}
+    kmo, pb = info["kmo"], info["p_bart"]
+    p1 = (f"A análise de componentes principais resume as {p} variáveis num número menor de índices, as componentes, que são combinações das "
+          "variáveis padronizadas e não estão correlacionadas entre si. A primeira componente capta a maior parte possível da variação comum; a "
+          "segunda, a maior parte da que sobra; e assim sucessivamente. ")
+    if info["r_media"] is not None:
+        p1 += f"A correlação média, em valor absoluto, entre as variáveis é de {_t(info['r_media'], 2)}. "
+    if kmo is not None:
+        q = next(t for lim, t in KMO_TXT if kmo >= lim)
+        p1 += f"O índice KMO, de {_t(kmo, 2)}, é {q}" + (" para esta análise" if kmo >= 0.5 else ": as variáveis partilham pouca variação comum") + ". "
+    if pb is not None:
+        p1 += (f"O teste de esfericidade de Bartlett rejeita que as variáveis sejam independentes ({_tp(pb)}), condição para que a análise faça sentido."
+               if pb < 0.05 else f"O teste de esfericidade de Bartlett não rejeita que as variáveis sejam independentes ({_tp(pb)}).")
+    seccoes.append({"titulo": "Adequação dos dados", "paragrafos": [p1]})
+    paras = [(f"O critério de Kaiser, que retém as componentes com valor próprio acima de 1, indica {info['kaiser']} "
+              f"{'componente' if info['kaiser'] == 1 else 'componentes'}. " if m == max(1, info["kaiser"]) else
+              f"Foram retidas {m} componentes, por escolha do utilizador; o critério de Kaiser indicaria {info['kaiser']}. ")
+             + f"{'A componente retida resume' if m == 1 else f'As {m} componentes retidas resumem'} {_tpct(info['acum'][m - 1], 1)} da variância das variáveis."]
+    ord_txt = ["primeira", "segunda", "terceira", "quarta", "quinta", "sexta"]
+    for j in range(m):
+        c = [(vs[i], info["cargas"][i][j]) for i in range(p)]
+        pos = sorted([t for t in c if t[1] >= 0.5], key=lambda t: -t[1])
+        neg = sorted([t for t in c if t[1] <= -0.5], key=lambda t: t[1])
+        txt = f"A {ord_txt[j]} componente ({_tpct(info['var_pct'][j], 1)} da variância)"
+        if not pos and not neg:
+            fortes = sorted(c, key=lambda t: -abs(t[1]))[:2]
+            txt += f" não tem pesos fortes; os maiores são os de {_lista([f'{nomes[v]} ({_t(w, 2)})' for v, w in fortes])}."
+        else:
+            if pos:
+                txt += f" associa-se positivamente a {_lista([f'{nomes[v]} ({_t(w, 2)})' for v, w in pos[:4]])}"
+            if neg:
+                txt += (" e negativamente a " if pos else " associa-se negativamente a ") + _lista([f"{nomes[v]} ({_t(w, 2)})" for v, w in neg[:4]])
+            txt += (": sobe quando estas variáveis sobem em conjunto e pode ler-se como um índice composto delas." if pos and not neg and j == 0 else
+                    ": opõe as observações com valores altos nas primeiras às que têm valores altos nas segundas." if pos and neg else ".")
+        paras.append(txt)
+    seccoes.append({"titulo": "Componentes retidas", "paragrafos": [" ".join(paras)]})
+    s1 = info["scores1"]
+    if info["temporal"]:
+        rot = info["rot"]
+        imx, imn = int(np.argmax(s1)), int(np.argmin(s1))
+        p3 = (f"A primeira componente vai de {_t(s1[0], 2)} em {rot[0]} a {_t(s1[-1], 2)} em {rot[-1]}, em desvios-padrão face à média da amostra; "
+              f"o valor mais alto ocorre em {rot[imx]} e o mais baixo em {rot[imn]}.")
+    else:
+        nm = info["nomes_obs"]
+        o = np.argsort(s1)[::-1]
+        p3 = (f"Na primeira componente, destacam-se com os valores mais altos {_lista([nm[i] for i in o[:3]])} e, com os mais baixos, "
+              f"{_lista([nm[i] for i in o[::-1][:3]])}.")
+    seccoes.append({"titulo": "Posição das observações", "paragrafos": [p3]})
+    if kmo is not None and kmo < 0.5:
+        qual.append(_q("problema", "Variáveis pouco relacionadas",
+                       f"Com um KMO de {_t(kmo, 2)}, as variáveis partilham pouca variação comum e as componentes não as resumem bem. Retire as variáveis "
+                       "com KMO individual mais baixo, no quadro dos pesos, ou junte variáveis do mesmo tema."))
+    if pb is not None and pb >= 0.05:
+        qual.append(_q("problema", "Variáveis praticamente independentes",
+                       "Sem correlações significativas entre as variáveis, cada componente reproduz quase só uma variável e a análise não resume nada."))
+    if info["n"] < 5 * p:
+        qual.append(_q("atencao", "Poucas observações por variável",
+                       f"Com {info['n']} observações para {p} variáveis, os pesos são instáveis; a regra prática pede pelo menos cinco observações por "
+                       "variável. Use os resultados como descrição da amostra, não como estrutura geral."))
+    if p == 2:
+        qual.append(_q("info", "Só duas variáveis",
+                       "Com duas variáveis, a primeira componente é a sua média padronizada e a segunda a diferença: a análise acrescenta pouco à correlação."))
+    return {"sintese": _sintese(qual, "A análise"), "seccoes": seccoes, "qualidade": qual}
+
+
+def _kmedias(Z, k, rng, n_init=10, max_iter=200):
+    """k-médias de Lloyd com sementes k-médias++ (Arthur e Vassilvitskii); devolve a melhor de n_init partidas."""
+    n = len(Z)
+    melhor = None
+    for _ in range(n_init):
+        C = [Z[rng.integers(n)]]
+        for _ in range(1, k):
+            d2 = np.min(((Z[:, None, :] - np.asarray(C)[None]) ** 2).sum(axis=2), axis=1)
+            tot = d2.sum()
+            C.append(Z[rng.choice(n, p=d2 / tot)] if tot > 0 else Z[rng.integers(n)])
+        C = np.asarray(C, float)
+        for _ in range(max_iter):
+            D = ((Z[:, None, :] - C[None]) ** 2).sum(axis=2)
+            lab = D.argmin(axis=1)
+            novo = C.copy()
+            for j in range(k):
+                if np.any(lab == j):
+                    novo[j] = Z[lab == j].mean(axis=0)
+                else:  # grupo vazio: recomeça no ponto mais afastado
+                    novo[j] = Z[int(D.min(axis=1).argmax())]
+            if np.allclose(novo, C):
+                break
+            C = novo
+        D = ((Z[:, None, :] - C[None]) ** 2).sum(axis=2)
+        lab = D.argmin(axis=1)
+        inercia = float(D[np.arange(n), lab].sum())
+        if melhor is None or inercia < melhor[0] - 1e-12:
+            melhor = (inercia, lab.copy(), C.copy())
+    return melhor
+
+
+def _silhuetas(Dm, lab):
+    n = len(lab)
+    s = np.zeros(n)
+    grupos = np.unique(lab)
+    for i in range(n):
+        mesmo = lab == lab[i]
+        if mesmo.sum() <= 1:
+            continue
+        a = Dm[i, mesmo].sum() / (mesmo.sum() - 1)
+        b = min(Dm[i, lab == g].mean() for g in grupos if g != lab[i])
+        s[i] = (b - a) / max(a, b) if max(a, b) > 0 else 0.0
+    return s
+
+
+def agrupamentos(nome, variaveis, k=None, amostra=None):
+    df0, meta, rot, vs, Xv, Z = _dados_multi(nome, variaveis, amostra, "A análise de agrupamentos")
+    n, p = Z.shape
+    if n < 6:
+        raise ErroMotor("A análise de agrupamentos precisa de pelo menos seis observações.")
+    kmax = min(8, n - 1)
+    Dm = np.sqrt(np.maximum(((Z[:, None, :] - Z[None]) ** 2).sum(axis=2), 0))
+    tab = {}
+    for kk in range(2, kmax + 1):
+        inercia, lab, C = _kmedias(Z, kk, np.random.default_rng(2026 + kk))
+        tab[kk] = (inercia, lab, C, float(_silhuetas(Dm, lab).mean()))
+    try:
+        k_ped = int(k) if str(k or "").strip() not in ("", "auto", "None") else None
+    except ValueError:
+        k_ped = None
+    k_sil = max(tab, key=lambda kk: tab[kk][3])
+    kk = k_ped if k_ped in tab else k_sil
+    inercia, lab, C, sil_m = tab[kk]
+    sil = _silhuetas(Dm, lab)
+    R, ev, V = _componentes(Z)
+    pcs = Z @ V[:, :2] / np.sqrt(np.where(ev[:2] > 0, ev[:2], 1.0))
+    # grupos ordenados pela posição na primeira componente (do mais alto para o mais baixo)
+    cen_pc = [float(pcs[lab == g, 0].mean()) for g in range(kk)]
+    ordem = list(np.argsort(cen_pc)[::-1])
+    novo = {g: i for i, g in enumerate(ordem)}
+    lab = np.array([novo[g] for g in lab])
+    Cz = np.array([Z[lab == g].mean(axis=0) for g in range(kk)])
+    Corig = np.array([Xv[lab == g].mean(axis=0) for g in range(kk)])
+    temporal = bool(meta.get("tempo"))
+    nomes_obs = _rotulos_unidades(meta, rot) if not temporal else rot
+    membros = []
+    for g in range(kk):
+        idx = [i for i in range(n) if lab[i] == g]
+        membros.append(_intervalos(rot, idx) if temporal else [str(rot[i]) for i in idx])
+    fonte = meta.get("fonte")
+    nomes_g = [f"Grupo {g + 1}" for g in range(kk)]
+    lin_g = []
+    for g in range(kk):
+        mb = membros[g]
+        txt = ", ".join(mb[:12]) + (f" e mais {len(mb) - 12}" if len(mb) > 12 else "")
+        lin_g.append([nomes_g[g], int(np.sum(lab == g)), float(sil[lab == g].mean()), txt])
+    quadros = [{"titulo": f"Grupos formados ({kk})", "colunas": ["Grupo", "N", "Silhueta média", "Membros"], "formatos": ["txt", "int", "num", "txt"],
+                "linhas": lin_g, "notas": "Grupos ordenados pela posição média na primeira componente principal, do valor mais alto para o mais baixo."}]
+    lin_m = [[vs[i]] + [float(Corig[g, i]) for g in range(kk)] + [float(Xv[:, i].mean())] for i in range(p)]
+    quadros.append({"titulo": "Médias de cada grupo", "colunas": ["Variável"] + nomes_g + ["Média geral"], "formatos": ["txt"] + ["num"] * (kk + 1),
+                    "linhas": lin_m, "notas": "Valores na unidade original de cada variável."})
+    quadros.append({"titulo": "Escolha do número de grupos", "colunas": ["Grupos", "Silhueta média", "SQ dentro dos grupos"],
+                    "formatos": ["txt", "num", "num"], "linhas": [[str(j), tab[j][3], tab[j][0]] for j in tab],
+                    "notas": "Escolhe-se o número com a maior silhueta média. A soma dos quadrados dentro dos grupos desce sempre com mais grupos."})
+    graf = [{"tipo": "linhas", "titulo": "Silhueta média por número de grupos", "x": [str(j) for j in tab], "fonte": fonte,
+             "series": [{"nome": "Silhueta média", "valores": [tab[j][3] for j in tab]}]},
+            {"tipo": "dispersao", "titulo": "Grupos nas duas primeiras componentes principais", "x_nome": "CP1", "y_nome": "CP2", "fonte": fonte,
+             "pontos": [[float(a), float(b)] for a, b in pcs], "rotulos": [str(r) for r in rot], "rotular": "todos" if n <= 30 else False,
+             "grupos": lab.tolist(), "nomes_grupos": nomes_g, "eixos_zero": True},
+            ]
+    for g in range(min(kk, 6)):
+        o = np.argsort(-Cz[g])
+        graf.append({"tipo": "ranking", "titulo": f"Grupo {g + 1}: média padronizada de cada variável", "categorias": [vs[i] for i in o],
+                     "valores": [float(Cz[g, i]) for i in o], "fonte": fonte,
+                     "nota": "Zero é a média geral; +1 e −1 correspondem a um desvio-padrão acima e abaixo."})
+    factos = {"k": kk, "silhueta": sil_m, "inercia": inercia, "n": n, "p": p, "k_silhueta": k_sil}
+    for j in tab:
+        factos[f"silhueta.{j}"] = tab[j][3]
+    for g in range(kk):
+        factos[f"tamanho.{g + 1}"] = int(np.sum(lab == g))
+        for i, v in enumerate(vs):
+            factos[f"media.{g + 1}.{v}"] = float(Corig[g, i])
+    detalhe = [_secao_quadro("Grupo de cada observação", ["Observação", "Grupo", "Silhueta"],
+                             [[str(rot[i]), nomes_g[lab[i]], float(sil[i])] for i in range(n)], ["txt", "txt", "num"],
+                             "Silhueta perto de 1: a observação está bem dentro do seu grupo; perto de 0 ou negativa: está na fronteira com outro grupo."),
+               _secao_quadro("Médias padronizadas de cada grupo", ["Variável"] + nomes_g, [[vs[i]] + [float(Cz[g, i]) for g in range(kk)] for i in range(p)]),
+               _secao_nota("Como se calcula", [
+                   "As variáveis são padronizadas e o algoritmo das k-médias (Lloyd) alterna dois passos até estabilizar: junta cada observação ao "
+                   "centro mais próximo e recalcula cada centro como a média do seu grupo. Partida pelo método k-médias++, com 10 partidas e a "
+                   "melhor solução guardada; resultados reprodutíveis.",
+                   "Silhueta de uma observação: (b − a)/máx(a, b), em que a é a distância média ao seu grupo e b ao grupo vizinho mais próximo. "
+                   "Acima de 0,5, estrutura razoável; abaixo de 0,25, sem estrutura relevante (Kaufman e Rousseeuw)."])]
+    info = {"vs": vs, "n": n, "p": p, "k": kk, "k_ped": k_ped, "k_sil": k_sil, "kmax": kmax, "sil": sil_m, "temporal": temporal,
+            "membros": membros, "nomes_obs": nomes_obs, "lab": lab.tolist(), "Cz": Cz.tolist(), "Corig": Corig.tolist(),
+            "tam": [int(np.sum(lab == g)) for g in range(kk)], "r_max": float(np.max(np.abs(R[np.triu_indices(p, 1)]))) if p > 1 else 0.0}
+    try:
+        leitura = _leitura_agrupamentos(meta, info)
+    except Exception as ex:  # noqa: BLE001
+        leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(ex).__name__}: {ex}"}
+    codigo = _codigo_base(nome, amostra) + [
+        "# O scikit-learn tem o mesmo algoritmo: pip install scikit-learn",
+        "from sklearn.cluster import KMeans",
+        "from sklearn.metrics import silhouette_score",
+        f"d = dados[{vs!r}].dropna()",
+        "z = (d - d.mean()) / d.std()",
+        f"km = KMeans(n_clusters={kk}, n_init=10, random_state=0).fit(z)",
+        "print(silhouette_score(z, km.labels_))",
+        "print(d.groupby(km.labels_).mean())"]
+    return _limpar({"tipo": "agrupamentos", "titulo": f"Agrupamentos (k-médias): {kk} grupos", "leitura": leitura,
+                    "especificacao": {"variaveis": vs, "k": kk, "automatico": k_ped is None, "n": n, "amostra": [rot[0], rot[-1]] if temporal else None},
+                    "metricas": [{"nome": "Grupos", "valor": kk, "fmt": "int"}, {"nome": "Silhueta média", "valor": sil_m, "fmt": "num"},
+                                 {"nome": "Variáveis", "valor": p, "fmt": "int"}, {"nome": "Observações", "valor": n, "fmt": "int"}],
+                    "quadros": quadros, "diagnosticos": [], "graficos": graf, "detalhe": detalhe, "factos": factos,
+                    "codigo": "\n".join(codigo), "avisos": []})
+
+
+def _leitura_agrupamentos(meta, info):
+    seccoes, qual = [], []
+    vs, kk, sil = info["vs"], info["k"], info["sil"]
+    nomes = {v: _dv(meta, v)["nome"] for v in vs}
+    forca = "forte" if sil >= 0.7 else "razoável" if sil >= 0.5 else "fraca" if sil >= 0.25 else "pouco nítida"
+    p1 = (f"A análise de agrupamentos junta as observações parecidas: o algoritmo das k-médias forma grupos em que cada observação fica o mais perto "
+          f"possível da média do seu grupo, com as {info['p']} variáveis padronizadas para que nenhuma pese mais por estar numa unidade maior. ")
+    if info["k_ped"] is None:
+        p1 += (f"Compararam-se soluções de 2 a {info['kmax']} grupos pela silhueta média, que mede se cada observação está mais perto do seu grupo do "
+               f"que do vizinho. O máximo, {_t(sil, 2)}, obtém-se com {kk} grupos: uma estrutura {forca}.")
+    else:
+        p1 += (f"Pediram-se {kk} grupos, com uma silhueta média de {_t(sil, 2)}, uma estrutura {forca}"
+               + (f"; a melhor silhueta obtém-se com {info['k_sil']} grupos." if info["k_sil"] != kk else ", que é também a melhor entre as soluções comparadas."))
+    seccoes.append({"titulo": "Número de grupos", "paragrafos": [p1]})
+    paras = []
+    for g in range(kk):
+        z = info["Cz"][g]
+        acima = sorted([(vs[i], z[i]) for i in range(info["p"]) if z[i] >= 0.5], key=lambda t: -t[1])
+        abaixo = sorted([(vs[i], z[i]) for i in range(info["p"]) if z[i] <= -0.5], key=lambda t: t[1])
+        mb = info["membros"][g]
+        if info["temporal"]:
+            quem = f"reúne {info['tam'][g]} períodos ({', '.join(mb[:4])}{' e outros' if len(mb) > 4 else ''})"
+        else:
+            nm = [info["nomes_obs"][i] for i in range(info["n"]) if info["lab"][i] == g]
+            quem = (f"reúne {_unidades(meta, info['tam'][g])}: " + (f"{', '.join(nm[:8])} e mais {len(nm) - 8}" if len(nm) > 8 else _lista(nm)))
+        txt_a = _com('em', _lista([nomes[v] for v, _ in acima[:3]])) if acima else ""
+        txt_b = _com('em', _lista([nomes[v] for v, _ in abaixo[:3]])) if abaixo else ""
+        if acima and abaixo:
+            desc = f"Distingue-se por valores acima da média {txt_a} e abaixo da média {txt_b}."
+        elif acima:
+            desc = f"Distingue-se por valores acima da média {txt_a}."
+        elif abaixo:
+            desc = f"Distingue-se por valores abaixo da média {txt_b}."
+        else:
+            desc = "Fica perto da média em todas as variáveis."
+        paras.append(f"O grupo {g + 1} {quem}. {desc}")
+    seccoes.append({"titulo": "Os grupos", "paragrafos": paras})
+    if sil < 0.25:
+        qual.append(_q("atencao", "Grupos pouco nítidos",
+                       f"Com uma silhueta média de {_t(sil, 2)}, as observações distribuem-se de forma contínua e as fronteiras entre grupos são em boa parte "
+                       "arbitrárias. Leia os grupos como uma descrição aproximada, e não como tipos bem definidos."))
+    sozinhos = [g + 1 for g in range(kk) if info["tam"][g] == 1]
+    if sozinhos:
+        qual.append(_q("info", "Grupos com uma só observação",
+                       f"{'O grupo' if len(sozinhos) == 1 else 'Os grupos'} {_lista([str(g) for g in sozinhos])} {'tem' if len(sozinhos) == 1 else 'têm'} "
+                       "uma só observação: são casos atípicos, que se afastam de todos os outros. Pode valer a pena analisá-los à parte."))
+    if info["r_max"] >= 0.9:
+        qual.append(_q("info", "Variáveis muito correlacionadas",
+                       "Há variáveis com correlação acima de 0,9: medem quase o mesmo e dão peso a mais a essa dimensão nas distâncias. Considere ficar "
+                       "com uma delas ou usar primeiro as componentes principais."))
+    if info["n"] < 15:
+        qual.append(_q("info", "Poucas observações",
+                       f"Com {info['n']} observações, os grupos mudam facilmente quando se acrescenta ou retira uma variável."))
+    return {"sintese": _sintese(qual, "A análise"), "seccoes": seccoes, "qualidade": qual}
+
+
+FUNCOES = {"painel": painel, "ardl": ardl, "quebras": quebras, "ciclo": ciclo, "acp": acp, "agrupamentos": agrupamentos, "carregar_csv": carregar_csv, "combinar": combinar, "resumo": resumo, "resumo_ia": resumo_ia, "transformar": transformar,
+           "converter_frequencia": converter_frequencia,
            "preparar": preparar, "criar_especial": criar_especial, "exportar_csv": exportar_csv,
            "definir_fonte": definir_fonte, "descrever": descrever, "inferencia": inferencia, "mqo": mqo,
            "raiz_unitaria": raiz_unitaria, "arima": arima, "var": var, "medias_moveis": medias_moveis,
