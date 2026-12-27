@@ -180,7 +180,8 @@ function registarModoSemLigacao() {
   navigator.serviceWorker.register('sw.js').catch(() => { SW.activo = false; });
   navigator.serviceWorker.addEventListener('message', (e) => {
     const m = e.data || {};
-    if (m.tipo !== 'guardado' || !m.novos) return;
+    // Avisa uma vez, quando o Python ficou guardado ou a cópia do site ficou completa.
+    if (m.tipo !== 'guardado' || !(m.novos > 0 || (m.casca && m.ficheiros && m.casca >= m.ficheiros))) return;
     let visto = false;
     try { visto = localStorage.getItem('dk-beta-sem-ligacao') === '1'; localStorage.setItem('dk-beta-sem-ligacao', '1'); } catch { visto = false; }
     if (!visto) aviso('O Beta passa a funcionar sem ligação à Internet neste navegador: a aplicação, os dados e o motor ficaram guardados.');
