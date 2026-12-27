@@ -73,7 +73,9 @@
    "periodo": "2015",
    "texto": "As Contas Nacionais do INE mudaram de base em 2015: até 2014, a série tem ano de referência 2002 (SCN 1993); a partir de 2015, ano de referência 2015 (SCN 2008)."
   },
-  "preliminar": "2025"
+  "preliminar": "2025",
+  "inicio": "2002",
+  "ultimo": "2025"
  },
  {
   "id": "angola-pib-trimestral",
@@ -151,7 +153,9 @@
    "periodo": "2015",
    "texto": "As Contas Nacionais do INE mudaram de base em 2015: até 2014, a série tem ano de referência 2002 (SCN 1993); a partir de 2015, ano de referência 2015 (SCN 2008)."
   },
-  "preliminar": "2025"
+  "preliminar": "2025",
+  "inicio": "2002T1",
+  "ultimo": "2026T3"
  },
  {
   "id": "angola-crescimento-actividade",
@@ -225,7 +229,9 @@
    "periodo": "2015",
    "texto": "As Contas Nacionais do INE mudaram de base em 2015: até 2014, a série tem ano de referência 2002 (SCN 1993); a partir de 2015, ano de referência 2015 (SCN 2008)."
   },
-  "preliminar": "2025"
+  "preliminar": "2025",
+  "inicio": "2003",
+  "ultimo": "2025"
  },
  {
   "id": "angola-estrutura-pib",
@@ -300,7 +306,9 @@
    "periodo": "2015",
    "texto": "As Contas Nacionais do INE mudaram de base em 2015: até 2014, a série tem ano de referência 2002 (SCN 1993); a partir de 2015, ano de referência 2015 (SCN 2008)."
   },
-  "preliminar": "2025"
+  "preliminar": "2025",
+  "inicio": "2002",
+  "ultimo": "2025"
  },
  {
   "id": "angola-crescimento-trimestral",
@@ -370,7 +378,9 @@
    "periodo": "2015",
    "texto": "As Contas Nacionais do INE mudaram de base em 2015: até 2014, a série tem ano de referência 2002 (SCN 1993); a partir de 2015, ano de referência 2015 (SCN 2008)."
   },
-  "preliminar": "2025"
+  "preliminar": "2025",
+  "inicio": "2010T1",
+  "ultimo": "2026T3"
  },
  {
   "id": "ine-pib-trimestral-real",
@@ -483,7 +493,9 @@
      "vol_comercio": "dlog"
     }
    }
-  }
+  },
+  "inicio": "2002T1",
+  "ultimo": "2026T3"
  },
  {
   "id": "ine-contas-anuais-despesa",
@@ -597,7 +609,9 @@
      "cresc_real_consumo_familias"
     ]
    }
-  }
+  },
+  "inicio": "2002",
+  "ultimo": "2025"
  },
  {
   "id": "ine-contribuicoes-actividade",
@@ -691,7 +705,9 @@
      "contrib_servicos_total"
     ]
    }
-  }
+  },
+  "inicio": "2003",
+  "ultimo": "2025"
  },
  {
   "id": "ine-ipc-provincias",
@@ -777,7 +793,9 @@
      "homologa_huambo"
     ]
    }
-  }
+  },
+  "inicio": "2014-12",
+  "ultimo": "2026-11"
  },
  {
   "id": "ine-ipc-luanda-longo",
@@ -826,7 +844,9 @@
      "homologa"
     ]
    }
-  }
+  },
+  "inicio": "1991-01",
+  "ultimo": "2026-11"
  },
  {
   "id": "angola-painel-monetario-mensal",
@@ -895,7 +915,9 @@
     }
    }
   },
-  "preliminar": "2026-10"
+  "preliminar": "2026-10",
+  "inicio": "2014-12",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-sintese-monetaria",
@@ -972,7 +994,9 @@
    }
   },
   "pais": "Angola",
-  "preliminar": "2026-10"
+  "preliminar": "2026-10",
+  "inicio": "2012-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-agregados-monetarios",
@@ -1043,7 +1067,9 @@
    }
   },
   "pais": "Angola",
-  "preliminar": "2026-10"
+  "preliminar": "2026-10",
+  "inicio": "2012-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-base-monetaria",
@@ -1112,7 +1138,9 @@
    }
   },
   "pais": "Angola",
-  "preliminar": "2026-10"
+  "preliminar": "2026-10",
+  "inicio": "2012-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-sintese-bna",
@@ -1194,7 +1222,9 @@
    }
   },
   "pais": "Angola",
-  "preliminar": "2026-10"
+  "preliminar": "2026-10",
+  "inicio": "2012-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-taxas-juro",
@@ -1264,7 +1294,9 @@
     ]
    }
   },
-  "pais": "Angola"
+  "pais": "Angola",
+  "inicio": "2012-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-reservas-internacionais",
@@ -1346,7 +1378,9 @@
    }
   },
   "pais": "Angola",
-  "preliminar": "2026-10"
+  "preliminar": "2026-10",
+  "inicio": "2012-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-sintese-financeira",
@@ -1422,7 +1456,9 @@
    }
   },
   "pais": "Angola",
-  "preliminar": "2024-01"
+  "preliminar": "2024-01",
+  "inicio": "2016-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-credito-sectores-rev1",
@@ -1496,7 +1532,9 @@
     }
    }
   },
-  "pais": "Angola"
+  "pais": "Angola",
+  "inicio": "2012-01",
+  "ultimo": "2020-12"
  },
  {
   "id": "bna-credito-sectores-rev2",
@@ -1574,7 +1612,9 @@
     }
    }
   },
-  "pais": "Angola"
+  "pais": "Angola",
+  "inicio": "2021-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "bna-compra-divisas",
@@ -1628,7 +1668,9 @@
      "total"
     ]
    }
-  }
+  },
+  "inicio": "2024-01",
+  "ultimo": "2026-10"
  },
  {
   "id": "banca-angola",
@@ -1683,7 +1725,9 @@
     ]
    }
   },
-  "pais": "Angola"
+  "pais": "Angola",
+  "inicio": "2007",
+  "ultimo": "2025"
  },
  {
   "id": "bna-indicadores-externos",
@@ -1767,7 +1811,9 @@
      "reservas": "dlog"
     }
    }
-  }
+  },
+  "inicio": "1990",
+  "ultimo": "2026"
  },
  {
   "id": "bna-investimento-directo",
@@ -1834,7 +1880,9 @@
      "ide_em_angola_saida"
     ]
    }
-  }
+  },
+  "inicio": "2005",
+  "ultimo": "2026"
  },
  {
   "id": "bna-exportacoes-petroleo-destino",
@@ -1916,7 +1964,9 @@
      "total": "dlog"
     }
    }
-  }
+  },
+  "inicio": "1998",
+  "ultimo": "2026"
  },
  {
   "id": "bna-divida-externa",
@@ -2003,7 +2053,9 @@
      "os": "dlog"
     }
    }
-  }
+  },
+  "inicio": "2012",
+  "ultimo": "2026"
  },
  {
   "id": "ine-pib-provincias-painel",
@@ -2056,7 +2108,9 @@
      "pib_pc": "log"
     }
    }
-  }
+  },
+  "inicio": "2015",
+  "ultimo": "2025"
  },
  {
   "id": "ine-pib-provincias-2025",
@@ -2301,7 +2355,9 @@
     ]
    }
   },
-  "pais": "Angola"
+  "pais": "Angola",
+  "inicio": "1980",
+  "ultimo": "2025"
  },
  {
   "id": "petroleo-mensal",
@@ -2355,7 +2411,9 @@
     }
    }
   },
-  "pais": "Mundo"
+  "pais": "Mundo",
+  "inicio": "1986-01",
+  "ultimo": "2026-11"
  },
  {
   "id": "macro-eua",
@@ -2418,7 +2476,9 @@
     ]
    }
   },
-  "pais": "EUA"
+  "pais": "EUA",
+  "inicio": "1959T1",
+  "ultimo": "2009T3"
  },
  {
   "id": "longley",
@@ -2470,6 +2530,8 @@
     ]
    }
   },
-  "pais": "EUA"
+  "pais": "EUA",
+  "inicio": "1947",
+  "ultimo": "1962"
  }
 ]
