@@ -7,6 +7,7 @@ import { lerXlsx, tabelaDaFolha, tabelaParaCsv } from './lerxlsx.js';
 import { criarDashboard } from './dashboard.js';
 import { IA, detectarIA, perguntarIA, textoParaHtml } from './ai.js';
 import { PEDIDOS, FERRAMENTAS } from './copiloto-regras.js';
+import { contasActivas, iniciarContas, esquecerProjectoDoPerfil } from './contas.js';
 import { carregarEstudos, escolherEstudos, temasDe, variaveisDoResultado, htmlEstudos, referenciaApa, citacao, TEMAS } from './estudos.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -957,7 +958,14 @@ async function abrirProjecto(ficheiro) {
   let p;
   try { p = JSON.parse(await ficheiro.text()); } catch { p = null; }
   if (!p || p.formato !== 'beta-projecto' || !p.activo) { aviso('Este ficheiro não é um projecto do Beta.', 'erro'); return; }
-  if (!S.motorPronto) { aviso('Espere que o motor fique pronto e volte a abrir o projecto.', 'erro'); return; }
+  esquecerProjectoDoPerfil();
+  try { await abrirProjectoObjecto(p); } catch (e) { aviso(e.message, 'erro'); }
+}
+
+// Abre um projecto já lido (de um ficheiro ou do perfil da conta).
+async function abrirProjectoObjecto(p) {
+  if (!p || p.formato !== 'beta-projecto' || !p.activo) throw new Error('O conteúdo guardado não é um projecto do Beta.');
+  if (!S.motorPronto) throw new Error('Espere que o motor fique pronto e volte a abrir o projecto.');
   // Os conjuntos do utilizador ganham um nome novo se já houver outro igual nesta sessão.
   const mapa = {};
   for (const c of p.conjuntos || []) {
@@ -969,7 +977,7 @@ async function abrirProjecto(ficheiro) {
   }
   const id = mapa[p.activo] || p.activo;
   const ent = S.catalogo.find((e) => e.id === id);
-  if (!ent) { aviso('O conjunto de dados deste projecto não existe nesta versão do Beta.', 'erro'); return; }
+  if (!ent) throw new Error('O conjunto de dados deste projecto não existe nesta versão do Beta.');
   S.historico = (Array.isArray(p.historico) ? p.historico : []).map((h) => ({ ...h, conjunto: mapa[h.conjunto] || h.conjunto }));
   S.operacoes = { ...S.operacoes };
   for (const [k, v] of Object.entries(p.operacoes || {})) if (Array.isArray(v)) S.operacoes[mapa[k] || k] = v;
@@ -3262,6 +3270,15 @@ async function arrancar() {
   mostrarVista('analise');
   ligarEventos();
   registarModoSemLigacao();
+  if (contasActivas()) {
+    iniciarContas({
+      projectoActual: () => (S.entrada ? projectoActual() : null),
+      abrirProjectoObjecto,
+      temProjecto: () => !!S.entrada,
+      tituloSugerido: () => (S.entrada ? S.entrada.titulo : ''),
+      aviso,
+    });
+  }
   renderRegisto();
   IA.estado = 'a-ligar';
   renderCopEstado();
