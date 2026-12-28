@@ -1,5 +1,5 @@
 /* Modo sem ligação do Beta no site público. Gerado por ferramentas/gerar_sw.py: não editar à mão. */
-const VERSAO = '0.11.0-0f8a022bc8';
+const VERSAO = '0.11.0-315151a9eb';
 const CASCA = 'beta-casca-' + VERSAO;
 const PYTHON = 'beta-python-0.29.5';
 const FICHEIROS = [
