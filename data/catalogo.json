@@ -75,7 +75,94 @@
   },
   "preliminar": "2025",
   "inicio": "2002",
-  "ultimo": "2025"
+  "ultimo": "2025",
+  "estrutura": "temporal",
+  "periodos": {
+   "pib": [
+    "2002",
+    "2025"
+   ],
+   "consumo_familias": [
+    "2002",
+    "2025"
+   ],
+   "consumo_publico": [
+    "2002",
+    "2025"
+   ],
+   "fbcf": [
+    "2002",
+    "2025"
+   ],
+   "exportacoes": [
+    "2002",
+    "2025"
+   ],
+   "importacoes": [
+    "2002",
+    "2025"
+   ],
+   "remuneracoes": [
+    "2002",
+    "2025"
+   ],
+   "excedente_exploracao": [
+    "2002",
+    "2025"
+   ],
+   "cresc_pib_real": [
+    "2003",
+    "2025"
+   ],
+   "populacao": [
+    "2002",
+    "2025"
+   ],
+   "pib_pc": [
+    "2002",
+    "2024"
+   ],
+   "cresc_pib_pc_real": [
+    "2003",
+    "2024"
+   ],
+   "deflator_var": [
+    "2003",
+    "2025"
+   ],
+   "pib_petrolifero": [
+    "2002",
+    "2025"
+   ],
+   "pib_nao_petrolifero": [
+    "2002",
+    "2025"
+   ],
+   "cresc_petrolifero": [
+    "2003",
+    "2025"
+   ],
+   "cresc_nao_petrolifero": [
+    "2003",
+    "2025"
+   ],
+   "remuneracoes_pib": [
+    "2002",
+    "2025"
+   ],
+   "poupanca_pib": [
+    "2002",
+    "2025"
+   ],
+   "taxa_investimento": [
+    "2002",
+    "2025"
+   ],
+   "necessidade_financiamento": [
+    "2002",
+    "2025"
+   ]
+  }
  },
  {
   "id": "angola-pib-trimestral",
@@ -155,7 +242,106 @@
   },
   "preliminar": "2025",
   "inicio": "2002T1",
-  "ultimo": "2026T3"
+  "ultimo": "2026T3",
+  "estrutura": "temporal",
+  "periodos": {
+   "agropecuaria": [
+    "2002T1",
+    "2026T3"
+   ],
+   "pescas": [
+    "2002T1",
+    "2026T3"
+   ],
+   "petroleo": [
+    "2002T1",
+    "2026T3"
+   ],
+   "diamantes_minerais": [
+    "2002T1",
+    "2026T3"
+   ],
+   "industria": [
+    "2002T1",
+    "2026T3"
+   ],
+   "electricidade_agua": [
+    "2002T1",
+    "2026T3"
+   ],
+   "construcao": [
+    "2002T1",
+    "2026T3"
+   ],
+   "comercio": [
+    "2002T1",
+    "2026T3"
+   ],
+   "alojamento": [
+    "2002T1",
+    "2026T3"
+   ],
+   "transportes": [
+    "2002T1",
+    "2026T3"
+   ],
+   "comunicacoes": [
+    "2002T1",
+    "2026T3"
+   ],
+   "financas": [
+    "2002T1",
+    "2026T3"
+   ],
+   "adm_publica": [
+    "2002T1",
+    "2026T3"
+   ],
+   "imobiliario": [
+    "2002T1",
+    "2026T3"
+   ],
+   "outros_servicos": [
+    "2002T1",
+    "2026T3"
+   ],
+   "impostos": [
+    "2002T1",
+    "2026T3"
+   ],
+   "subsidios": [
+    "2002T1",
+    "2026T3"
+   ],
+   "pib": [
+    "2002T1",
+    "2026T3"
+   ],
+   "pib_petrolifero": [
+    "2002T1",
+    "2026T3"
+   ],
+   "pib_nao_petrolifero": [
+    "2002T1",
+    "2026T3"
+   ],
+   "cresc_pib": [
+    "2003T1",
+    "2026T3"
+   ],
+   "cresc_petrolifero": [
+    "2003T1",
+    "2026T3"
+   ],
+   "cresc_nao_petrolifero": [
+    "2003T1",
+    "2026T3"
+   ],
+   "brent": [
+    "2002T1",
+    "2026T3"
+   ]
+  }
  },
  {
   "id": "angola-crescimento-actividade",
@@ -231,7 +417,102 @@
   },
   "preliminar": "2025",
   "inicio": "2003",
-  "ultimo": "2025"
+  "ultimo": "2025",
+  "estrutura": "temporal",
+  "periodos": {
+   "classe_agropecuaria": [
+    "2003",
+    "2025"
+   ],
+   "agropecuaria": [
+    "2003",
+    "2025"
+   ],
+   "pescas": [
+    "2003",
+    "2025"
+   ],
+   "classe_industria": [
+    "2003",
+    "2025"
+   ],
+   "petroleo": [
+    "2003",
+    "2025"
+   ],
+   "diamantes_minerais": [
+    "2003",
+    "2025"
+   ],
+   "industria": [
+    "2003",
+    "2025"
+   ],
+   "electricidade_agua": [
+    "2003",
+    "2025"
+   ],
+   "construcao": [
+    "2003",
+    "2025"
+   ],
+   "classe_servicos": [
+    "2003",
+    "2025"
+   ],
+   "comercio": [
+    "2003",
+    "2025"
+   ],
+   "alojamento": [
+    "2003",
+    "2025"
+   ],
+   "transportes": [
+    "2003",
+    "2025"
+   ],
+   "comunicacoes": [
+    "2003",
+    "2025"
+   ],
+   "financas": [
+    "2003",
+    "2025"
+   ],
+   "adm_publica": [
+    "2003",
+    "2025"
+   ],
+   "imobiliario": [
+    "2003",
+    "2025"
+   ],
+   "outros_servicos": [
+    "2003",
+    "2025"
+   ],
+   "vab_total": [
+    "2003",
+    "2024"
+   ],
+   "impostos": [
+    "2003",
+    "2025"
+   ],
+   "subsidios": [
+    "2003",
+    "2025"
+   ],
+   "pib": [
+    "2003",
+    "2025"
+   ],
+   "pib_nao_petrolifero": [
+    "2003",
+    "2025"
+   ]
+  }
  },
  {
   "id": "angola-estrutura-pib",
@@ -308,7 +589,94 @@
   },
   "preliminar": "2025",
   "inicio": "2002",
-  "ultimo": "2025"
+  "ultimo": "2025",
+  "estrutura": "temporal",
+  "periodos": {
+   "classe_agropecuaria": [
+    "2002",
+    "2025"
+   ],
+   "agropecuaria": [
+    "2002",
+    "2025"
+   ],
+   "pescas": [
+    "2002",
+    "2025"
+   ],
+   "classe_industria": [
+    "2002",
+    "2025"
+   ],
+   "petroleo": [
+    "2002",
+    "2025"
+   ],
+   "diamantes_minerais": [
+    "2002",
+    "2025"
+   ],
+   "industria": [
+    "2002",
+    "2025"
+   ],
+   "electricidade_agua": [
+    "2002",
+    "2025"
+   ],
+   "construcao": [
+    "2002",
+    "2025"
+   ],
+   "classe_servicos": [
+    "2002",
+    "2025"
+   ],
+   "comercio": [
+    "2002",
+    "2025"
+   ],
+   "alojamento": [
+    "2002",
+    "2025"
+   ],
+   "transportes": [
+    "2002",
+    "2025"
+   ],
+   "comunicacoes": [
+    "2002",
+    "2025"
+   ],
+   "financas": [
+    "2002",
+    "2025"
+   ],
+   "adm_publica": [
+    "2002",
+    "2025"
+   ],
+   "imobiliario": [
+    "2002",
+    "2025"
+   ],
+   "outros_servicos": [
+    "2002",
+    "2025"
+   ],
+   "vab_total": [
+    "2002",
+    "2025"
+   ],
+   "impostos": [
+    "2002",
+    "2025"
+   ],
+   "subsidios": [
+    "2002",
+    "2025"
+   ]
+  }
  },
  {
   "id": "angola-crescimento-trimestral",
@@ -380,7 +748,82 @@
   },
   "preliminar": "2025",
   "inicio": "2010T1",
-  "ultimo": "2026T3"
+  "ultimo": "2026T3",
+  "estrutura": "temporal",
+  "periodos": {
+   "agropecuaria": [
+    "2010T1",
+    "2026T3"
+   ],
+   "pescas": [
+    "2010T1",
+    "2026T3"
+   ],
+   "petroleo": [
+    "2010T1",
+    "2026T3"
+   ],
+   "diamantes_minerais": [
+    "2010T1",
+    "2026T3"
+   ],
+   "industria": [
+    "2010T1",
+    "2026T3"
+   ],
+   "electricidade_agua": [
+    "2010T1",
+    "2026T3"
+   ],
+   "construcao": [
+    "2010T1",
+    "2026T3"
+   ],
+   "comercio": [
+    "2010T1",
+    "2026T3"
+   ],
+   "alojamento": [
+    "2010T1",
+    "2026T3"
+   ],
+   "transportes": [
+    "2010T1",
+    "2026T3"
+   ],
+   "comunicacoes": [
+    "2010T1",
+    "2026T3"
+   ],
+   "financas": [
+    "2010T1",
+    "2026T3"
+   ],
+   "adm_publica": [
+    "2010T1",
+    "2026T3"
+   ],
+   "imobiliario": [
+    "2010T1",
+    "2026T3"
+   ],
+   "outros_servicos": [
+    "2010T1",
+    "2026T3"
+   ],
+   "impostos": [
+    "2010T1",
+    "2026T3"
+   ],
+   "subsidios": [
+    "2010T1",
+    "2026T3"
+   ],
+   "pib": [
+    "2010T1",
+    "2026T3"
+   ]
+  }
  },
  {
   "id": "ine-pib-trimestral-real",
@@ -495,7 +938,226 @@
    }
   },
   "inicio": "2002T1",
-  "ultimo": "2026T3"
+  "ultimo": "2026T3",
+  "estrutura": "temporal",
+  "periodos": {
+   "vol_agropecuaria": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_pescas": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_petroleo": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_diamantes_minerais": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_industria": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_electricidade_agua": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_construcao": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_comercio": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_alojamento": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_transportes": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_comunicacoes": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_financas": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_adm_publica": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_imobiliario": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_outros_servicos": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_impostos": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_subsidios": [
+    "2002T1",
+    "2026T3"
+   ],
+   "vol_pib": [
+    "2002T1",
+    "2026T3"
+   ],
+   "tt_agropecuaria": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_pescas": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_petroleo": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_diamantes_minerais": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_industria": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_electricidade_agua": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_construcao": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_comercio": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_alojamento": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_transportes": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_comunicacoes": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_financas": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_adm_publica": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_imobiliario": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_outros_servicos": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_impostos": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_subsidios": [
+    "2002T2",
+    "2026T3"
+   ],
+   "tt_pib": [
+    "2002T2",
+    "2026T3"
+   ],
+   "nsa_agropecuaria": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_pescas": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_petroleo": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_diamantes_minerais": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_industria": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_electricidade_agua": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_construcao": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_comercio": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_alojamento": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_transportes": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_comunicacoes": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_financas": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_adm_publica": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_imobiliario": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_outros_servicos": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_impostos": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_subsidios": [
+    "2002T1",
+    "2026T3"
+   ],
+   "nsa_pib": [
+    "2002T1",
+    "2026T3"
+   ]
+  }
  },
  {
   "id": "ine-contas-anuais-despesa",
@@ -611,7 +1273,266 @@
    }
   },
   "inicio": "2002",
-  "ultimo": "2025"
+  "ultimo": "2025",
+  "estrutura": "temporal",
+  "periodos": {
+   "cresc_real_producao": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_impostos": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_subsidios": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_consumo_intermedio": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_pib": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_consumo_final": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_consumo_familias": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_isfl": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_consumo_publico": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_fbc": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_fbcf": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_exportacoes": [
+    "2003",
+    "2025"
+   ],
+   "cresc_real_importacoes": [
+    "2003",
+    "2025"
+   ],
+   "deflator_producao": [
+    "2003",
+    "2025"
+   ],
+   "deflator_impostos": [
+    "2003",
+    "2025"
+   ],
+   "deflator_subsidios": [
+    "2003",
+    "2025"
+   ],
+   "deflator_consumo_intermedio": [
+    "2003",
+    "2025"
+   ],
+   "deflator_pib": [
+    "2003",
+    "2025"
+   ],
+   "deflator_consumo_final": [
+    "2003",
+    "2025"
+   ],
+   "deflator_consumo_familias": [
+    "2003",
+    "2025"
+   ],
+   "deflator_isfl": [
+    "2003",
+    "2025"
+   ],
+   "deflator_consumo_publico": [
+    "2003",
+    "2025"
+   ],
+   "deflator_fbc": [
+    "2003",
+    "2025"
+   ],
+   "deflator_fbcf": [
+    "2003",
+    "2025"
+   ],
+   "deflator_exportacoes": [
+    "2003",
+    "2025"
+   ],
+   "deflator_importacoes": [
+    "2003",
+    "2025"
+   ],
+   "peso_producao": [
+    "2003",
+    "2025"
+   ],
+   "peso_impostos": [
+    "2003",
+    "2025"
+   ],
+   "peso_subsidios": [
+    "2003",
+    "2025"
+   ],
+   "peso_consumo_intermedio": [
+    "2003",
+    "2025"
+   ],
+   "peso_consumo_final": [
+    "2003",
+    "2025"
+   ],
+   "peso_consumo_familias": [
+    "2003",
+    "2025"
+   ],
+   "peso_isfl": [
+    "2003",
+    "2025"
+   ],
+   "peso_consumo_publico": [
+    "2003",
+    "2025"
+   ],
+   "peso_fbc": [
+    "2003",
+    "2025"
+   ],
+   "peso_fbcf": [
+    "2003",
+    "2025"
+   ],
+   "peso_existencias": [
+    "2003",
+    "2025"
+   ],
+   "peso_exportacoes": [
+    "2003",
+    "2025"
+   ],
+   "peso_importacoes": [
+    "2003",
+    "2025"
+   ],
+   "fbc_total": [
+    "2006",
+    "2025"
+   ],
+   "fbcf_total": [
+    "2006",
+    "2025"
+   ],
+   "fbcf_construcao": [
+    "2006",
+    "2025"
+   ],
+   "fbcf_construcao_publica": [
+    "2006",
+    "2025"
+   ],
+   "fbcf_construcao_privada": [
+    "2006",
+    "2025"
+   ],
+   "fbcf_maquinas": [
+    "2006",
+    "2025"
+   ],
+   "fbcf_maquinas_publica": [
+    "2006",
+    "2025"
+   ],
+   "fbcf_maquinas_privada": [
+    "2006",
+    "2025"
+   ],
+   "variacao_existencias": [
+    "2006",
+    "2025"
+   ],
+   "peso_construcao_fbcf": [
+    "2006",
+    "2025"
+   ],
+   "peso_maquinas_fbcf": [
+    "2006",
+    "2025"
+   ],
+   "peso_construcao_publica_fbcf": [
+    "2006",
+    "2025"
+   ],
+   "peso_construcao_publica_construcao": [
+    "2006",
+    "2025"
+   ],
+   "peso_investimento_publico": [
+    "2006",
+    "2025"
+   ],
+   "contrib_petrolifero": [
+    "2003",
+    "2025"
+   ],
+   "contrib_nao_petrolifero": [
+    "2003",
+    "2025"
+   ],
+   "rnb": [
+    "2002",
+    "2025"
+   ],
+   "rdb": [
+    "2002",
+    "2025"
+   ],
+   "poupanca_bruta": [
+    "2002",
+    "2025"
+   ],
+   "capacidade_financiamento": [
+    "2002",
+    "2025"
+   ],
+   "rend_propriedade_enviados": [
+    "2002",
+    "2025"
+   ],
+   "rend_propriedade_recebidos": [
+    "2002",
+    "2025"
+   ],
+   "transf_correntes_enviadas": [
+    "2002",
+    "2025"
+   ],
+   "transf_correntes_recebidas": [
+    "2002",
+    "2025"
+   ],
+   "remuneracoes_nao_residentes": [
+    "2002",
+    "2025"
+   ]
+  }
  },
  {
   "id": "ine-contribuicoes-actividade",
@@ -707,7 +1628,186 @@
    }
   },
   "inicio": "2003",
-  "ultimo": "2025"
+  "ultimo": "2025",
+  "estrutura": "temporal",
+  "periodos": {
+   "contrib_agropecuaria_total": [
+    "2003",
+    "2025"
+   ],
+   "contrib_agropecuaria": [
+    "2003",
+    "2025"
+   ],
+   "contrib_pescas": [
+    "2003",
+    "2025"
+   ],
+   "contrib_industria_total": [
+    "2003",
+    "2025"
+   ],
+   "contrib_petroleo": [
+    "2003",
+    "2025"
+   ],
+   "contrib_diamantes_minerais": [
+    "2003",
+    "2025"
+   ],
+   "contrib_transformadora": [
+    "2003",
+    "2025"
+   ],
+   "contrib_electricidade_agua": [
+    "2003",
+    "2025"
+   ],
+   "contrib_construcao": [
+    "2003",
+    "2025"
+   ],
+   "contrib_servicos_total": [
+    "2003",
+    "2025"
+   ],
+   "contrib_comercio": [
+    "2003",
+    "2025"
+   ],
+   "contrib_alojamento": [
+    "2003",
+    "2025"
+   ],
+   "contrib_transportes": [
+    "2003",
+    "2025"
+   ],
+   "contrib_comunicacoes": [
+    "2003",
+    "2025"
+   ],
+   "contrib_financas": [
+    "2003",
+    "2025"
+   ],
+   "contrib_adm_publica": [
+    "2003",
+    "2025"
+   ],
+   "contrib_imobiliario": [
+    "2003",
+    "2025"
+   ],
+   "contrib_outros_servicos": [
+    "2003",
+    "2025"
+   ],
+   "contrib_vab": [
+    "2003",
+    "2025"
+   ],
+   "contrib_impostos": [
+    "2003",
+    "2025"
+   ],
+   "contrib_subsidios": [
+    "2003",
+    "2025"
+   ],
+   "contrib_pib": [
+    "2003",
+    "2025"
+   ],
+   "deflator_agropecuaria_total": [
+    "2003",
+    "2025"
+   ],
+   "deflator_agropecuaria": [
+    "2003",
+    "2025"
+   ],
+   "deflator_pescas": [
+    "2003",
+    "2025"
+   ],
+   "deflator_industria_total": [
+    "2003",
+    "2025"
+   ],
+   "deflator_petroleo": [
+    "2003",
+    "2025"
+   ],
+   "deflator_diamantes_minerais": [
+    "2003",
+    "2025"
+   ],
+   "deflator_transformadora": [
+    "2003",
+    "2025"
+   ],
+   "deflator_electricidade_agua": [
+    "2003",
+    "2025"
+   ],
+   "deflator_construcao": [
+    "2003",
+    "2025"
+   ],
+   "deflator_servicos_total": [
+    "2003",
+    "2025"
+   ],
+   "deflator_comercio": [
+    "2003",
+    "2025"
+   ],
+   "deflator_alojamento": [
+    "2003",
+    "2025"
+   ],
+   "deflator_transportes": [
+    "2003",
+    "2025"
+   ],
+   "deflator_comunicacoes": [
+    "2003",
+    "2025"
+   ],
+   "deflator_financas": [
+    "2003",
+    "2025"
+   ],
+   "deflator_adm_publica": [
+    "2003",
+    "2025"
+   ],
+   "deflator_imobiliario": [
+    "2003",
+    "2025"
+   ],
+   "deflator_outros_servicos": [
+    "2003",
+    "2025"
+   ],
+   "deflator_vab": [
+    "2003",
+    "2025"
+   ],
+   "deflator_impostos": [
+    "2003",
+    "2025"
+   ],
+   "deflator_subsidios": [
+    "2003",
+    "2025"
+   ],
+   "deflator_pib": [
+    "2003",
+    "2025"
+   ]
+  }
  },
  {
   "id": "ine-ipc-provincias",
@@ -795,7 +1895,170 @@
    }
   },
   "inicio": "2014-12",
-  "ultimo": "2026-11"
+  "ultimo": "2026-11",
+  "estrutura": "temporal",
+  "periodos": {
+   "ipc": [
+    "2014-12",
+    "2026-11"
+   ],
+   "ipc_var_mensal": [
+    "2015-01",
+    "2026-11"
+   ],
+   "ipc_var_acumulada": [
+    "2015-01",
+    "2026-11"
+   ],
+   "ipc_homologa": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_luanda": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_luanda": [
+    "2014-12",
+    "2026-11"
+   ],
+   "ipc_cabinda": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_cabinda": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_zaire": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_zaire": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_uige": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_uige": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_cuanza_norte": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_cuanza_norte": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_cuanza_sul": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_cuanza_sul": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_malanje": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_malanje": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_lunda_norte": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_lunda_norte": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_benguela": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_benguela": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_huambo": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_huambo": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_bie": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_bie": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_moxico": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_moxico": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_cuando_cubango": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_cuando_cubango": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_namibe": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_namibe": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_huila": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_huila": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_cunene": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_cunene": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_lunda_sul": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_lunda_sul": [
+    "2015-12",
+    "2026-11"
+   ],
+   "ipc_bengo": [
+    "2014-12",
+    "2026-11"
+   ],
+   "homologa_bengo": [
+    "2015-12",
+    "2026-11"
+   ]
+  }
  },
  {
   "id": "ine-ipc-luanda-longo",
@@ -846,7 +2109,26 @@
    }
   },
   "inicio": "1991-01",
-  "ultimo": "2026-11"
+  "ultimo": "2026-11",
+  "estrutura": "temporal",
+  "periodos": {
+   "ipc_luanda": [
+    "1991-01",
+    "2026-11"
+   ],
+   "var_mensal": [
+    "1991-01",
+    "2026-11"
+   ],
+   "var_acumulada": [
+    "1991-01",
+    "2026-11"
+   ],
+   "homologa": [
+    "1991-12",
+    "2026-11"
+   ]
+  }
  },
  {
   "id": "angola-painel-monetario-mensal",
@@ -917,7 +2199,70 @@
   },
   "preliminar": "2026-10",
   "inicio": "2014-12",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "ipc": [
+    "2014-12",
+    "2026-10"
+   ],
+   "inflacao_mensal": [
+    "2015-01",
+    "2026-10"
+   ],
+   "inflacao_homologa": [
+    "2015-12",
+    "2026-10"
+   ],
+   "m1": [
+    "2014-12",
+    "2026-10"
+   ],
+   "m2": [
+    "2014-12",
+    "2026-10"
+   ],
+   "m3": [
+    "2014-12",
+    "2026-10"
+   ],
+   "dolarizacao": [
+    "2014-12",
+    "2026-10"
+   ],
+   "base_monetaria": [
+    "2014-12",
+    "2026-10"
+   ],
+   "credito_privado": [
+    "2014-12",
+    "2026-10"
+   ],
+   "reservas_usd": [
+    "2014-12",
+    "2026-10"
+   ],
+   "taxa_bna": [
+    "2014-12",
+    "2026-10"
+   ],
+   "luibor_overnight": [
+    "2014-12",
+    "2026-10"
+   ],
+   "luibor_3m": [
+    "2014-12",
+    "2026-10"
+   ],
+   "cambio_kz_usd": [
+    "2014-12",
+    "2026-10"
+   ],
+   "brent": [
+    "2014-12",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-sintese-monetaria",
@@ -996,7 +2341,98 @@
   "pais": "Angola",
   "preliminar": "2026-10",
   "inicio": "2012-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "aex_liquidos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "activos_externos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "passivos_externos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_adm_central_liq": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_adm_central": [
+    "2012-01",
+    "2026-10"
+   ],
+   "resp_adm_central": [
+    "2012-01",
+    "2026-10"
+   ],
+   "resp_adm_central_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_outros_residentes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_inst_fin_nao_monet": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_inst_fin_nao_monet_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_sector_publico": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_sector_publico_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_privado": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_privado_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "capital_reservas": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_activos_liq": [
+    "2012-01",
+    "2026-10"
+   ],
+   "m3": [
+    "2012-01",
+    "2026-10"
+   ],
+   "notas_moedas_publico": [
+    "2012-01",
+    "2026-10"
+   ],
+   "depositos_transferiveis": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_depositos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "titulos_excepto_accoes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "acordos_recompra": [
+    "2012-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-agregados-monetarios",
@@ -1069,7 +2505,82 @@
   "pais": "Angola",
   "preliminar": "2026-10",
   "inicio": "2012-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "m3": [
+    "2012-01",
+    "2026-10"
+   ],
+   "m2": [
+    "2012-01",
+    "2026-10"
+   ],
+   "m1": [
+    "2012-01",
+    "2026-10"
+   ],
+   "notas_moedas_publico": [
+    "2012-01",
+    "2026-10"
+   ],
+   "depositos_transferiveis": [
+    "2012-01",
+    "2026-10"
+   ],
+   "dep_transferiveis_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "dep_transferiveis_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "quase_moeda": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_depositos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_depositos_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_depositos_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_instrumentos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "depositos_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "dolarizacao": [
+    "2012-01",
+    "2026-10"
+   ],
+   "m3_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "m2_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "m1_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "me_m3": [
+    "2012-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-base-monetaria",
@@ -1140,7 +2651,74 @@
   "pais": "Angola",
   "preliminar": "2026-10",
   "inicio": "2012-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "base_monetaria": [
+    "2012-01",
+    "2026-10"
+   ],
+   "notas_moedas_circulacao": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reserva_bancaria": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_obrigatorias": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_obrig_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_obrig_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_excedentarias": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_exced_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_exced_cativos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_exced_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outras_obrig_osd": [
+    "2012-01",
+    "2026-10"
+   ],
+   "titulos_bna": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outras_absorcao": [
+    "2012-01",
+    "2026-10"
+   ],
+   "garantias_spa": [
+    "2020-01",
+    "2026-10"
+   ],
+   "saldos_governo_osd": [
+    "2021-02",
+    "2026-10"
+   ],
+   "base_monetaria_mn": [
+    "2012-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-sintese-bna",
@@ -1224,7 +2802,118 @@
   "pais": "Angola",
   "preliminar": "2026-10",
   "inicio": "2012-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "aex_liquidos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_internacionais": [
+    "2012-01",
+    "2026-10"
+   ],
+   "passivos_reservas": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_aex_liquidos": [
+    "2015-12",
+    "2026-10"
+   ],
+   "cred_adm_central_liq": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_adm_central": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_adm_central_mn": [
+    "2015-12",
+    "2026-10"
+   ],
+   "cred_adm_central_me": [
+    "2015-12",
+    "2026-10"
+   ],
+   "resp_adm_central": [
+    "2012-01",
+    "2026-10"
+   ],
+   "resp_adm_central_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "resp_adm_central_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "fsdea": [
+    "2015-12",
+    "2026-10"
+   ],
+   "cred_osd": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_osd_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_osd_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_outros_residentes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_inst_fin_nao_monet": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_sector_publico": [
+    "2012-01",
+    "2026-10"
+   ],
+   "cred_privado": [
+    "2012-01",
+    "2026-10"
+   ],
+   "base_monetaria": [
+    "2012-01",
+    "2026-10"
+   ],
+   "notas_moedas_circulacao": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reserva_bancaria": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reserva_bancaria_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reserva_bancaria_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_passivos_osd": [
+    "2012-01",
+    "2026-10"
+   ],
+   "capital_reservas": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_activos_liq": [
+    "2012-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-taxas-juro",
@@ -1296,7 +2985,110 @@
   },
   "pais": "Angola",
   "inicio": "2012-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "taxa_bna": [
+    "2012-01",
+    "2026-10"
+   ],
+   "fpc_liquidez": [
+    "2012-01",
+    "2026-10"
+   ],
+   "fpa_overnight": [
+    "2012-01",
+    "2026-10"
+   ],
+   "fpa_7dias": [
+    "2016-12",
+    "2026-10"
+   ],
+   "taxa_redesconto": [
+    "2012-01",
+    "2026-04"
+   ],
+   "coef_reservas_mn": [
+    "2012-01",
+    "2026-10"
+   ],
+   "coef_reservas_me": [
+    "2012-01",
+    "2026-10"
+   ],
+   "bt_91": [
+    "2012-03",
+    "2024-03"
+   ],
+   "bt_182": [
+    "2012-03",
+    "2025-05"
+   ],
+   "bt_364": [
+    "2016-01",
+    "2026-04"
+   ],
+   "ot_2": [
+    "2016-01",
+    "2018-08"
+   ],
+   "ot_3": [
+    "2016-01",
+    "2018-08"
+   ],
+   "ot_4": [
+    "2016-01",
+    "2018-08"
+   ],
+   "ot_5": [
+    "2016-01",
+    "2018-12"
+   ],
+   "ot_6": [
+    "2017-09",
+    "2019-07"
+   ],
+   "ot_7": [
+    "2017-02",
+    "2018-12"
+   ],
+   "ot_8": [
+    "2017-06",
+    "2017-12"
+   ],
+   "ot_9": [
+    "2017-10",
+    "2017-12"
+   ],
+   "ot_10": [
+    "2017-06",
+    "2017-12"
+   ],
+   "otmn_nr_2": [
+    "2012-04",
+    "2026-10"
+   ],
+   "otmn_nr_3": [
+    "2012-04",
+    "2026-10"
+   ],
+   "otmn_nr_4": [
+    "2012-04",
+    "2026-10"
+   ],
+   "luibor_overnight": [
+    "2012-01",
+    "2026-10"
+   ],
+   "luibor_3m": [
+    "2012-01",
+    "2026-10"
+   ],
+   "luibor_9m": [
+    "2012-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-reservas-internacionais",
@@ -1380,7 +3172,126 @@
   "pais": "Angola",
   "preliminar": "2026-10",
   "inicio": "2012-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "bna_aex_liquidos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "bna_activos_externos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "activos_reserva": [
+    "2012-01",
+    "2026-10"
+   ],
+   "ouro_monetario": [
+    "2012-01",
+    "2026-10"
+   ],
+   "haveres_dse": [
+    "2012-01",
+    "2026-10"
+   ],
+   "moeda_estrangeira": [
+    "2012-01",
+    "2026-10"
+   ],
+   "depositos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "titulos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "posicao_fmi": [
+    "2012-01",
+    "2026-10"
+   ],
+   "accoes_participacoes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_activos_externos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "bna_passivos_externos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "passivos_reservas": [
+    "2012-01",
+    "2026-10"
+   ],
+   "outros_passivos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "bna_posicao_me_residentes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "bna_activos_me_residentes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "bna_passivos_me_residentes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "osd_aex_liquidos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "osd_activos_externos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "osd_activos_externos_cp": [
+    "2012-01",
+    "2026-10"
+   ],
+   "osd_passivos_externos": [
+    "2012-01",
+    "2026-10"
+   ],
+   "osd_passivos_externos_cp": [
+    "2012-01",
+    "2026-10"
+   ],
+   "osd_posicao_me_residentes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "osd_activos_me_residentes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "osd_passivos_me_residentes": [
+    "2012-01",
+    "2026-10"
+   ],
+   "posicao_me_total": [
+    "2012-01",
+    "2026-10"
+   ],
+   "posicao_me_bna": [
+    "2012-01",
+    "2026-10"
+   ],
+   "posicao_me_osd": [
+    "2012-01",
+    "2026-10"
+   ],
+   "reservas_usd": [
+    "2012-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-sintese-financeira",
@@ -1458,7 +3369,94 @@
   "pais": "Angola",
   "preliminar": "2024-01",
   "inicio": "2016-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "aex_liquidos": [
+    "2016-01",
+    "2026-10"
+   ],
+   "activos_reserva": [
+    "2016-01",
+    "2026-10"
+   ],
+   "outros_activos_externos": [
+    "2016-01",
+    "2026-10"
+   ],
+   "passivos_nao_residentes": [
+    "2016-01",
+    "2026-10"
+   ],
+   "activos_internos_liq": [
+    "2016-01",
+    "2026-10"
+   ],
+   "credito_interno_liq": [
+    "2016-01",
+    "2026-10"
+   ],
+   "cred_spnf_liq": [
+    "2016-01",
+    "2026-10"
+   ],
+   "cred_governo_central_liq": [
+    "2016-01",
+    "2026-10"
+   ],
+   "activos_governo_central": [
+    "2016-01",
+    "2026-10"
+   ],
+   "passivos_governo_central": [
+    "2016-01",
+    "2026-10"
+   ],
+   "cred_governos_locais_liq": [
+    "2016-01",
+    "2026-10"
+   ],
+   "cred_soc_publicas_liq": [
+    "2016-01",
+    "2026-10"
+   ],
+   "cred_privado": [
+    "2016-01",
+    "2026-10"
+   ],
+   "contas_capital": [
+    "2016-01",
+    "2026-10"
+   ],
+   "outros_activos_liq": [
+    "2016-01",
+    "2026-10"
+   ],
+   "passivos_liquidos": [
+    "2016-01",
+    "2026-10"
+   ],
+   "notas_moedas_fora_sd": [
+    "2016-01",
+    "2026-10"
+   ],
+   "depositos_transferiveis": [
+    "2016-01",
+    "2026-10"
+   ],
+   "outros_depositos": [
+    "2016-01",
+    "2026-10"
+   ],
+   "titulos_divida": [
+    "2016-01",
+    "2026-10"
+   ],
+   "outras_obrig_nao_liq": [
+    "2016-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-credito-sectores-rev1",
@@ -1534,7 +3532,86 @@
   },
   "pais": "Angola",
   "inicio": "2012-01",
-  "ultimo": "2020-12"
+  "ultimo": "2020-12",
+  "estrutura": "temporal",
+  "periodos": {
+   "agricultura": [
+    "2012-01",
+    "2020-12"
+   ],
+   "pescas": [
+    "2012-01",
+    "2020-12"
+   ],
+   "ind_extractiva": [
+    "2012-01",
+    "2020-12"
+   ],
+   "ind_transformadora": [
+    "2012-01",
+    "2020-12"
+   ],
+   "electricidade_gas_agua": [
+    "2012-01",
+    "2020-12"
+   ],
+   "construcao": [
+    "2012-01",
+    "2020-12"
+   ],
+   "comercio": [
+    "2012-01",
+    "2020-12"
+   ],
+   "alojamento": [
+    "2012-01",
+    "2020-12"
+   ],
+   "transportes_comunicacoes": [
+    "2012-01",
+    "2020-12"
+   ],
+   "financeiras": [
+    "2012-01",
+    "2020-12"
+   ],
+   "imobiliarias_servicos": [
+    "2012-01",
+    "2020-12"
+   ],
+   "educacao": [
+    "2012-01",
+    "2020-12"
+   ],
+   "saude": [
+    "2012-01",
+    "2020-12"
+   ],
+   "outros_servicos": [
+    "2012-01",
+    "2020-12"
+   ],
+   "familias_empregadoras": [
+    "2012-01",
+    "2020-12"
+   ],
+   "organismos_internacionais": [
+    "2012-01",
+    "2020-12"
+   ],
+   "particulares": [
+    "2012-01",
+    "2020-12"
+   ],
+   "nao_classificados": [
+    "2012-01",
+    "2020-12"
+   ],
+   "total": [
+    "2012-01",
+    "2020-12"
+   ]
+  }
  },
  {
   "id": "bna-credito-sectores-rev2",
@@ -1614,7 +3691,102 @@
   },
   "pais": "Angola",
   "inicio": "2021-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "agricultura_pesca": [
+    "2021-01",
+    "2026-10"
+   ],
+   "ind_extractiva": [
+    "2021-01",
+    "2026-10"
+   ],
+   "ind_transformadora": [
+    "2021-01",
+    "2026-10"
+   ],
+   "electricidade_gas": [
+    "2021-01",
+    "2026-10"
+   ],
+   "agua_saneamento": [
+    "2021-01",
+    "2026-10"
+   ],
+   "construcao": [
+    "2021-01",
+    "2026-10"
+   ],
+   "comercio": [
+    "2021-01",
+    "2026-10"
+   ],
+   "transportes": [
+    "2021-01",
+    "2026-10"
+   ],
+   "alojamento": [
+    "2021-01",
+    "2026-10"
+   ],
+   "informacao_comunicacao": [
+    "2021-01",
+    "2026-10"
+   ],
+   "financeiras": [
+    "2021-01",
+    "2026-10"
+   ],
+   "imobiliarias": [
+    "2021-01",
+    "2026-10"
+   ],
+   "consultoria": [
+    "2021-01",
+    "2026-10"
+   ],
+   "administrativas": [
+    "2021-01",
+    "2026-10"
+   ],
+   "adm_publica": [
+    "2021-01",
+    "2026-10"
+   ],
+   "educacao": [
+    "2021-01",
+    "2026-10"
+   ],
+   "saude": [
+    "2021-01",
+    "2026-10"
+   ],
+   "artes_desporto": [
+    "2021-01",
+    "2026-10"
+   ],
+   "outros_servicos": [
+    "2021-01",
+    "2026-10"
+   ],
+   "familias_empregadoras": [
+    "2021-01",
+    "2026-10"
+   ],
+   "organismos_internacionais": [
+    "2021-01",
+    "2026-10"
+   ],
+   "particulares": [
+    "2021-01",
+    "2026-10"
+   ],
+   "total": [
+    "2021-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "bna-compra-divisas",
@@ -1670,7 +3842,38 @@
    }
   },
   "inicio": "2024-01",
-  "ultimo": "2026-10"
+  "ultimo": "2026-10",
+  "estrutura": "temporal",
+  "periodos": {
+   "compras_regulares": [
+    "2024-01",
+    "2026-10"
+   ],
+   "sector_petrolifero": [
+    "2024-01",
+    "2026-10"
+   ],
+   "sector_diamantifero": [
+    "2024-01",
+    "2026-10"
+   ],
+   "clientes_diversos": [
+    "2024-01",
+    "2026-10"
+   ],
+   "tesouro_nacional": [
+    "2024-01",
+    "2026-10"
+   ],
+   "bna": [
+    "2024-01",
+    "2026-10"
+   ],
+   "total": [
+    "2024-01",
+    "2026-10"
+   ]
+  }
  },
  {
   "id": "banca-angola",
@@ -1727,7 +3930,34 @@
   },
   "pais": "Angola",
   "inicio": "2007",
-  "ultimo": "2025"
+  "ultimo": "2025",
+  "estrutura": "temporal",
+  "periodos": {
+   "activo_total": [
+    "2007",
+    "2025"
+   ],
+   "caixa_pct": [
+    "2007",
+    "2025"
+   ],
+   "credito_pct": [
+    "2007",
+    "2025"
+   ],
+   "titulos_pct": [
+    "2007",
+    "2025"
+   ],
+   "outros_remunerados_pct": [
+    "2007",
+    "2025"
+   ],
+   "outros_valores_pct": [
+    "2007",
+    "2025"
+   ]
+  }
  },
  {
   "id": "bna-indicadores-externos",
@@ -1813,7 +4043,130 @@
    }
   },
   "inicio": "1990",
-  "ultimo": "2026"
+  "ultimo": "2026",
+  "estrutura": "temporal",
+  "periodos": {
+   "conta_corrente_pib": [
+    "1992",
+    "2026"
+   ],
+   "conta_bens_pib": [
+    "1992",
+    "2026"
+   ],
+   "exportacoes_pib": [
+    "1992",
+    "2026"
+   ],
+   "importacoes_pib": [
+    "1992",
+    "2026"
+   ],
+   "conta_servicos_pib": [
+    "1992",
+    "2026"
+   ],
+   "export_bs_pib": [
+    "1992",
+    "2026"
+   ],
+   "import_bs_pib": [
+    "1992",
+    "2026"
+   ],
+   "conta_capital_fin_pib": [
+    "1992",
+    "2026"
+   ],
+   "ide_liquido_pib": [
+    "1992",
+    "2026"
+   ],
+   "balanca_global_pib": [
+    "1992",
+    "2026"
+   ],
+   "erros_omissoes_pib": [
+    "1992",
+    "2026"
+   ],
+   "divida_ext_publica_pib": [
+    "1992",
+    "2026"
+   ],
+   "divida_ext_total_pib": [
+    "2005",
+    "2026"
+   ],
+   "reservas_pib": [
+    "2000",
+    "2026"
+   ],
+   "reservas_meses_import": [
+    "1991",
+    "2026"
+   ],
+   "servico_divida_export": [
+    "1990",
+    "2026"
+   ],
+   "reservas_divida_publica": [
+    "2002",
+    "2026"
+   ],
+   "reservas_divida_total": [
+    "2005",
+    "2026"
+   ],
+   "reservas_divida_cp": [
+    "2005",
+    "2026"
+   ],
+   "cobertura_bs": [
+    "1990",
+    "2026"
+   ],
+   "pib_usd": [
+    "1992",
+    "2026"
+   ],
+   "export_bs": [
+    "1990",
+    "2026"
+   ],
+   "import_bs": [
+    "1990",
+    "2026"
+   ],
+   "conta_servicos": [
+    "1992",
+    "2026"
+   ],
+   "erros_omissoes": [
+    "1992",
+    "2026"
+   ],
+   "reservas": [
+    "2000",
+    "2026"
+   ],
+   "divida_ext_publica": [
+    "2002",
+    "2026"
+   ],
+   "divida_ext_total": [
+    "2005",
+    "2026"
+   ],
+   "divida_ext_cp": [
+    "2005",
+    "2026"
+   ],
+   "cambio_medio": [
+    "2001",
+    "2026"
+   ]
+  }
  },
  {
   "id": "bna-investimento-directo",
@@ -1882,7 +4235,94 @@
    }
   },
   "inicio": "2005",
-  "ultimo": "2026"
+  "ultimo": "2026",
+  "estrutura": "temporal",
+  "periodos": {
+   "ide_angolano_entrada": [
+    "2005",
+    "2026"
+   ],
+   "ide_angolano_saida": [
+    "2005",
+    "2026"
+   ],
+   "ide_angolano_saldo": [
+    "2005",
+    "2026"
+   ],
+   "ide_angolano_nao_petrolifero_entrada": [
+    "2005",
+    "2026"
+   ],
+   "ide_angolano_nao_petrolifero_saida": [
+    "2005",
+    "2026"
+   ],
+   "ide_angolano_nao_petrolifero_saldo": [
+    "2005",
+    "2026"
+   ],
+   "ide_angolano_petrolifero_entrada": [
+    "2005",
+    "2026"
+   ],
+   "ide_angolano_petrolifero_saida": [
+    "2005",
+    "2026"
+   ],
+   "ide_angolano_petrolifero_saldo": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_entrada": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_saida": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_saldo": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_nao_petrolifero_entrada": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_nao_petrolifero_saida": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_nao_petrolifero_saldo": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_petrolifero_entrada": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_petrolifero_saida": [
+    "2005",
+    "2026"
+   ],
+   "ide_em_angola_petrolifero_saldo": [
+    "2005",
+    "2026"
+   ],
+   "ide_total_entrada": [
+    "2005",
+    "2026"
+   ],
+   "ide_total_saida": [
+    "2005",
+    "2026"
+   ],
+   "ide_total_saldo": [
+    "2005",
+    "2026"
+   ]
+  }
  },
  {
   "id": "bna-exportacoes-petroleo-destino",
@@ -1966,7 +4406,118 @@
    }
   },
   "inicio": "1998",
-  "ultimo": "2026"
+  "ultimo": "2026",
+  "estrutura": "temporal",
+  "periodos": {
+   "eua": [
+    "1998",
+    "2026"
+   ],
+   "china": [
+    "1998",
+    "2026"
+   ],
+   "coreia": [
+    "1998",
+    "2026"
+   ],
+   "franca": [
+    "1998",
+    "2026"
+   ],
+   "tailandia": [
+    "1998",
+    "2026"
+   ],
+   "espanha": [
+    "1998",
+    "2026"
+   ],
+   "india": [
+    "1998",
+    "2026"
+   ],
+   "chile": [
+    "1998",
+    "2026"
+   ],
+   "paises_baixos": [
+    "1998",
+    "2026"
+   ],
+   "canada": [
+    "1998",
+    "2026"
+   ],
+   "italia": [
+    "1998",
+    "2026"
+   ],
+   "inglaterra": [
+    "1998",
+    "2026"
+   ],
+   "argentina": [
+    "1998",
+    "2026"
+   ],
+   "senegal": [
+    "1998",
+    "2026"
+   ],
+   "brasil": [
+    "1998",
+    "2026"
+   ],
+   "israel": [
+    "1998",
+    "2026"
+   ],
+   "porto_rico": [
+    "1998",
+    "2026"
+   ],
+   "gibraltar": [
+    "1998",
+    "2026"
+   ],
+   "japao": [
+    "1998",
+    "2026"
+   ],
+   "portugal": [
+    "1998",
+    "2026"
+   ],
+   "alemanha": [
+    "1998",
+    "2026"
+   ],
+   "africa_do_sul": [
+    "1998",
+    "2026"
+   ],
+   "guine_equatorial": [
+    "1998",
+    "2026"
+   ],
+   "singapura": [
+    "1998",
+    "2026"
+   ],
+   "indonesia": [
+    "1998",
+    "2026"
+   ],
+   "outros": [
+    "1998",
+    "2026"
+   ],
+   "total": [
+    "1998",
+    "2026"
+   ]
+  }
  },
  {
   "id": "bna-divida-externa",
@@ -2055,7 +4606,134 @@
    }
   },
   "inicio": "2012",
-  "ultimo": "2026"
+  "ultimo": "2026",
+  "estrutura": "temporal",
+  "periodos": {
+   "total": [
+    "2012",
+    "2026"
+   ],
+   "gg": [
+    "2012",
+    "2026"
+   ],
+   "gg_cp": [
+    "2012",
+    "2026"
+   ],
+   "gg_cp_emprestimos": [
+    "2012",
+    "2026"
+   ],
+   "gg_cp_outras_contas": [
+    "2012",
+    "2026"
+   ],
+   "gg_lp": [
+    "2012",
+    "2026"
+   ],
+   "gg_lp_titulos": [
+    "2012",
+    "2026"
+   ],
+   "gg_lp_emprestimos": [
+    "2012",
+    "2026"
+   ],
+   "bc": [
+    "2012",
+    "2026"
+   ],
+   "bc_cp": [
+    "2012",
+    "2026"
+   ],
+   "bc_cp_emprestimos": [
+    "2012",
+    "2026"
+   ],
+   "bc_lp": [
+    "2012",
+    "2026"
+   ],
+   "bc_lp_dse": [
+    "2012",
+    "2026"
+   ],
+   "bc_lp_emprestimos": [
+    "2012",
+    "2026"
+   ],
+   "osd": [
+    "2012",
+    "2026"
+   ],
+   "osd_cp": [
+    "2012",
+    "2026"
+   ],
+   "osd_cp_moeda_depositos": [
+    "2012",
+    "2026"
+   ],
+   "osd_cp_emprestimos": [
+    "2012",
+    "2026"
+   ],
+   "osd_cp_credito_comercial": [
+    "2012",
+    "2026"
+   ],
+   "osd_cp_outras_contas": [
+    "2012",
+    "2026"
+   ],
+   "osd_lp": [
+    "2012",
+    "2026"
+   ],
+   "osd_lp_emprestimos": [
+    "2012",
+    "2026"
+   ],
+   "os": [
+    "2012",
+    "2026"
+   ],
+   "os_cp": [
+    "2012",
+    "2026"
+   ],
+   "os_cp_emprestimos": [
+    "2012",
+    "2026"
+   ],
+   "os_cp_credito_comercial": [
+    "2012",
+    "2026"
+   ],
+   "os_cp_outras_contas": [
+    "2012",
+    "2026"
+   ],
+   "os_lp": [
+    "2012",
+    "2026"
+   ],
+   "os_lp_emprestimos": [
+    "2012",
+    "2026"
+   ],
+   "id_intercompanhia": [
+    "2012",
+    "2026"
+   ],
+   "id_investidor_directo": [
+    "2012",
+    "2026"
+   ]
+  }
  },
  {
   "id": "ine-pib-provincias-painel",
@@ -2110,7 +4788,66 @@
    }
   },
   "inicio": "2015",
-  "ultimo": "2025"
+  "ultimo": "2025",
+  "estrutura": "painel",
+  "periodos": {
+   "provincia": [
+    "2015",
+    "2025"
+   ],
+   "pib": [
+    "2015",
+    "2025"
+   ],
+   "pib_precos_ano_anterior": [
+    "2015",
+    "2025"
+   ],
+   "cresc_real": [
+    "2016",
+    "2025"
+   ],
+   "deflator": [
+    "2015",
+    "2025"
+   ],
+   "peso_nacional": [
+    "2015",
+    "2025"
+   ],
+   "pib_pc": [
+    "2015",
+    "2025"
+   ],
+   "vab_agropecuaria": [
+    "2015",
+    "2025"
+   ],
+   "vab_industria": [
+    "2015",
+    "2025"
+   ],
+   "vab_servicos": [
+    "2015",
+    "2025"
+   ],
+   "impostos_produtos": [
+    "2015",
+    "2025"
+   ],
+   "peso_agropecuaria_nacional": [
+    "2015",
+    "2025"
+   ],
+   "peso_industria_nacional": [
+    "2015",
+    "2025"
+   ],
+   "peso_servicos_nacional": [
+    "2015",
+    "2025"
+   ]
+  }
  },
  {
   "id": "ine-pib-provincias-2025",
@@ -2161,7 +4898,8 @@
      "pib_pc": "log"
     }
    }
-  }
+  },
+  "estrutura": "seccional"
  },
  {
   "id": "ine-censo-2024-provincias",
@@ -2251,7 +4989,8 @@
      "pct_electricidade_rede"
     ]
    }
-  }
+  },
+  "estrutura": "seccional"
  },
  {
   "id": "ine-censo-2024-municipios",
@@ -2292,7 +5031,8 @@
      "populacao": "log"
     }
    }
-  }
+  },
+  "estrutura": "seccional"
  },
  {
   "id": "angola-indicadores",
@@ -2357,7 +5097,66 @@
   },
   "pais": "Angola",
   "inicio": "1980",
-  "ultimo": "2025"
+  "ultimo": "2025",
+  "estrutura": "temporal",
+  "periodos": {
+   "inflacao": [
+    "1991",
+    "2025"
+   ],
+   "inflacao_deflator": [
+    "1981",
+    "2025"
+   ],
+   "pib_usd": [
+    "1980",
+    "2025"
+   ],
+   "populacao": [
+    "1980",
+    "2025"
+   ],
+   "cambio": [
+    "1980",
+    "2023"
+   ],
+   "brent": [
+    "1987",
+    "2025"
+   ],
+   "producao_petroleo": [
+    "1980",
+    "2024"
+   ],
+   "electricidade": [
+    "2000",
+    "2024"
+   ],
+   "divida_publica": [
+    "2000",
+    "2024"
+   ],
+   "receita_publica": [
+    "2000",
+    "2024"
+   ],
+   "despesa_publica": [
+    "2000",
+    "2024"
+   ],
+   "saldo_orcamental": [
+    "2000",
+    "2024"
+   ],
+   "conta_corrente": [
+    "2000",
+    "2024"
+   ],
+   "massa_monetaria": [
+    "2000",
+    "2024"
+   ]
+  }
  },
  {
   "id": "petroleo-mensal",
@@ -2413,7 +5212,18 @@
   },
   "pais": "Mundo",
   "inicio": "1986-01",
-  "ultimo": "2026-11"
+  "ultimo": "2026-11",
+  "estrutura": "temporal",
+  "periodos": {
+   "brent": [
+    "1987-05",
+    "2026-11"
+   ],
+   "wti": [
+    "1986-01",
+    "2026-11"
+   ]
+  }
  },
  {
   "id": "macro-eua",
@@ -2478,7 +5288,58 @@
   },
   "pais": "EUA",
   "inicio": "1959T1",
-  "ultimo": "2009T3"
+  "ultimo": "2009T3",
+  "estrutura": "temporal",
+  "periodos": {
+   "realgdp": [
+    "1959T1",
+    "2009T3"
+   ],
+   "realcons": [
+    "1959T1",
+    "2009T3"
+   ],
+   "realinv": [
+    "1959T1",
+    "2009T3"
+   ],
+   "realgovt": [
+    "1959T1",
+    "2009T3"
+   ],
+   "realdpi": [
+    "1959T1",
+    "2009T3"
+   ],
+   "cpi": [
+    "1959T1",
+    "2009T3"
+   ],
+   "m1": [
+    "1959T1",
+    "2009T3"
+   ],
+   "tbilrate": [
+    "1959T1",
+    "2009T3"
+   ],
+   "unemp": [
+    "1959T1",
+    "2009T3"
+   ],
+   "pop": [
+    "1959T1",
+    "2009T3"
+   ],
+   "infl": [
+    "1959T1",
+    "2009T3"
+   ],
+   "realint": [
+    "1959T1",
+    "2009T3"
+   ]
+  }
  },
  {
   "id": "longley",
@@ -2532,6 +5393,33 @@
   },
   "pais": "EUA",
   "inicio": "1947",
-  "ultimo": "1962"
+  "ultimo": "1962",
+  "estrutura": "temporal",
+  "periodos": {
+   "TOTEMP": [
+    "1947",
+    "1962"
+   ],
+   "GNPDEFL": [
+    "1947",
+    "1962"
+   ],
+   "GNP": [
+    "1947",
+    "1962"
+   ],
+   "UNEMP": [
+    "1947",
+    "1962"
+   ],
+   "ARMED": [
+    "1947",
+    "1962"
+   ],
+   "POP": [
+    "1947",
+    "1962"
+   ]
+  }
  }
 ]
