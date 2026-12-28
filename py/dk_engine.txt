@@ -28,7 +28,7 @@ from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.filters.hp_filter import hpfilter
 from statsmodels.tsa.stattools import acf, adfuller, coint, kpss, pacf, zivot_andrews
 
-VERSAO = "0.9.0"
+VERSAO = "0.11.0"
 DADOS = {}  # nome -> {"df": DataFrame, "meta": dict}
 NOMES_TEMPO = {"ano", "year", "data", "date", "periodo", "período", "trimestre",
                "quarter", "mes", "mês", "month", "t", "tempo"}
@@ -405,6 +405,7 @@ def carregar_csv(nome, texto, fonte=None, ficheiro=None):
     df.columns = [str(c).strip() or f"coluna_{i + 1}" for i, c in enumerate(df.columns)]
     if df.columns.duplicated().any():
         raise ErroMotor("Há colunas com o mesmo nome. Renomeie-as antes de carregar.")
+    df, lidos = _talvez_transpor(df)
     for c in df.columns:
         conv, ok = _converter(df[c])
         if ok:
@@ -426,7 +427,83 @@ def carregar_csv(nome, texto, fonte=None, ficheiro=None):
     elif not t:
         meta["id"] = _detectar_id(df)
     DADOS[nome] = {"df": df, "meta": meta}
-    return resumo(nome)
+    r = resumo(nome)
+    if lidos:
+        r["transposto"] = True
+        r["rotulos_lidos"] = lidos
+    return r
+
+
+PADRAO_PERIODO = re.compile(r"(\d{4})(?:\.0)?(?:\s*([TtQq])(\d)|-(\d{1,2})(?:-\d{1,2})?)?")
+
+
+def _nome_codigo(texto, usados):
+    """«PIB a preços correntes» dá «pib_a_precos_correntes», sem repetir nomes já usados."""
+    t = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode().lower()
+    t = re.sub(r"[^a-z0-9]+", "_", t).strip("_")[:40].strip("_") or "variavel"
+    if t[0].isdigit():
+        t = f"v_{t}"
+    n, k = t, 2
+    while n in usados:
+        n, k = f"{t}_{k}", k + 1
+    usados.add(n)
+    return n
+
+
+def _talvez_transpor(df):
+    """Quadros com os períodos nas colunas e os indicadores nas linhas, como muitos quadros do INE e do BNA:
+    passam a ter os períodos nas linhas. Devolve o quadro e os rótulos originais das variáveis (None se não mudou)."""
+    cols = [str(c).strip() for c in df.columns]
+    if len(cols) < 4 or any(c.lower() in NOMES_TEMPO for c in cols):
+        return df, None
+    resto = cols[1:]
+    per = [c for c in resto if PADRAO_PERIODO.fullmatch(c)]
+    if len(per) < 3 or len(per) < 0.7 * len(resto):
+        return df, None
+    nomes = df.iloc[:, 0].astype(str).str.strip()
+    nomes = nomes[nomes != ""]
+    if nomes.empty or nomes.duplicated().any() or pd.to_numeric(nomes.str.replace(",", ".", regex=False), errors="coerce").notna().mean() > 0.5:
+        return df, None
+
+    def rotulo(c):
+        m = PADRAO_PERIODO.fullmatch(c)
+        a, tri, mes = m.group(1), m.group(3), m.group(4)
+        if tri:
+            return f"{a}T{tri}"
+        if mes:
+            return f"{a}-{int(mes):02d}"
+        return a
+
+    rots = [rotulo(c) for c in per]
+    freq = _frequencia(rots)
+    if not freq or len(set(rots)) != len(rots):
+        return df, None
+    corpo = df[df.iloc[:, 0].astype(str).str.strip() != ""]
+    nome_t = {"anual": "ano", "trimestral": "trimestre", "mensal": "mes"}[freq]
+    usados, lidos, dados = {nome_t}, {}, {}
+    for _, linha in corpo.iterrows():
+        original = str(linha.iloc[0]).strip()
+        cod = _nome_codigo(original, usados)
+        lidos[cod] = original
+        dados[cod] = [linha.iloc[cols.index(c)] for c in per]
+    out = pd.DataFrame({nome_t: rots, **dados})
+    ordem = sorted(range(len(rots)), key=lambda i: _ordem_periodo(rots[i]))
+    return out.iloc[ordem].reset_index(drop=True), lidos
+
+
+def _periodo_valido(df, meta, s):
+    """Primeiro e último período com valor de uma coluna, nas séries temporais e nos painéis."""
+    ok = s.notna().values
+    if not ok.any():
+        return None
+    t = meta.get("tempo") or (meta.get("painel") or {}).get("tempo")
+    if not t or t not in df.columns:
+        return None
+    rot = [_rotulo(v) for v in df.loc[ok, t].tolist()]
+    chaves = [_ordem_periodo(r) for r in rot]
+    if all(k[0] != 9999 for k in chaves):
+        return [rot[chaves.index(min(chaves))], rot[chaves.index(max(chaves))]]
+    return [rot[0], rot[-1]]
 
 
 def resumo(nome):
@@ -450,6 +527,9 @@ def resumo(nome):
             if len(vals) > 72:
                 vals = vals[np.linspace(0, len(vals) - 1, 72).round().astype(int)]
             info["spark"] = [None if math.isnan(v) else float(f"{v:.6g}") for v in vals]
+            per = _periodo_valido(df, meta, s)
+            if per:
+                info["periodo"] = per
         if tipo == "texto":
             info["categorias"] = int(s.dropna().nunique())
             if c == meta.get("id") and not meta.get("painel"):
@@ -6087,6 +6167,166 @@ def combinar(nome, base, parte, variaveis=None, agregacao="media", fonte=None, u
             "notas": notas}
 
 
+# ======================================================================= 0.11
+# Folha de trabalho: variáveis escritas à mão, variáveis retiradas, valores de uma variável e livros Excel antigos.
+
+def editar_folha(nome, base, retirar=None, escrever=None):
+    """Cria «nome» a partir de «base»: sem as variáveis criadas (que se recriam pelas operações registadas na
+    página), sem as variáveis de «retirar» e com a variável de «escrever», {"variavel", "rotulos", "valores"},
+    escrita período a período (ou unidade a unidade). Períodos novos no fim ou no início alargam a folha."""
+    df, meta = _conjunto(base)
+    deriv = set((meta.get("derivadas") or {}).keys())
+    tempo, ident, pn = meta.get("tempo"), meta.get("id"), meta.get("painel")
+    protegidas = {c for c in (tempo, ident, (pn or {}).get("id"), (pn or {}).get("tempo")) if c}
+    out = df[[c for c in df.columns if c not in deriv]].copy()
+    retiradas = []
+    for v in retirar or []:
+        if v in protegidas:
+            raise ErroMotor(f"«{v}» identifica as linhas da folha e não pode ser retirada.")
+        if v in out.columns:
+            out = out.drop(columns=v)
+            retiradas.append(v)
+    if not escrever and not [c for c in out.columns if c not in protegidas and pd.api.types.is_numeric_dtype(out[c])]:
+        raise ErroMotor("A folha ficaria sem variáveis numéricas. Acrescente outra variável antes de retirar esta.")
+    escrita = None
+    if escrever:
+        v = str(escrever.get("variavel") or "").strip()
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,59}", v):
+            raise ErroMotor("O nome da variável começa por uma letra e tem só letras sem acentos, algarismos e _ (por exemplo, inflacao_luanda).")
+        if v in protegidas or v in deriv:
+            raise ErroMotor(f"Já existe na folha uma variável chamada «{v}» que não pode ser substituída.")
+        if pn:
+            raise ErroMotor("Num painel, escreva os dados numa folha de cálculo e importe o ficheiro.")
+        rots = [str(r).strip() for r in (escrever.get("rotulos") or [])]
+        vals = list(escrever.get("valores") or [])
+        if not rots or len(rots) != len(vals) or len(set(rots)) != len(rots):
+            raise ErroMotor("Os valores não correspondem aos períodos da folha.")
+        chave = tempo or ident
+        if chave:
+            out[chave] = [_rotulo(x) for x in out[chave].tolist()]
+            atuais = set(out[chave].tolist())
+            novos = [r for r in rots if r not in atuais]
+            if novos:
+                if tempo:
+                    freq = _frequencia(out[chave].tolist())
+                    if not freq or _frequencia(novos) != freq:
+                        raise ErroMotor("Os períodos novos têm de ter a mesma frequência da folha (por exemplo, 2026, 2026T1 ou 2026-01).")
+                out = pd.concat([out, pd.DataFrame({chave: novos})], ignore_index=True)
+                if tempo:
+                    ordem = sorted(range(len(out)), key=lambda i: _ordem_periodo(out[chave].iloc[i]))
+                    out = out.iloc[ordem].reset_index(drop=True)
+            posicao = {r: i for i, r in enumerate(out[chave].tolist())}
+        else:
+            if len(rots) != len(out):
+                raise ErroMotor("Escreva um valor (ou deixe vazio) para cada linha da folha.")
+            posicao = {r: i for i, r in enumerate(rots)}
+        if v in out.columns and pd.api.types.is_numeric_dtype(out[v]):
+            coluna = out[v].astype(float).values.copy()
+        else:
+            coluna = np.full(len(out), np.nan)
+        for r, x in zip(rots, vals):
+            if x is None or (isinstance(x, str) and not x.strip()):
+                coluna[posicao[r]] = np.nan
+                continue
+            try:
+                coluna[posicao[r]] = float(str(x).replace(",", ".")) if isinstance(x, str) else float(x)
+            except ValueError as e:
+                raise ErroMotor(f"O valor «{x}» de {r} não é um número.") from e
+        if not np.isfinite(coluna).any():
+            raise ErroMotor("Escreva pelo menos um valor.")
+        out[v] = coluna
+        escrita = v
+    buf = io.StringIO()
+    out.to_csv(buf, index=False, float_format="%.10g")
+    texto = buf.getvalue()
+    r = carregar_csv(nome, texto, fonte=meta.get("fonte"), ficheiro=f"{nome}.csv")
+    return {"resumo": r, "texto": texto, "retiradas": retiradas, "escrita": escrita}
+
+
+def retirar_variaveis(nome, variaveis):
+    """Retira da folha variáveis criadas (repete-se, como operação registada, sempre que a folha volta a carregar)."""
+    df, meta = _conjunto(nome)
+    deriv = meta.get("derivadas") or {}
+    fora = [v for v in variaveis or [] if v in df.columns and v in deriv]
+    if fora:
+        df.drop(columns=fora, inplace=True)
+        for v in fora:
+            deriv.pop(v, None)
+    return resumo(nome)
+
+
+def dados_variavel(nome, variavel=None):
+    """Rótulos das linhas da folha (períodos ou unidades) e, se pedida, os valores de uma variável."""
+    df, meta = _conjunto(nome)
+    rot = _rotulos(df, meta)
+    out = {"rotulos": rot, "estrutura": _estrutura(meta), "frequencia": _frequencia(rot) if meta.get("tempo") else None}
+    if variavel:
+        s = _numerica(df, variavel)
+        out["valores"] = [None if not np.isfinite(x) else float(f"{x:.12g}") for x in s.values]
+        out["derivada"] = variavel in (meta.get("derivadas") or {})
+    return out
+
+
+def instalar_modulos(ficheiros):
+    """Instala módulos de Python puros enviados pela página (por exemplo, o leitor de livros .xls)."""
+    import importlib
+    import os
+    import sys
+    import tempfile
+    pasta = os.path.join(tempfile.gettempdir(), "dk_modulos")
+    for caminho, texto in (ficheiros or {}).items():
+        if not re.fullmatch(r"[A-Za-z0-9_]+(/[A-Za-z0-9_]+)*\.py", caminho):
+            raise ErroMotor("Nome de módulo inválido.")
+        destino = os.path.join(pasta, *caminho.split("/"))
+        os.makedirs(os.path.dirname(destino), exist_ok=True)
+        with open(destino, "w", encoding="utf-8") as f:
+            f.write(texto)
+    if pasta not in sys.path:
+        sys.path.insert(0, pasta)
+    importlib.invalidate_caches()
+    return {"instalados": len(ficheiros or {})}
+
+
+def ler_xls(dados):
+    """Lê um livro .xls (Excel 97-2003), em base64, e devolve as folhas com as linhas de células."""
+    import base64
+    try:
+        import xlrd
+    except ImportError as e:
+        raise ErroMotor("O leitor de livros .xls ainda não está instalado.") from e
+    try:
+        livro = xlrd.open_workbook(file_contents=base64.b64decode(dados), on_demand=True)
+    except Exception as e:  # noqa: BLE001
+        raise ErroMotor(f"Não foi possível ler o livro .xls: {e}") from e
+    folhas = []
+    for i in range(livro.nsheets):
+        sh = livro.sheet_by_index(i)
+        linhas = []
+        for r in range(sh.nrows):
+            lin = []
+            for c in range(sh.ncols):
+                cel = sh.cell(r, c)
+                t, v = cel.ctype, cel.value
+                if t == xlrd.XL_CELL_NUMBER:
+                    lin.append(float(v))
+                elif t == xlrd.XL_CELL_TEXT:
+                    lin.append(v.strip() or None)
+                elif t == xlrd.XL_CELL_DATE:
+                    try:
+                        a, m, d, hh, mm, ss = xlrd.xldate_as_tuple(v, livro.datemode)
+                        lin.append(f"{a:04d}-{m:02d}-{d:02d}" if (hh, mm, ss) == (0, 0, 0) else f"{a:04d}-{m:02d}-{d:02d} {hh:02d}:{mm:02d}")
+                    except Exception:  # noqa: BLE001
+                        lin.append(float(v))
+                elif t == xlrd.XL_CELL_BOOLEAN:
+                    lin.append("VERDADEIRO" if v else "FALSO")
+                else:
+                    lin.append(None)
+            linhas.append(lin)
+        folhas.append({"nome": sh.name, "linhas": linhas})
+        livro.unload_sheet(i)
+    return {"folhas": folhas}
+
+
 # ======================================================================= 0.8
 # Dados em painel, ARDL e NARDL, quebras estruturais, ciclo e hiato do produto, componentes principais e agrupamentos.
 
@@ -8214,7 +8454,9 @@ FUNCOES = {"painel": painel, "ardl": ardl, "quebras": quebras, "ciclo": ciclo, "
            "definir_fonte": definir_fonte, "descrever": descrever, "inferencia": inferencia, "mqo": mqo,
            "raiz_unitaria": raiz_unitaria, "arima": arima, "var": var, "medias_moveis": medias_moveis,
            "alisamento": alisamento, "comparar_previsoes": comparar_previsoes, "vec": vec, "arch": arch,
-           "binario": binario, "dados_dashboard": dados_dashboard, "definir_contexto": definir_contexto}
+           "binario": binario, "dados_dashboard": dados_dashboard, "definir_contexto": definir_contexto,
+           "editar_folha": editar_folha, "retirar_variaveis": retirar_variaveis, "dados_variavel": dados_variavel,
+           "instalar_modulos": instalar_modulos, "ler_xls": ler_xls}
 
 TRADUCOES = [("ConvergenceWarning", "A optimização não convergiu totalmente: confirme os resultados com outra especificação.")]
 
