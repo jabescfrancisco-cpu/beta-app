@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beta · Data Kapital</title>
-<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. Reúne análise de dados (estatística descritiva, testes de hipóteses, componentes principais, agrupamentos e hiato do produto), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, dados em painel, logit e probit, raiz unitária, quebras estruturais, ARDL e NARDL, VAR com causalidade de Granger, VEC e ARCH/GARCH), com casos prontos sobre a economia angolana. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e manuais de apoio, e pode ser exportado em gráficos editáveis, imagens para as redes sociais, quadros para artigos científicos, apresentação e relatório com as tabelas no formato APA. Funciona sem ligação depois da primeira visita.">
+<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. Reúne análise de dados (estatística descritiva, testes de hipóteses, componentes principais, agrupamentos e hiato do produto), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, dados em painel, logit e probit, raiz unitária, quebras estruturais, ARDL e NARDL, VAR com causalidade de Granger, VEC e ARCH/GARCH), com casos prontos sobre a economia angolana. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e manuais de apoio, e pode ser exportado em gráficos editáveis, imagens para as redes sociais, quadros para artigos científicos, apresentação e relatório com as tabelas no formato APA. Cada pessoa entra com uma conta validada pela Data Kapital e pode guardar os seus projectos no perfil. Funciona sem ligação depois da primeira visita.">
 <link rel="icon" href="assets/beta-emblema.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icone-192.png">
 <link rel="manifest" href="manifest.json">
@@ -12,6 +12,82 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body data-vista="analise" data-modo="aprender">
+<div id="porta" class="porta" data-painel="a-verificar" hidden>
+  <div class="porta-in">
+    <section class="porta-marca" aria-label="Beta, da Data Kapital">
+      <div class="porta-logo"><svg class="emblema porta-emblema" viewBox="-323 -796 1120 1120" aria-hidden="true" focusable="false"><circle cx="237" cy="-236" r="560"/><path transform="translate(-6 0) scale(1,-1)" d="M-9 -127 128 368Q141 416 155.5 454.5Q170 493 193.0 536.5Q216 580 243.0 609.5Q270 639 309.0 658.5Q348 678 393 678Q440 678 477.0 653.5Q514 629 514 577Q514 520 474.5 469.0Q435 418 386 396V395Q419 392 446.5 362.5Q474 333 474 284Q474 215 421.0 136.5Q368 58 297 19Q244 -11 173 -11Q144 -11 107 6L69 -127Q55 -176 38 -205H-40Q-24 -181 -9 -127ZM233 477 119 45Q119 29 132.5 18.5Q146 8 167 8Q249 8 317.0 110.0Q385 212 385 317Q385 376 345 376Q336 376 319.5 372.0Q303 368 295 368Q282 368 273.5 374.5Q265 381 265 390Q265 414 309 414Q312 414 328.0 411.0Q344 408 352 408Q383 408 412.5 464.0Q442 520 442 566Q442 619 424.0 638.0Q406 657 375 657Q325 657 288.5 604.0Q252 551 233 477Z"/></svg><div><p class="porta-nome">Beta</p><p class="porta-sub" lang="en">We measure it!</p></div></div>
+      <p class="porta-lema">Análise de dados, previsão e econometria com dados de Angola, no seu navegador.</p>
+      <img class="porta-dk" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
+    </section>
+    <section class="porta-cartao" aria-labelledby="tPorta">
+      <h1 id="tPorta" class="oculto">Entrar no Beta</h1>
+      <div id="portaAbas" class="porta-abas" role="tablist" aria-label="Entrar ou criar conta">
+        <button type="button" role="tab" data-aba="entrar" aria-selected="true">Entrar</button>
+        <button type="button" role="tab" data-aba="registar" aria-selected="false">Criar conta</button>
+      </div>
+      <p id="portaMensagem" class="porta-mensagem" role="alert" hidden></p>
+
+      <div data-painel-porta="a-verificar"><p class="porta-texto">A verificar a sua sessão…</p></div>
+
+      <form id="fEntrar" data-painel-porta="entrar" class="porta-form" hidden>
+        <label class="rot">E-mail<input name="email" type="email" autocomplete="username" required></label>
+        <label class="rot">Palavra-passe
+          <span class="campo-senha"><input id="senhaEntrar" name="senha" type="password" autocomplete="current-password" required><button type="button" class="mini" data-ver-senha="senhaEntrar" aria-pressed="false">Mostrar</button></span></label>
+        <button type="submit" class="primario">Entrar</button>
+        <p class="porta-ligacoes"><a href="#" data-ir="recuperar">Esqueci-me da palavra-passe</a></p>
+      </form>
+
+      <form id="fRegistar" data-painel-porta="registar" class="porta-form" hidden>
+        <label class="rot">Nome<input type="text" name="nome" autocomplete="name" maxlength="120" required></label>
+        <label class="rot"><span>Instituição <span class="opcional">(opcional)</span></span><input type="text" name="instituicao" autocomplete="organization" maxlength="160"></label>
+        <label class="rot">Perfil
+          <select name="tipo" required>
+            <option value="estudante">Estudante</option><option value="investigador">Investigador</option><option value="empresa">Empresa</option>
+            <option value="banca">Banca</option><option value="instituicao_publica">Instituição pública</option><option value="outro">Outro</option>
+          </select></label>
+        <label class="rot">E-mail<input name="email" type="email" autocomplete="email" required></label>
+        <label class="rot"><span>Palavra-passe <span class="opcional">(8 caracteres ou mais, com letras e números)</span></span>
+          <span class="campo-senha"><input id="senhaRegistar" name="senha" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="mini" data-ver-senha="senhaRegistar" aria-pressed="false">Mostrar</button></span></label>
+        <label class="caixa consentimento"><input type="checkbox" name="consentimento"> Li o aviso de privacidade e aceito que a Data Kapital guarde estes dados para gerir o meu acesso ao Beta.</label>
+        <details class="aviso-privacidade"><summary>Aviso de privacidade</summary>
+          <p>A Data Kapital guarda o nome, a instituição, o perfil e o e-mail que indica no registo, a data do registo e a do último acesso, para validar e gerir o acesso ao Beta. Cada conta fica pendente até ser validada pela Data Kapital.</p>
+          <p>Os projectos só são guardados quando escolhe «Guardar no perfil» e, no Beta, só o titular da conta os pode abrir. As análises continuam a ser calculadas no seu navegador.</p>
+          <p>Os dados das contas e dos projectos ficam no Supabase, em servidores na Irlanda, fora de Angola. Pode pedir à Data Kapital o acesso, a correcção ou a eliminação dos seus dados através de <a href="https://datakapitalz.com">datakapitalz.com</a>.</p>
+        </details>
+        <button type="submit" class="primario">Criar conta</button>
+        <p class="porta-nota">Depois do registo, a conta fica a aguardar validação pela Data Kapital.</p>
+      </form>
+
+      <form id="fRecuperar" data-painel-porta="recuperar" class="porta-form" hidden>
+        <h2 class="porta-titulo">Recuperar a palavra-passe</h2>
+        <p class="porta-texto">Indique o e-mail da conta. Enviamos uma ligação para definir uma nova palavra-passe.</p>
+        <label class="rot">E-mail<input name="email" type="email" autocomplete="email" required></label>
+        <button type="submit" class="primario">Enviar ligação</button>
+        <p class="porta-ligacoes"><a href="#" data-ir="entrar">Voltar à entrada</a></p>
+      </form>
+
+      <form id="fNovaSenha" data-painel-porta="nova" class="porta-form" hidden>
+        <h2 class="porta-titulo">Nova palavra-passe</h2>
+        <label class="rot"><span>Palavra-passe <span class="opcional">(8 caracteres ou mais, com letras e números)</span></span>
+          <span class="campo-senha"><input id="senhaNova" name="senha" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="mini" data-ver-senha="senhaNova" aria-pressed="false">Mostrar</button></span></label>
+        <button type="submit" class="primario">Guardar palavra-passe</button>
+      </form>
+
+      <div data-painel-porta="pendente" class="porta-estado" hidden>
+        <h2 class="porta-titulo">A sua conta aguarda validação</h2>
+        <p class="porta-texto">Recebemos o registo de <strong data-nome></strong>. A Data Kapital valida cada conta antes do primeiro acesso; assim que a sua estiver validada, o Beta abre quando entrar.</p>
+        <div class="porta-botoes"><button id="btVerificarConta" type="button" class="primario">Verificar de novo</button><button type="button" class="secundario" data-sair>Sair</button></div>
+      </div>
+
+      <div data-painel-porta="bloqueado" class="porta-estado" hidden>
+        <h2 class="porta-titulo">O acesso desta conta está suspenso</h2>
+        <p class="porta-texto">A conta de <strong data-nome></strong> não tem acesso ao Beta. Para saber mais, contacte a Data Kapital em <a href="https://datakapitalz.com">datakapitalz.com</a>.</p>
+        <div class="porta-botoes"><button type="button" class="secundario" data-sair>Sair</button></div>
+      </div>
+    </section>
+  </div>
+  <p class="porta-rodape">Os cálculos correm no seu navegador. Os dados só saem dele quando guarda um projecto no seu perfil.</p>
+</div>
 <a class="saltar" href="#pAnalise">Saltar para a análise</a>
 <header class="topo">
   <div class="topo-in">
@@ -30,9 +106,12 @@
       <details id="menuProjecto" class="menu-topo">
         <summary class="botao-topo">Projecto</summary>
         <div class="menu-lista">
+          <button id="btGuardarPerfil" type="button" hidden>Guardar no perfil</button>
+          <button id="btMeusProjectos" type="button" hidden>Os meus projectos</button>
           <button id="btGuardarProjecto" type="button" disabled>Guardar projecto</button>
           <label class="carregar">Abrir projecto<input id="inProjecto" type="file" accept=".json,application/json"></label>
           <p>Um projecto reúne num ficheiro os seus dados, as variáveis criadas, o registo das análises e o relatório, para continuar mais tarde, neste ou noutro computador.</p>
+          <p id="notaProjectoPerfil" hidden>No perfil, os projectos ficam disponíveis em qualquer computador onde entre com a sua conta.</p>
         </div>
       </details>
       <button id="btRelatorioTopo" type="button" class="botao-topo">Extrair Relatório</button>
@@ -44,6 +123,16 @@
       <button id="btTema" type="button" class="tema" aria-label="Mudar o tema">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>
       </button>
+      <details id="menuConta" class="menu-topo menu-conta" hidden>
+        <summary id="contaResumo" class="botao-topo conta-resumo" aria-label="Conta"><span id="contaIniciais" class="conta-iniciais" aria-hidden="true"></span><span id="contaNomeCurto" class="conta-nome-curto"></span><span class="conta-pendentes" data-pendentes hidden></span></summary>
+        <div class="menu-lista">
+          <div class="conta-ficha"><p id="contaNome" class="conta-nome"></p><p id="contaEmail" class="conta-email"></p><p id="contaPapel" class="conta-papel"></p></div>
+          <button id="btContaDados" type="button">Os meus dados</button>
+          <button id="btContaProjectos" type="button">Os meus projectos</button>
+          <button id="btAdminContas" type="button" hidden>Validação das contas <span class="conta-pendentes" data-pendentes hidden></span></button>
+          <button id="btSair" type="button">Sair</button>
+        </div>
+      </details>
     </div>
   </div>
 </header>
@@ -177,7 +266,7 @@
 <footer class="rodape">
   <img class="logo-rodape logo-claro" src="assets/dk-logo-claro.png" alt="Data Kapital" width="330" height="158">
   <img class="logo-rodape logo-escuro" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
-  <p>Beta, versão 0.9.0 (pré-visualização). Os cálculos correm neste navegador e os dados não saem dele. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
+  <p>Beta, versão 0.10.0 (pré-visualização). Os cálculos correm neste navegador; os dados só saem dele quando guarda um projecto no seu perfil. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
   <p class="assinatura"><em>We measure it!</em></p>
 </footer>
 <script type="module" src="js/app.js"></script>
@@ -215,6 +304,49 @@
   <div class="gaveta-topo"><h2 id="tFolha">Que folha quer analisar?</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
   <p class="ajuda">O livro <strong id="folhaLivro"></strong> tem várias folhas com tabelas.</p>
   <ul id="listaFolhas" class="cat-itens lista-folhas"></ul>
+</dialog>
+
+<dialog id="dlgProjectos" class="dialogo dlg-projectos" aria-labelledby="tProjectos">
+  <div class="gaveta-topo"><h2 id="tProjectos">Os meus projectos</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <form id="fGuardarPerfil" class="guardar-perfil">
+    <label class="rot">Nome do projecto<input type="text" name="titulo" maxlength="160" required></label>
+    <div class="linha-accoes"><button id="btGuardarPerfilAgora" type="submit" class="primario">Guardar no perfil</button><button id="btGuardarComoNovo" type="button" class="secundario" hidden>Guardar como novo</button></div>
+    <p id="guardarPerfilInfo" class="ajuda" aria-live="polite"></p>
+  </form>
+  <div id="listaProjectos" class="lista-projectos" aria-live="polite"></div>
+</dialog>
+
+<dialog id="dlgDados" class="dialogo dlg-dados" aria-labelledby="tDados">
+  <div class="gaveta-topo"><h2 id="tDados">Os meus dados</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <p id="dadosTexto" class="ajuda"></p>
+  <form id="fDados">
+    <label class="rot">Nome<input type="text" name="nome" autocomplete="name" maxlength="120" required></label>
+    <label class="rot"><span>Instituição <span class="opcional">(opcional)</span></span><input type="text" name="instituicao" autocomplete="organization" maxlength="160"></label>
+    <label class="rot">Perfil
+      <select name="tipo" required>
+        <option value="estudante">Estudante</option><option value="investigador">Investigador</option><option value="empresa">Empresa</option>
+        <option value="banca">Banca</option><option value="instituicao_publica">Instituição pública</option><option value="outro">Outro</option>
+      </select></label>
+    <div class="linha-accoes"><button type="submit" class="primario">Guardar os dados</button></div>
+    <p id="dadosInfo" class="ajuda" aria-live="polite"></p>
+  </form>
+</dialog>
+
+<dialog id="dlgAdmin" class="dialogo dlg-admin" aria-labelledby="tAdmin">
+  <div class="gaveta-topo"><h2 id="tAdmin">Validação das contas</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <p class="ajuda">As contas novas ficam pendentes até as validar. Uma conta bloqueada deixa de entrar no Beta e de abrir os seus projectos.</p>
+  <div class="admin-barra">
+    <div id="adminFiltros" class="admin-filtros" role="group" aria-label="Filtrar contas">
+      <button type="button" data-filtro="pendente" aria-pressed="true">Pendentes <span class="cont"></span></button>
+      <button type="button" data-filtro="aprovado" aria-pressed="false">Validadas <span class="cont"></span></button>
+      <button type="button" data-filtro="bloqueado" aria-pressed="false">Bloqueadas <span class="cont"></span></button>
+      <button type="button" data-filtro="todas" aria-pressed="false">Todas <span class="cont"></span></button>
+    </div>
+    <label class="oculto" for="adminPesquisa">Pesquisar contas</label>
+    <input id="adminPesquisa" type="search" placeholder="Nome, e-mail ou instituição">
+    <button id="btActualizarContas" type="button" class="mini">Actualizar</button>
+  </div>
+  <div id="adminLista" class="admin-lista" aria-live="polite"></div>
 </dialog>
 
 <dialog id="dlgImagem" class="dialogo dlg-imagem" aria-labelledby="tImagem">

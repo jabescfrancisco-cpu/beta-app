@@ -1,8 +1,26 @@
 # Beta · Data Kapital — site para o GitHub Pages
 
-Esta pasta é o site do Beta 0.9.0: a página (`index.html`), os estilos, o código, os dados de Angola, os
-manuais de apoio e o motor de cálculo. Os cálculos correm no navegador de quem visita; os dados não saem
-dele. Na primeira visita, o ambiente de cálculo em Python vem da CDN oficial do Pyodide.
+Esta pasta é o site do Beta 0.10.0: a página (`index.html`), os estilos, o código, os dados de Angola, os
+manuais de apoio e o motor de cálculo. Os cálculos correm no navegador de quem visita; os dados só saem dele
+quando a pessoa guarda um projecto no seu perfil. Na primeira visita, o ambiente de cálculo em Python vem da CDN
+oficial do Pyodide.
+
+## Contas
+
+Neste site, o Beta pede uma conta: entrada com e-mail e palavra-passe, registo e recuperação da palavra-passe.
+Cada conta nova fica pendente até um administrador a validar no menu da conta, em «Validação das contas». Com a
+conta validada, a pessoa guarda projectos no perfil e volta a abri-los noutro computador.
+
+As contas e os projectos ficam no Supabase. A pasta `supabase/` tem as regras da base de dados (`contas.sql`,
+que corre uma vez no editor SQL do projecto) e os testes dessas regras (`testes.sql`, que desfaz tudo no fim).
+Nestes ficheiros, o e-mail do primeiro administrador está substituído por um exemplo: troque-o antes de os correr
+num projecto novo.
+O endereço do projecto e a chave publicável estão em `js/config.js`, no campo `supabase`; a chave publicável
+pode estar no código, porque a protecção está nas regras. A chave secreta nunca vai para este repositório.
+
+O envio de e-mails do Supabase, sem um servidor de e-mail próprio, só chega aos membros da equipa do projecto.
+Para que a recuperação da palavra-passe funcione para todos, configure um servidor SMTP próprio em
+*Authentication → SMTP Settings*.
 
 ## Sem ligação
 
