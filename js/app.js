@@ -17,7 +17,7 @@ const S = {
   catalogo: [], conjunto: null, entrada: null, csv: null, resumo: null, resumoIA: null,
   metodo: 'explorar', sel: {}, amostra: { inicio: '', fim: '' }, resultado: null, mostrado: null, historico: [],
   modo: 'aprender', detalhe: false, conversa: [], controlador: null, aPedir: false,
-  motorPronto: false, motorFalhou: false, downloads: undefined, carregados: 0, combinados: 0, convertidos: 0, juntar: null, juntarId: null, marcar: null, estudos: [], filtro: '',
+  motorPronto: false, motorFalhou: false, downloads: undefined, carregados: 0, combinados: 0, convertidos: 0, folhas: 0, partes: {}, marcar: null, estudos: [], filtro: '',
   operacoes: {}, restaurar: null,
   rel: { titulo: '', autor: '', instituicao: '', objectivo: '', figuras: true, detalhe: false, estudos: true, fora: new Set(), aGerar: false, feito: null },
 };
@@ -390,7 +390,13 @@ async function alterar(fn, args) {
   const ops = S.operacoes[id] || (S.operacoes[id] = []);
   const op = { fn, args };
   const chave = JSON.stringify(op);
-  if (!ops.some((o) => JSON.stringify(o) === chave)) ops.push(op);
+  const cria = r && (r.criada ? [r.criada] : Array.isArray(r.criadas) ? r.criadas : null);
+  if (!ops.some((o) => JSON.stringify({ fn: o.fn, args: o.args }) === chave)) ops.push(cria && cria.length ? { ...op, cria } : op);
+  // Uma variável criada de novo deixa de estar entre as retiradas da folha.
+  if (cria && cria.length) {
+    for (const o of ops) if (o.fn === 'retirar_variaveis') o.args.variaveis = (o.args.variaveis || []).filter((v) => !cria.includes(v));
+    S.operacoes[id] = ops.filter((o) => o.fn !== 'retirar_variaveis' || o.args.variaveis.length);
+  }
   return r;
 }
 
@@ -403,7 +409,8 @@ async function carregarCatalogo() {
 // Só as classes principais e, por baixo, a lista dos conjuntos. A pesquisa procura no nome do conjunto, na fonte e no
 // nome de cada variável, e mostra as variáveis encontradas, que se abrem já marcadas para a análise.
 const MEUS_DADOS = 'Os meus dados';
-const CAT = { modo: 'abrir', classe: 'todas', consulta: '' };
+const CAT = { classe: 'todas', consulta: '', abertos: new Set(), fechados: new Set(), todas: new Set(), pergunta: null };
+const GRUPO_FOLHAS = 'Folhas de trabalho';
 const CLASSE_CASOS = 'Casos prontos';
 // Perguntas da economia angolana prontas a correr com os dados do Beta: cada caso escolhe o conjunto, junta dados de outro
 // conjunto quando é preciso, cria as variáveis e corre o método, com uma introdução à pergunta por cima do resultado.
@@ -456,12 +463,11 @@ function itemCaso(c, termos) {
 }
 
 function pesquisarCasos(consulta) {
-  if (CAT.modo !== 'abrir') return [];
   const termos = termosDe(consulta);
   if (!termos.length) return CASOS;
   return CASOS.filter((c) => { const t = semAcentos(`${c.titulo} ${c.pergunta} ${c.texto} ${METODOS[c.metodo].nome}`); return termos.every((x) => temTermo(t, x)); });
 }
-const classeDe = (e) => (['Conjuntos combinados', 'Ficheiros carregados', 'Conjuntos convertidos'].includes(e.grupo) ? MEUS_DADOS : e.grupo || 'Outros');
+const classeDe = (e) => ([GRUPO_FOLHAS, 'Conjuntos combinados', 'Ficheiros carregados', 'Conjuntos convertidos'].includes(e.grupo) ? MEUS_DADOS : e.grupo || 'Outros');
 const termosDe = (t) => semAcentos(t).split(/[^a-z0-9]+/).filter(Boolean);
 // Um termo corresponde se aparecer no texto, também sem o plural (juros, taxas, reservas).
 const temTermo = (texto, t) => texto.includes(t) || (t.length > 3 && t.endsWith('s') && texto.includes(t.slice(0, -1)));
@@ -480,13 +486,13 @@ function nVariaveis(e) {
 
 function pesquisarCatalogo(consulta) {
   const termos = termosDe(consulta);
-  const lista = S.catalogo.filter((e) => !(CAT.modo === 'juntar' && e.id === S.conjunto));
+  const lista = S.catalogo;
   if (!termos.length) return lista.map((e) => ({ e, vars: [], pontos: 0 }));
   const todos = (texto) => { const t = semAcentos(texto); return termos.every((x) => temTermo(t, x)); };
   const achados = [];
   for (const e of lista) {
     const apelidos = `${e.titulo} ${classeDe(e)} ${e.fonte || ''} ${/Banco Nacional de Angola/.test(e.fonte || '') ? 'BNA' : ''}`;
-    const vs = Object.entries(e.variaveis || {});
+    const vs = variaveisDoConjunto(e).map((v) => [v.nome, v.rotulo]);
     if (!todos(`${apelidos} ${vs.map(([n, r]) => `${n} ${r}`).join(' ')}`)) continue;
     const vars = vs.filter(([n, r]) => !NOMES_TEMPO.includes(n.toLowerCase()) && todos(`${n} ${r}`)).map(([nome, rotulo]) => ({ nome, rotulo }));
     const pontos = (todos(e.titulo) ? 100 : 0) + (todos(apelidos) ? 30 : 0) + Math.min(vars.length, 20);
@@ -517,31 +523,150 @@ function realcar(texto, termos) {
   return aberto ? `${html}</mark>` : html;
 }
 
+const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const fmtPeriodo = (r) => { const m = /^(\d{4})-(\d{1,2})$/.exec(String(r || '')); return m ? `${MESES_CURTOS[Number(m[2]) - 1]} ${m[1]}` : String(r || ''); };
+// Intervalo de uma série: «2002–2025», «2002T1–2026T3», «Dez 2014 – Out 2026».
+function textoIntervalo(per) {
+  if (!per || !per[0]) return '';
+  const [a, b] = per.map(fmtPeriodo);
+  if (a === b) return a;
+  return a.includes(' ') || b.includes(' ') ? `${a} – ${b}` : `${a}–${b}`;
+}
+
+// Colunas e período com valores de cada variável de um conjunto do utilizador (ficheiro, folha), lidos do texto.
+function periodosDoTexto(e) {
+  if (e._periodos) return e._periodos;
+  const linhas = String(e.texto || '').replace(/\r/g, '').split('\n').filter((l) => l.trim());
+  const out = { colunas: [], periodos: {}, estrutura: 'seccional' };
+  if (!linhas.length) return out;
+  const sep = [';', '\t', ',', '|'].reduce((a, b) => (linhas[0].split(b).length > linhas[0].split(a).length ? b : a), ',');
+  const partir = (l) => {
+    const cel = []; let atual = '', aspas = false;
+    for (let i = 0; i < l.length; i += 1) {
+      const ch = l[i];
+      if (ch === '"') { if (aspas && l[i + 1] === '"') { atual += '"'; i += 1; } else aspas = !aspas; } else if (ch === sep && !aspas) { cel.push(atual.trim()); atual = ''; } else atual += ch;
+    }
+    cel.push(atual.trim());
+    return cel;
+  };
+  const cab = partir(linhas[0]);
+  const corpo = linhas.slice(1, 5001).map(partir);
+  const perRe = /^\d{4}(\.0)?(\s*[TtQq]\d|-\d{1,2})?$/;
+  let j = cab.findIndex((c) => NOMES_TEMPO.includes(c.toLowerCase()));
+  if (j < 0) j = [0, 1].find((k) => k < cab.length && corpo.length && corpo.slice(0, 24).every((l) => perRe.test(l[k] || '')));
+  out.colunas = cab;
+  if (j === undefined || j < 0) { e._periodos = out; return out; }
+  const tempos = corpo.map((l) => String(l[j] || '').replace(/\.0$/, ''));
+  out.estrutura = new Set(tempos.filter(Boolean)).size === tempos.filter(Boolean).length ? 'temporal' : 'painel';
+  out.tempo = cab[j];
+  const chave = (r) => { const m = /^(\d{4})(?:\s*[TtQq](\d)|-(\d{1,2}))?$/.exec(r); return m ? Number(m[1]) * 100 + Number(m[2] || m[3] || 0) : null; };
+  cab.forEach((nome, k) => {
+    if (k === j) return;
+    const com = tempos.filter((t, i) => chave(t) !== null && !['', '-', '..', '…'].includes(String(corpo[i][k] ?? '').trim()));
+    if (!com.length) return;
+    const ord = com.slice().sort((x, y) => chave(x) - chave(y));
+    out.periodos[nome] = [ord[0], ord[ord.length - 1]];
+  });
+  e._periodos = out;
+  return out;
+}
+
+// Variáveis de um conjunto do catálogo ou do utilizador: nome, rótulo e período com valores.
+function variaveisDoConjunto(e) {
+  const fora = (n) => NOMES_TEMPO.includes(String(n).toLowerCase()) || /^(provincia|municipio|regiao|unidade|pais)$/i.test(n);
+  if (e.texto && !e.periodos) {
+    const p = periodosDoTexto(e);
+    return p.colunas.filter((n) => n !== p.tempo && !fora(n) && (p.periodos[n] || p.estrutura === 'seccional'))
+      .map((nome) => ({ nome, rotulo: (e.variaveis || {})[nome] || nome, periodo: p.periodos[nome] || null }));
+  }
+  return Object.entries(e.variaveis || {}).filter(([n]) => !fora(n))
+    .map(([nome, rotulo]) => ({ nome, rotulo, periodo: (e.periodos || {})[nome] || null }));
+}
+
+function estruturaDe(e) {
+  if (e.estrutura) return e.estrutura;
+  if (e.texto) return periodosDoTexto(e).estrutura;
+  return e.frequencia ? 'temporal' : 'seccional';
+}
+
+// A variável «v» do conjunto «id» já está na folha activa?
+function estaNaFolha(id, v) {
+  const e = S.entrada;
+  if (!e || !S.resumo) return null;
+  const existe = (n) => S.resumo.colunas.some((c) => c.nome === n && c.tipo === 'numérica');
+  if (e.id === id) return existe(v) ? v : null;
+  const achada = Object.entries(e.origens || {}).find(([col, o]) => o && o.conjunto === id && o.variavel === v && existe(col));
+  return achada ? achada[0] : null;
+}
+
+function textoPerguntaFreq(a, b, ent) {
+  const ordem = { anual: 1, trimestral: 2, mensal: 3 };
+  const per = { anual: 'ano', trimestral: 'trimestre', mensal: 'mês' };
+  if (a.estrutura === 'painel') return `A série é ${b.frequencia} e o painel é anual: entra no painel com um valor por ano.`;
+  if (ordem[b.frequencia] > ordem[a.frequencia]) return `A série é ${b.frequencia} e a folha é ${a.frequencia}: entra na folha com um valor por ${per[a.frequencia]}.`;
+  return `A série é ${b.frequencia} e a folha é ${a.frequencia}: para a juntar, a folha inteira passa a ${b.frequencia}, com um valor por ${per[b.frequencia]}.`;
+}
+
+function linhaVariavel(e, v, termos) {
+  const col = estaNaFolha(e.id, v.nome);
+  const { nome, unidade } = partirRotulo(v.rotulo);
+  const est = estruturaDe(e);
+  const per = v.periodo ? textoIntervalo(v.periodo) + (est === 'painel' ? ', painel' : '')
+    : est === 'seccional' ? `corte transversal${e.unidade && e.unidade.plural ? `, ${e.unidade.plural}` : ''}` : '';
+  const chave = `${e.id}|${v.nome}`;
+  const q = CAT.pergunta && CAT.pergunta.chave === chave ? CAT.pergunta : null;
+  return `<li class="cat-v${col ? ' na-folha' : ''}">
+    <div class="cat-v-texto"><span class="cat-v-nome">${realcar(nome || v.nome, termos)}</span>
+      ${per ? `<span class="cat-v-per">${esc(per)}</span>` : ''}
+      <span class="cat-v-cod">${esc([v.nome, unidade].filter(Boolean).join(' · '))}</span></div>
+    ${col ? '<span class="cat-v-ok">Na folha</span>'
+      : `<button type="button" class="cat-var" data-conjunto="${esc(e.id)}" data-variavel="${esc(v.nome)}" aria-label="Acrescentar «${esc(nome || v.nome)}» à folha"${q ? ' aria-expanded="true"' : ''}>Acrescentar</button>`}
+    ${q ? `<div class="cat-v-pergunta" role="group" aria-label="Frequências diferentes">
+      <p>${esc(q.texto)}</p>
+      <label class="rot">Valor de cada período<select data-agreg>
+        <option value="media"${q.agreg === 'media' ? ' selected' : ''}>a média (taxas, índices, preços)</option>
+        <option value="fim"${q.agreg === 'fim' ? ' selected' : ''}>o valor do fim (saldos: moeda, reservas)</option>
+        <option value="soma"${q.agreg === 'soma' ? ' selected' : ''}>a soma (fluxos: exportações)</option>
+      </select></label>
+      <div class="linha-accoes"><button type="button" class="mini primario" data-agreg-ok="${esc(chave)}">Acrescentar</button><button type="button" class="ligacao" data-agreg-nao>Cancelar</button></div>
+    </div>` : ''}
+  </li>`;
+}
+
 function itemCatalogo({ e, vars }, termos) {
   const freq = e.frequencia ? e.frequencia[0].toUpperCase() + e.frequencia.slice(1) : '';
-  const n = nVariaveis(e);
+  const todas = variaveisDoConjunto(e);
+  const n = todas.length || nVariaveis(e);
   const meta = [fonteCurta(e), freq, n ? `${fmtInt(n)} ${n === 1 ? 'variável' : 'variáveis'}` : '', e.ultimo ? `último dado: ${e.ultimo}` : ''].filter(Boolean);
-  const actual = e.id === S.conjunto && CAT.modo === 'abrir';
-  const mostrar = vars.slice(0, 6);
-  return `<li class="cat-item${actual ? ' actual' : ''}">
-    <button type="button" class="cat-abrir" data-conjunto="${esc(e.id)}">
-      <span class="cat-titulo">${realcar(e.titulo, termos)}${actual ? ' <span class="cat-uso">em uso</span>' : ''}</span>
+  const actual = e.id === S.conjunto;
+  const aberto = CAT.abertos.has(e.id) || (termos.length > 0 && vars.length > 0 && !CAT.fechados.has(e.id));
+  let corpo = '';
+  if (aberto) {
+    const soEncontradas = termos.length > 0 && vars.length > 0 && !CAT.todas.has(e.id);
+    const lista = soEncontradas ? todas.filter((v) => vars.some((x) => x.nome === v.nome)) : todas;
+    corpo = `<div class="cat-detalhe">
+      <ul class="cat-vlista">${lista.map((v) => linhaVariavel(e, v, termos)).join('') || '<li class="cat-vazio">Este conjunto não tem variáveis numéricas.</li>'}</ul>
+      ${soEncontradas && lista.length < todas.length ? `<button type="button" class="ligacao cat-todas" data-todas="${esc(e.id)}">Mostrar as ${fmtInt(todas.length)} variáveis</button>` : ''}
+      ${actual ? '<p class="cat-detalhe-accoes"><span>É o conjunto aberto na folha.</span></p>'
+        : `<p class="cat-detalhe-accoes"><button type="button" class="ligacao" data-abrir-conjunto="${esc(e.id)}">Abrir só este conjunto</button>
+        <span>a folha passa a ter apenas as variáveis deste conjunto</span></p>`}
+    </div>`;
+  }
+  return `<li class="cat-item${actual ? ' actual' : ''}${aberto ? ' aberto' : ''}">
+    <button type="button" class="cat-abrir" data-conjunto="${esc(e.id)}" aria-expanded="${aberto}">
+      <span class="cat-titulo">${realcar(e.titulo, termos)}${actual ? ' <span class="cat-uso">na folha</span>' : ''}</span>
       <span class="cat-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join(' ')}</span>
-    </button>
-    ${mostrar.length ? `<div class="cat-vars"><span class="cat-vars-rot">${vars.length === 1 ? 'Variável encontrada' : 'Variáveis encontradas'}</span>
-      ${mostrar.map((v) => `<button type="button" class="cat-var" data-conjunto="${esc(e.id)}" data-variavel="${esc(v.nome)}"
-        title="Abrir o conjunto com esta variável marcada">${realcar(v.rotulo || v.nome, termos)}</button>`).join('')}
-      ${vars.length > mostrar.length ? `<span class="cat-mais">e mais ${fmtInt(vars.length - mostrar.length)}</span>` : ''}</div>` : ''}
+    </button>${corpo}
   </li>`;
 }
 
 function renderCatalogo() {
   const termos = termosDe(CAT.consulta);
   const achados = pesquisarCatalogo(CAT.consulta);
-  const classes = [...new Set(S.catalogo.filter((e) => !(CAT.modo === 'juntar' && e.id === S.conjunto)).map(classeDe))];
+  const classes = [...new Set(S.catalogo.map(classeDe))];
   const conta = (c) => achados.filter((a) => c === 'todas' || classeDe(a.e) === c).length;
   const casos = pesquisarCasos(CAT.consulta);
-  const comCasos = CAT.modo === 'abrir';
+  const comCasos = true;
   if (CAT.classe !== 'todas' && !classes.includes(CAT.classe) && !(comCasos && CAT.classe === CLASSE_CASOS)) CAT.classe = 'todas';
   $('#catClasses').innerHTML = [['todas', 'Todos os dados'], ...(comCasos ? [[CLASSE_CASOS, CLASSE_CASOS]] : []), ...classes.map((c) => [c, c])].map(([id, nome]) => {
     const n = id === CLASSE_CASOS ? casos.length : conta(id);
@@ -561,9 +686,9 @@ function renderCatalogo() {
   $('#catResumo').textContent = termos.length
     ? (total ? `${fmtInt(total)} ${total === 1 ? 'conjunto contém' : 'conjuntos contêm'} «${q}»`
       : casosPesquisa.length ? `Nenhum conjunto contém «${q}»; ${casosPesquisa.length === 1 ? 'um caso pronto corresponde' : `${fmtInt(casosPesquisa.length)} casos prontos correspondem`}` : '')
-    : `${fmtInt(total)} ${total === 1 ? 'conjunto' : 'conjuntos'}${CAT.classe === 'todas' ? '' : ` em ${CAT.classe}`}`;
+    : `${fmtInt(total)} ${total === 1 ? 'conjunto' : 'conjuntos'}${CAT.classe === 'todas' ? '' : ` em ${CAT.classe}`}: abra um e acrescente as variáveis à folha`;
   if (!total && !casosPesquisa.length) {
-    $('#catLista').innerHTML = `<p class="cat-vazio">Nenhum conjunto tem «${esc(q)}» no nome ou nas variáveis. Experimente outra palavra, como inflação, câmbio, crédito ou exportações, ou carregue o seu ficheiro CSV no painel de dados.</p>`;
+    $('#catLista').innerHTML = `<p class="cat-vazio">Nenhuma base tem «${esc(q)}» no nome ou nas variáveis. Experimente outra palavra, como inflação, câmbio, crédito ou exportações, ou importe o seu ficheiro.</p>`;
     return;
   }
   if (termos.length || CAT.classe !== 'todas') {
@@ -578,25 +703,60 @@ function renderCatalogo() {
   }).join('');
 }
 
-function abrirCatalogo({ modo = 'abrir', consulta = '' } = {}) {
+function abrirCatalogo({ consulta = '' } = {}) {
   if (!S.catalogo.length) return;
-  CAT.modo = modo;
-  CAT.consulta = consulta;
-  CAT.classe = 'todas';
-  $('#tCatalogo').textContent = modo === 'juntar' ? 'Juntar dados de outro conjunto' : 'Escolher dados';
-  const i = $('#inCatalogo');
-  i.value = consulta;
-  renderCatalogo();
   const d = $('#dlgCatalogo');
-  if (!d.open) d.showModal();
-  $('#catLista').scrollTop = 0;
+  const jaAberto = d.open;
+  if (!jaAberto || consulta) {
+    CAT.consulta = consulta;
+    CAT.classe = 'todas';
+    CAT.pergunta = null;
+    CAT.fechados.clear();
+    $('#inCatalogo').value = consulta;
+  }
+  renderCatalogo();
+  // Gaveta ao lado da folha, sem a tapar: as variáveis acrescentadas aparecem logo na lista do painel de dados.
+  if (!jaAberto) d.show();
+  document.body.classList.add('com-bases');
+  actualizarRodapeBases();
+  if (!jaAberto) $('#catLista').scrollTop = 0;
+  const i = $('#inCatalogo');
   i.focus();
   i.setSelectionRange(i.value.length, i.value.length);
 }
 
+function fecharCatalogo() {
+  const d = $('#dlgCatalogo');
+  if (d.open) d.close();
+}
+
+function actualizarRodapeBases() {
+  const r = S.resumo;
+  const n = r ? r.colunas.filter((c) => c.tipo === 'numérica').length : 0;
+  const ultima = S.ultimaAcrescentada ? `${esc(S.ultimaAcrescentada)} está na folha. ` : '';
+  S.ultimaAcrescentada = null;
+  $('#catFolha').innerHTML = r && S.entrada ? `${ultima}<strong>${esc(S.entrada.titulo)}</strong>: ${n === 1 ? '1 variável' : `${fmtInt(n)} variáveis`}` : '';
+}
+
+// Re-desenha a lista das bases e devolve o foco ao mesmo controlo (o re-desenho substitui os elementos).
+function redesenharBases(alvo) {
+  const lista = $('#catLista');
+  const topo = lista.scrollTop;
+  renderCatalogo();
+  lista.scrollTop = topo;
+  actualizarRodapeBases();
+  if (alvo) {
+    const el = $(alvo, lista);
+    if (el) {
+      el.focus({ preventScroll: true });
+      const caixa = el.closest('.cat-v') || el;
+      caixa.scrollIntoView({ block: 'nearest' });
+    }
+  }
+}
+
 function escolherDoCatalogo(id, variavel) {
-  $('#dlgCatalogo').close();
-  if (CAT.modo === 'juntar') { abrirJuntar(id); return; }
+  fecharCatalogo();
   if (id === S.conjunto) { if (variavel) destacarVariavel(variavel); return; }
   S.marcar = variavel || null;
   abrirConjunto(id);
@@ -655,6 +815,8 @@ function resumoLocal(texto, ent) {
       const m = validos.reduce((a, b) => a + b, 0) / validos.length;
       Object.assign(info, { media: m, min: Math.min(...validos), max: Math.max(...validos),
         dp: Math.sqrt(validos.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, validos.length - 1)) });
+      // O período de cada variável vem do catálogo enquanto o motor não está pronto.
+      if (ent && ent.periodos && ent.periodos[c]) info.periodo = ent.periodos[c];
     }
     return info;
   });
@@ -824,10 +986,17 @@ async function escolherConjunto(id) {
   await carregarNoMotor(id, { texto, fonte: ent.fonte, ficheiro: S.entrada.ficheiroBase });
 }
 
-async function carregarNoMotor(id, { texto, fonte, ficheiro }) {
+async function carregarNoMotor(id, { texto, fonte, ficheiro }, opcoes = {}) {
+  const manter = opcoes.manter ? { sel: JSON.parse(JSON.stringify(S.sel || {})), metodo: S.metodo, amostra: { ...S.amostra } } : null;
   try {
     let resumo = await Motor.chamar('carregar_csv', { nome: id, texto, fonte, ficheiro });
     if (S.conjunto !== id) return;
+    if (resumo.rotulos_lidos) {
+      // Quadro com os períodos nas colunas: o motor pô-los nas linhas e deu nomes curtos às variáveis.
+      const ent = S.catalogo.find((x) => x.id === id);
+      for (const alvo of [ent, S.entrada]) if (alvo) alvo.variaveis = { ...resumo.rotulos_lidos, ...(alvo.variaveis || {}) };
+      if (resumo.transposto && !opcoes.manter) aviso('O quadro tinha os períodos nas colunas: o Beta passou-os para as linhas, uma variável por coluna.');
+    }
     const ops = S.operacoes[id] || [];
     let falhas = 0;
     for (const op of ops) {
@@ -843,12 +1012,17 @@ async function carregarNoMotor(id, { texto, fonte, ficheiro }) {
     S.restaurar = null;
     await aplicarResumo(resumo);
     sugestoesPadrao();
-    if (rest) restaurarSelecao(rest); else aplicarMarcacao();
+    if (manter) manterSelecao(manter, opcoes.marcar || [], opcoes.retiradas || []);
+    else if (rest) restaurarSelecao(rest); else aplicarMarcacao();
     renderListaVariaveis();
     renderSelecao();
     renderFormulario();
     $('#btGuardarProjecto').disabled = false;
     const anterior = rest && S.historico.find((h) => h.conjunto === id);
+    if (manter) {
+      if (falhas) aviso(`${falhas === 1 ? 'Uma variável criada antes não pôde' : `${falhas} variáveis criadas antes não puderam`} ser recriada${falhas === 1 ? '' : 's'} na folha.`);
+      return;
+    }
     if (anterior) {
       S.resultado = anterior.resultado;
       sincronizar(anterior.metodo, anterior.args);
@@ -866,6 +1040,33 @@ async function carregarNoMotor(id, { texto, fonte, ficheiro }) {
   }
 }
 
+// Nomes de variáveis referidos nas escolhas de um método.
+function variaveisDaEscolha(o) {
+  if (!o || typeof o !== 'object') return [];
+  const out = [];
+  for (const k of ['variavel', 'y', 'grupo']) if (typeof o[k] === 'string' && o[k]) out.push(o[k]);
+  for (const k of ['vars', 'variaveis', 'xs', 'categoricas', 'assimetricas']) if (Array.isArray(o[k])) out.push(...o[k].filter((x) => typeof x === 'string' && x));
+  return out;
+}
+
+// Depois de mudar a folha: as escolhas dos formulários ficam, salvo as que usam variáveis que saíram; as variáveis
+// acrescentadas ficam marcadas para a descritiva.
+function manterSelecao(m, marcar, retiradas) {
+  const cols = S.resumo.colunas;
+  const nomes = new Set(cols.map((c) => c.nome));
+  const numerica = (x) => (cols.find((c) => c.nome === x) || {}).tipo === 'numérica';
+  for (const [k, v] of Object.entries(m.sel || {})) {
+    if (v && typeof v === 'object' && variaveisDaEscolha(v).every((x) => nomes.has(x))) S.sel[k] = v;
+  }
+  if (METODOS[m.metodo]) S.metodo = m.metodo;
+  const rot = S.resumo.rotulos || [];
+  const ok = (x) => !x || rot.includes(x);
+  if (m.amostra && ok(m.amostra.inicio) && ok(m.amostra.fim)) S.amostra = m.amostra;
+  const antes = (m.sel.explorar && m.sel.explorar.vars) || [];
+  const ex = S.sel.explorar || (S.sel.explorar = { vars: [], transf: {} });
+  ex.vars = [...new Set([...antes, ...marcar])].filter((x) => numerica(x) && !retiradas.includes(x));
+}
+
 async function aplicarResumo(resumo) {
   S.resumo = resumo;
   try { S.resumoIA = await Motor.chamar('resumo_ia', { nome: S.conjunto }); } catch { S.resumoIA = null; }
@@ -879,27 +1080,48 @@ async function carregarFicheiro(ficheiro) {
     return;
   }
   const nome = ficheiro.name;
-  if (/\.xls$/i.test(nome)) {
-    aviso('Os livros .xls antigos não são lidos. Guarde o ficheiro como .xlsx ou .csv e volte a carregá-lo.', 'erro');
-    return;
-  }
-  if (/\.xls[xm]$/i.test(nome)) {
-    let tabelas;
+  if (/\.xls[xm]?$/i.test(nome)) {
+    let folhas;
     try {
-      const folhas = await lerXlsx(await ficheiro.arrayBuffer());
-      tabelas = folhas.map((f) => ({ nome: f.nome, t: tabelaDaFolha(f) })).filter((x) => x.t);
+      if (/\.xls$/i.test(nome)) {
+        // Livros antigos (Excel 97-2003): lê-os o motor, com um leitor que só se descarrega quando é preciso.
+        if (!S.motorPronto) { aviso('Os livros .xls lêem-se com o motor de cálculo: espere que fique pronto e volte a importar o ficheiro.', 'erro'); return; }
+        await prepararLeitorXls();
+        folhas = (await Motor.chamar('ler_xls', { dados: emBase64(await ficheiro.arrayBuffer()) })).folhas;
+      } else folhas = await lerXlsx(await ficheiro.arrayBuffer());
     } catch (err) { aviso(err.message || 'Não foi possível ler o livro Excel.', 'erro'); return; }
+    const tabelas = folhas.map((f) => ({ nome: f.nome, t: tabelaDaFolha(f) })).filter((x) => x.t);
     if (!tabelas.length) { aviso('Nenhuma folha do livro tem uma tabela com cabeçalho e pelo menos três linhas de dados.', 'erro'); return; }
     const escolhida = tabelas.length === 1 ? tabelas[0] : await escolherFolha(tabelas, nome);
     if (!escolhida) return;
-    const titulo = tabelas.length > 1 ? `${nome.replace(/\.xls[xm]$/i, '')}, folha «${escolhida.nome}»` : nome.replace(/\.xls[xm]$/i, '');
-    await carregarTexto(tabelaParaCsv(escolhida.t), { titulo, ficheiro: nome });
+    const base = nome.replace(/\.xls[xm]?$/i, '');
+    const titulo = tabelas.length > 1 ? `${base}, folha «${escolhida.nome}»` : base;
+    await importarTabela(tabelaParaCsv(escolhida.t), { titulo, ficheiro: nome });
     return;
   }
   const buf = await ficheiro.arrayBuffer();
   let texto = new TextDecoder('utf-8').decode(buf);
   if (texto.includes('�')) texto = new TextDecoder('windows-1252').decode(buf);
-  await carregarTexto(texto, { titulo: nome, ficheiro: nome });
+  await importarTabela(texto, { titulo: nome, ficheiro: nome });
+}
+
+function emBase64(buf) {
+  const b = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function prepararLeitorXls() {
+  if (S.leitorXls) return S.leitorXls;
+  S.leitorXls = (async () => {
+    const r = await fetch('py/xlrd.json');
+    if (!r.ok) throw new Error('Não foi possível obter o leitor de livros .xls.');
+    await Motor.chamar('instalar_modulos', { ficheiros: (await r.json()).ficheiros });
+    return true;
+  })();
+  S.leitorXls.catch(() => { S.leitorXls = null; });
+  return S.leitorXls;
 }
 
 // Um conjunto vindo do utilizador (ficheiro CSV ou Excel, ou dados colados) entra em «Os meus dados» e abre-se.
@@ -940,7 +1162,7 @@ function projectoActual() {
   return {
     formato: 'beta-projecto', versao: 1, app: CONFIG.versao, guardado: new Date().toISOString(),
     activo: S.conjunto, titulo: S.entrada ? S.entrada.titulo : '',
-    conjuntos: S.catalogo.filter((e) => e.texto),
+    conjuntos: S.catalogo.filter((e) => e.texto).map(({ _periodos, ...resto }) => resto),
     operacoes: S.operacoes, sel: S.sel, metodo: S.metodo, ultimo: S.ultimo || null, amostra: S.amostra,
     historico: S.historico,
     rel: { titulo: R.titulo, autor: R.autor, instituicao: R.instituicao, objectivo: R.objectivo, figuras: R.figuras, detalhe: R.detalhe, estudos: R.estudos, fora: [...R.fora] },
@@ -1018,7 +1240,7 @@ function renderDados() {
   $('#infoConjunto').innerHTML = `
     <h3 class="conj-titulo">${esc(e.titulo)}</h3>
     <dl class="ficha">${ficha.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
-    <p class="conj-fonte"><span>Fonte</span>${esc(r.fonte || e.fonte || 'por indicar')}</p>
+    ${htmlFontes(r.fonte || e.fonte || 'por indicar')}
     ${e.nota ? `<details class="conj-nota"><summary>Notas sobre os dados</summary><p>${esc(e.nota)}</p></details>` : ''}
     ${e.origem === 'ficheiro' ? `<form class="form-fonte" id="fFonte"><label for="inFonte">Indique a fonte dos dados</label>
       <div class="linha"><input id="inFonte" name="fonte" maxlength="300" placeholder="Instituição, publicação, quadro" value="${esc(r.fonte && !r.fonte.startsWith('Ficheiro «') ? r.fonte : '')}">
@@ -1041,7 +1263,7 @@ function renderDados() {
   }
   const rot = r.rotulos || [];
   $('#blocoDummy').hidden = !rot.length;
-  $('#btJuntar').disabled = !S.motorPronto || !!r.local;
+  if ($('#dlgCatalogo').open) redesenharBases();
   $('#btTendencia').hidden = !r.tempo && !r.local;
   $('#btSazonais').hidden = !['trimestral', 'mensal'].includes(r.frequencia);
   const opc = (sel) => rot.map((x) => `<option${x === sel ? ' selected' : ''}>${esc(x)}</option>`).join('');
@@ -1050,6 +1272,27 @@ function renderDados() {
   fd.fim.innerHTML = opc(fd.fim.value || rot[rot.length - 1]);
   $$('#pDados .precisa-motor').forEach((b) => { b.disabled = !S.motorPronto || !!r.local; });
   renderSelecao();
+}
+
+// Fonte do conjunto; numa folha com várias bases, a lista recolhe-se para a folha de variáveis ficar à vista.
+function htmlFontes(fonte) {
+  const partes = String(fonte).split(';').map((x) => x.trim()).filter(Boolean);
+  if (partes.length <= 2) return `<p class="conj-fonte"><span>Fonte</span>${esc(fonte)}</p>`;
+  return `<details class="conj-fonte conj-fontes"><summary><span>Fontes</span>${esc(partes[0])} e mais ${fmtInt(partes.length - 1)}</summary>
+    <ul>${partes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
+}
+
+// Mostra na folha as variáveis acabadas de acrescentar: a lista desliza até elas e realça-as por momentos.
+function mostrarNaFolha(nomes) {
+  const itens = $$('#listaVariaveis input').filter((i) => nomes.includes(i.value)).map((i) => i.closest('li'));
+  if (!itens.length) return;
+  itens[itens.length - 1].scrollIntoView({ block: 'nearest' });
+  for (const li of itens) {
+    li.classList.remove('acabada');
+    void li.offsetWidth;
+    li.classList.add('acabada');
+    setTimeout(() => li.classList.remove('acabada'), 2600);
+  }
 }
 
 // Lista de variáveis do painel de dados: cada série numérica pode ser marcada para a análise descritiva.
@@ -1075,11 +1318,18 @@ function renderListaVariaveis() {
       return `<li><div class="v-item fixa"><span class="v-nome">${esc(nome || c.nome)}${cod}</span><span class="etq">${esc(etq)}</span></div></li>`;
     }
     const on = marcadas.includes(c.nome);
+    const escrita = !!(((S.entrada && S.entrada.origens) || {})[c.nome] || {}).escrita;
+    const intervalo = c.periodo ? textoIntervalo(c.periodo) : '';
     const detalhe = [c.nome, unidade, c.em_falta ? `${fmtInt(c.em_falta)} em falta` : ''].filter(Boolean).join(' · ');
-    return `<li><label class="v-item${on ? ' on' : ''}"><input type="checkbox" value="${esc(c.nome)}"${on ? ' checked' : ''}>`
-      + `<span class="v-nome">${esc(nome || c.nome)}${c.derivada ? ' <span class="etq nova">criada</span>' : ''}</span>`
+    const etq = c.derivada ? ' <span class="etq nova">criada</span>' : escrita ? ' <span class="etq nova">escrita</span>' : '';
+    const titulo = nome || c.nome;
+    return `<li class="v-linha"><label class="v-item${on ? ' on' : ''}"><input type="checkbox" value="${esc(c.nome)}"${on ? ' checked' : ''}>`
+      + `<span class="v-nome">${esc(titulo)}${etq}</span>`
       + `<span class="v-spark">${sparkline(c.spark || c.valores || [])}</span>`
-      + `<span class="v-cod">${esc(detalhe)}</span></label></li>`;
+      + (intervalo ? `<span class="v-periodo">${esc(intervalo)}<span class="oculto">: período com valores</span></span>` : '')
+      + `<span class="v-cod">${esc(detalhe)}</span></label>`
+      + (r.local ? '' : `<button type="button" class="v-retirar" data-retirar="${esc(c.nome)}" aria-label="Retirar «${esc(titulo)}» da folha" title="Retirar da folha">×</button>`)
+      + '</li>';
   }).join('') || '<li class="vazio">Nenhuma variável corresponde à procura.</li>';
   renderSelecao();
 }
@@ -2698,91 +2948,18 @@ async function textoConjunto(ent) {
   return (await fetch(ent.ficheiro)).text();
 }
 
-function abrirJuntar(id) {
-  if (!S.motorPronto || !S.resumo || !S.entrada) return;
-  const dlg = $('#dlgJuntar');
-  if (dlg.open) { escolherParte(id); return; }
-  $('#jBase').innerHTML = `Conjunto activo: <strong>${esc(S.entrada.titulo)}</strong> (${esc(descreverEstrutura(S.resumo, S.entrada))}).`;
-  $('#jInfo').textContent = '';
-  $('#jVars').innerHTML = '';
-  $('#jVarsWrap').hidden = true;
-  $('#jAgregWrap').hidden = true;
-  $('#jErro').hidden = true;
-  $('#jOk').disabled = true;
-  $('#jFiltro').value = '';
-  S.juntar = null;
-  dlg.showModal();
-  escolherParte(id);
-}
-
-async function escolherParte(id) {
-  $('#jErro').hidden = true;
-  $('#jOk').disabled = true;
-  $('#jVarsWrap').hidden = true;
-  $('#jAgregWrap').hidden = true;
-  S.juntar = null;
-  S.juntarId = id || null;
-  if (!id) { $('#jInfo').textContent = ''; $('#jParte').textContent = 'Nenhum conjunto escolhido'; return; }
-  const ent = S.catalogo.find((e) => e.id === id);
-  $('#jParte').textContent = ent ? ent.titulo : id;
-  $('#jInfo').textContent = 'A ler o conjunto…';
-  try {
-    const texto = await textoConjunto(ent);
-    const nome = `parte__${id}`;
-    const r = await Motor.chamar('carregar_csv', { nome, texto, fonte: ent.fonte || null, ficheiro: `${id}.csv` });
-    if (S.juntarId !== id) return;
-    S.juntar = { id, nome, ent, resumo: r };
-    const a = S.resumo, b = r;
-    let info = `<strong>${esc(ent.titulo)}</strong>: ${esc(descreverEstrutura(b, ent))}.`;
-    const freqs = a.estrutura === 'temporal' && b.estrutura === 'temporal' && a.frequencia && b.frequencia && a.frequencia !== b.frequencia;
-    const painelSerie = a.estrutura === 'painel' && b.estrutura === 'temporal' && b.frequencia && b.frequencia !== 'anual';
-    if (freqs || painelSerie) {
-      const ordem = { anual: 1, trimestral: 2, mensal: 3 };
-      const alvo = painelSerie ? 'anual' : (ordem[a.frequencia] <= ordem[b.frequencia] ? a.frequencia : b.frequencia);
-      info += ` As frequências são diferentes: o conjunto combinado fica com frequência ${alvo}.`;
-      $('#jAgregWrap').hidden = false;
-    }
-    $('#jInfo').innerHTML = info;
-    const vars = b.colunas.filter((c) => c.tipo === 'numérica');
-    const rot = ent.variaveis || {};
-    $('#jVars').innerHTML = vars.map((c) => {
-      const { nome: n, unidade: u } = partirRotulo(rot[c.nome] || c.nome);
-      return `<label data-procura="${esc(semAcentos(`${c.nome} ${n}`.toLowerCase()))}"><input type="checkbox" value="${esc(c.nome)}">
-        <span>${esc(n)}</span><small>${esc(c.nome)}${u ? ` · ${esc(u)}` : ''}</small></label>`;
-    }).join('');
-    $('#jVarsWrap').hidden = false;
-  } catch (e) {
-    $('#jInfo').textContent = '';
-    $('#jErro').textContent = e.message;
-    $('#jErro').hidden = false;
-  }
-}
-
 // Carrega outro conjunto no motor, com um nome próprio, para o juntar ao conjunto activo.
 async function carregarParte(id) {
   const ent = S.catalogo.find((e) => e.id === id);
   if (!ent) throw new Error('O conjunto a juntar não está no catálogo.');
+  // Cada base lê-se uma vez por sessão (os conjuntos do utilizador podem mudar e voltam a ler-se).
+  const guardada = S.partes[id];
+  if (guardada && !ent.texto) return guardada;
   const texto = await textoConjunto(ent);
   const nome = `parte__${id}`;
   const resumo = await Motor.chamar('carregar_csv', { nome, texto, fonte: ent.fonte || null, ficheiro: `${id}.csv` });
-  return { id, nome, ent, resumo };
-}
-
-async function juntarConjuntos() {
-  const J = S.juntar;
-  if (!J) return;
-  const variaveis = $$('#jVars input:checked').map((i) => i.value);
-  if (!variaveis.length) return;
-  $('#jOk').disabled = true;
-  $('#jErro').hidden = true;
-  try {
-    await combinarCom(J, variaveis, $('#jAgreg').value, () => $('#dlgJuntar').close());
-    mostrarVista('analise');
-  } catch (e) {
-    $('#jErro').textContent = e.message;
-    $('#jErro').hidden = false;
-    $('#jOk').disabled = false;
-  }
+  S.partes[id] = { id, nome, ent, resumo };
+  return S.partes[id];
 }
 
 // Junta as variáveis escolhidas de J ao conjunto activo num conjunto novo, que passa a ser o activo.
@@ -2822,6 +2999,451 @@ async function combinarCom(J, variaveis, agregacao, antesDeCarregar = null) {
   } catch (e) {
     S.combinados -= 1;
     throw e;
+  }
+}
+
+// ------------------------------------------------------------------ folha de trabalho
+// A folha é o conjunto activo. Acrescentar, escrever ou retirar variáveis cria uma «Folha de trabalho» em «Os meus
+// dados» (na primeira mudança, a partir do conjunto aberto) e actualiza-a nas seguintes, sem perder as escolhas dos
+// formulários nem as variáveis criadas, que se recriam pelas operações registadas.
+const juntarFontes = (a, b) => [...new Set([...String(a || '').split(';'), ...String(b || '').split(';')].map((x) => x.trim()).filter(Boolean))].join('; ');
+
+// Número da próxima folha de trabalho, sem repetir as que vieram de um projecto aberto.
+function proximoNumeroFolha() {
+  let n = S.folhas + 1;
+  while (S.catalogo.some((e) => e.id === `folha-${n}`)) n += 1;
+  return n;
+}
+
+function origensIniciais(base) {
+  const out = {};
+  for (const c of S.resumo.colunas) if (c.tipo === 'numérica' && !c.derivada) out[c.nome] = { conjunto: base.id, variavel: c.nome };
+  return out;
+}
+
+async function mudarFolha(fazer, { acrescentar = null, escrever = null, retirar = null, ajustarOps = null } = {}) {
+  const base = S.entrada;
+  if (!base || !S.resumo) throw new Error('Abra primeiro um conjunto de dados.');
+  const eFolha = base.grupo === GRUPO_FOLHAS && S.catalogo.some((e) => e.id === base.id);
+  const numero = eFolha ? null : proximoNumeroFolha();
+  const destino = eFolha ? base.id : `folha-${numero}`;
+  const res = await fazer(destino);
+  if (!eFolha) S.folhas = numero;
+  const rotulos = { ...(base.variaveis || {}) };
+  const origens = eFolha ? { ...(base.origens || {}) } : origensIniciais(base);
+  let fonte = base.fonte || '';
+  let partes = [...(base.partes || [base.id])];
+  let nota = eFolha ? (base.nota || '') : `Folha de trabalho que começou com «${base.titulo}».`;
+  const novas = [];
+  if (acrescentar) {
+    const { ent, conjunto } = acrescentar;
+    for (const v of acrescentar.variaveis) {
+      const novo = (res.renomeadas || {})[v] || v;
+      const r0 = (ent.variaveis || {})[v] || v;
+      rotulos[novo] = novo !== v ? r0.replace(/^(.*?)(\s*\([^()]*\))?$/, (m, n, u) => `${n}, de «${ent.titulo}»${u || ''}`) : r0;
+      origens[novo] = { conjunto, variavel: v };
+      novas.push(novo);
+    }
+    fonte = juntarFontes(fonte, ent.fonte);
+    if (ent.id) partes = [...new Set([...partes, ...(ent.partes || [ent.id])])];
+    for (const x of (res.notas || []).filter((t) => !/^O período comum/.test(t))) if (!nota.includes(x)) nota = `${nota} ${x}`.trim();
+  }
+  if (escrever) {
+    rotulos[escrever.variavel] = escrever.rotulo || (base.variaveis || {})[escrever.variavel] || escrever.variavel;
+    origens[escrever.variavel] = { escrita: true };
+    fonte = juntarFontes(fonte, 'Dados escritos pelo utilizador');
+    novas.push(escrever.variavel);
+  }
+  for (const v of retirar || []) { delete rotulos[v]; delete origens[v]; }
+  const ent = {
+    id: destino, titulo: eFolha ? base.titulo : `Folha de trabalho ${numero}`, grupo: GRUPO_FOLHAS, origem: 'folha',
+    texto: res.texto, ficheiro: null, ficheiroBase: `${destino}.csv`, fonte, variaveis: rotulos, origens,
+    unidade: base.unidade || null, pais: base.pais || null, quebra: base.quebra || null, preliminar: base.preliminar || null,
+    frequencia: (res.resumo && res.resumo.frequencia) || null, partes, nota, sugestoes: base.sugestoes || null,
+  };
+  const antiga = S.catalogo.find((e) => e.id === destino);
+  if (antiga) { for (const k of Object.keys(antiga)) delete antiga[k]; Object.assign(antiga, ent); } else S.catalogo.push(ent);
+  if (!eFolha) S.operacoes[destino] = (S.operacoes[base.id] || []).map((o) => JSON.parse(JSON.stringify(o)));
+  if (ajustarOps) S.operacoes[destino] = ajustarOps(S.operacoes[destino] || []);
+  S.conjunto = destino;
+  S.entrada = { ...ent };
+  S.csv = res.texto;
+  await carregarNoMotor(destino, { texto: res.texto, fonte: ent.fonte, ficheiro: ent.ficheiroBase }, { manter: true, marcar: novas, retiradas: retirar || [] });
+  return { res, destino, novas };
+}
+
+// Conversão de frequências mais provável para uma série: taxas e preços pela média, saldos pelo fim do período,
+// fluxos pela soma. É só a sugestão; a pessoa escolhe.
+function agregacaoProvavel(rotulo, nome) {
+  const t = semAcentos(`${rotulo} ${nome}`);
+  if (/(taxa|cresc|varia|infla|indice|ipc|preco|cambio|juro|racio|%|percent|homolog|deflator|spread|brent|wti)/.test(t)) return 'media';
+  if (/(reserva|saldo|stock|divida|moeda|base monetaria|\bm[123]\b|deposito|credito|activo|passivo|populacao|carteira)/.test(t)) return 'fim';
+  if (/(exporta|importa|receita|despesa|fluxo|compra|venda|producao|investimento|consumo|pib|valor acrescentado|remessa)/.test(t)) return 'soma';
+  return 'media';
+}
+
+async function acrescentarVariavel(id, v, agregacao = null) {
+  if (!S.motorPronto) { aviso('O motor ainda está a preparar-se. Tente dentro de momentos.'); return; }
+  if (!S.resumo || !S.entrada || S.aMudarFolha) return;
+  const chave = `${id}|${v}`;
+  const botoes = $$('#catLista .cat-var');
+  const posicao = botoes.findIndex((b) => b.dataset.conjunto === id && b.dataset.variavel === v);
+  const botao = botoes[posicao];
+  S.aMudarFolha = true;
+  if (botao) { botao.disabled = true; botao.textContent = 'A acrescentar…'; }
+  let foco = null;
+  try {
+    const J = await carregarParte(id);
+    const a = S.resumo, b = J.resumo;
+    const freqs = a.estrutura === 'temporal' && b.estrutura === 'temporal' && a.frequencia && b.frequencia && a.frequencia !== b.frequencia;
+    const painelSerie = a.estrutura === 'painel' && b.estrutura === 'temporal' && b.frequencia && b.frequencia !== 'anual';
+    const rot = (J.ent.variaveis || {})[v] || v;
+    if ((freqs || painelSerie) && !agregacao) {
+      CAT.pergunta = { chave, texto: textoPerguntaFreq(a, b), agreg: agregacaoProvavel(rot, v) };
+      foco = '[data-agreg]';
+      return;
+    }
+    CAT.pergunta = null;
+    const { novas } = await mudarFolha((destino) => Motor.chamar('combinar', { nome: destino, base: S.conjunto, parte: J.nome, variaveis: [v],
+      agregacao: agregacao || 'media', unidades: [(S.entrada.unidade || {}).singular || null, (J.ent.unidade || {}).singular || null] }),
+    { acrescentar: { conjunto: id, ent: J.ent, variaveis: [v] } });
+    S.ultimaAcrescentada = `«${partirRotulo(rot).nome || v}»${novas[0] && novas[0] !== v ? ` (como ${novas[0]})` : ''}`;
+    foco = posicao >= 0 ? posicao : null;
+    S.ultimasNovas = novas;
+    mostrarNaFolha(novas);
+  } catch (e) {
+    CAT.pergunta = null;
+    aviso(e.message, 'erro');
+  } finally {
+    S.aMudarFolha = false;
+    if ($('#dlgCatalogo').open) {
+      redesenharBases(typeof foco === 'string' ? foco : null);
+      if (typeof foco === 'number') {
+        const bs = $$('#catLista .cat-var');
+        const alvo = bs[Math.min(foco, bs.length - 1)] || $(`#catLista .cat-abrir[data-conjunto="${CSS.escape(id)}"]`);
+        if (alvo) alvo.focus({ preventScroll: true });
+      }
+    }
+  }
+}
+
+async function retirarVariavel(nome) {
+  const col = S.resumo && S.resumo.colunas.find((c) => c.nome === nome);
+  if (!col || S.aMudarFolha) return;
+  if (!S.motorPronto) { aviso('O motor ainda está a preparar-se. Tente dentro de momentos.'); return; }
+  S.aMudarFolha = true;
+  try {
+    // Uma variável criada deixa de se recriar: sai a operação que a criou ou regista-se que foi retirada.
+    const ajustarOps = col.derivada ? (ops) => {
+      const k = ops.findIndex((o) => Array.isArray(o.cria) && o.cria.length === 1 && o.cria[0] === nome);
+      if (k >= 0) ops.splice(k, 1);
+      else ops.push({ fn: 'retirar_variaveis', args: { variaveis: [nome] } });
+      return ops;
+    } : null;
+    await mudarFolha((destino) => Motor.chamar('editar_folha', { nome: destino, base: S.conjunto, retirar: col.derivada ? [] : [nome] }),
+      { retirar: [nome], ajustarOps });
+    aviso(`«${partirRotulo(rotuloVariavel(nome) || nome).nome || nome}» saiu da folha.`);
+  } catch (e) {
+    aviso(e.message, 'erro');
+  } finally {
+    S.aMudarFolha = false;
+    if ($('#dlgCatalogo').open) redesenharBases();
+  }
+}
+
+// ---------------------------------------------------------- escrever dados, período a período
+const ESC = { linhas: [], freq: null, estrutura: null };
+const NOME_TEMPO_FREQ = { anual: 'ano', trimestral: 'trimestre', mensal: 'mes' };
+const EXEMPLO_FREQ = { anual: '2015', trimestral: '2015T1', mensal: '2015-01' };
+
+function proximoRotulo(r, freq) {
+  let m;
+  if (freq === 'anual' && (m = /^(\d{4})$/.exec(r))) return String(Number(m[1]) + 1);
+  if (freq === 'trimestral' && (m = /^(\d{4})T([1-4])$/.exec(r))) return m[2] === '4' ? `${Number(m[1]) + 1}T1` : `${m[1]}T${Number(m[2]) + 1}`;
+  if (freq === 'mensal' && (m = /^(\d{4})-(\d{2})$/.exec(r))) return m[2] === '12' ? `${Number(m[1]) + 1}-01` : `${m[1]}-${String(Number(m[2]) + 1).padStart(2, '0')}`;
+  return null;
+}
+
+function normalizarRotulo(t, freq) {
+  const x = String(t || '').trim().toUpperCase().replace(/\s+/g, '');
+  let m;
+  if (freq === 'anual') return /^\d{4}$/.test(x) ? x : null;
+  if (freq === 'trimestral') {
+    m = /^(\d{4})[TQ]([1-4])$/.exec(x);
+    if (m) return `${m[1]}T${m[2]}`;
+    m = /^([1-4])[TQ](\d{4})$/.exec(x);
+    return m ? `${m[2]}T${m[1]}` : null;
+  }
+  m = /^(\d{4})[-/.]?(\d{1,2})$/.exec(x);
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[1]}-${m[2].padStart(2, '0')}` : null;
+}
+
+function gerarRotulos(freq, ini, fim) {
+  const a = normalizarRotulo(ini, freq), b = normalizarRotulo(fim, freq);
+  if (!a || !b) return null;
+  const out = [a];
+  while (out[out.length - 1] !== b && out.length <= 1200) out.push(proximoRotulo(out[out.length - 1], freq));
+  return out[out.length - 1] === b ? out : null;
+}
+
+// «1 234,5», «1.234,5», «1234.5», «12,3 %»: números escritos à portuguesa ou à inglesa.
+function lerNumero(t) {
+  let x = String(t || '').trim().replace(/[\s\u00a0%]/g, '');
+  if (!x) return null;
+  if (/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(x)) x = x.replace(/\./g, '').replace(',', '.');
+  else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(x)) x = x.replace(/,/g, '');
+  else x = x.replace(',', '.');
+  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(x) ? Number(x) : NaN;
+}
+const mostrarNumero = (v) => (typeof v === 'string' ? v : v === null || v === undefined || !Number.isFinite(v) ? '' : String(v).replace('.', ','));
+
+function modoEscrita() { return ($('#fEscrever input[name=onde]:checked') || {}).value || 'folha'; }
+
+async function abrirEscrever() {
+  if (!S.motorPronto) { aviso('O motor ainda está a preparar-se. Tente dentro de momentos.'); return; }
+  const f = $('#fEscrever');
+  const r = S.resumo;
+  const podeFolha = !!(r && S.entrada && !r.local && r.estrutura !== 'painel');
+  const radios = $$('#fEscrever input[name=onde]');
+  radios.find((i) => i.value === 'folha').disabled = !podeFolha;
+  radios.find((i) => i.value === (podeFolha ? 'folha' : 'nova')).checked = true;
+  const editaveis = r ? r.colunas.filter((c) => c.tipo === 'numérica' && !c.derivada) : [];
+  f.qual.innerHTML = '<option value="">Variável nova</option>' + editaveis.map((c) => `<option value="${esc(c.nome)}">${esc(partirRotulo(rotuloVariavel(c.nome)).nome || c.nome)} (${esc(c.nome)})</option>`).join('');
+  f.qual.value = '';
+  f.nome.value = '';
+  f.rotulo.value = '';
+  const freq = r && r.frequencia ? r.frequencia : 'anual';
+  f.freq.value = freq;
+  f.inicio.value = '';
+  f.fim.value = '';
+  $('#escErro').hidden = true;
+  ESC.linhas = [];
+  await prepararGrelha();
+  $('#dlgEscrever').showModal();
+  (modoEscrita() === 'nova' ? f.inicio : f.nome).focus();
+}
+
+async function prepararGrelha() {
+  const f = $('#fEscrever');
+  const modo = modoEscrita();
+  const nova = modo === 'nova';
+  $('#escNova').hidden = !nova;
+  $('#escQual').hidden = nova;
+  const qual = nova ? '' : f.qual.value;
+  $('#escNome').hidden = !!qual;
+  f.rotulo.value = qual ? (S.entrada.variaveis || {})[qual] || '' : f.rotulo.value;
+  $('#escErro').hidden = true;
+  const anteriores = new Map(ESC.linhas.map((l) => [l.rot, l.valor]));
+  if (nova) {
+    const freq = f.freq.value;
+    f.inicio.placeholder = EXEMPLO_FREQ[freq];
+    f.fim.placeholder = { anual: '2025', trimestral: '2025T4', mensal: '2025-12' }[freq];
+    ESC.freq = freq;
+    ESC.estrutura = 'temporal';
+    const rots = f.inicio.value.trim() && f.fim.value.trim() ? gerarRotulos(freq, f.inicio.value, f.fim.value) : null;
+    ESC.linhas = (rots || []).map((rot) => ({ rot, valor: anteriores.get(rot) ?? null }));
+    $('#escCabeca').textContent = 'Período';
+    if (f.inicio.value.trim() && f.fim.value.trim() && !rots) mostrarErroEscrita(`Escreva o primeiro e o último período no formato ${EXEMPLO_FREQ[freq]}, com o último depois do primeiro.`);
+  } else {
+    let d;
+    try { d = await Motor.chamar('dados_variavel', { nome: S.conjunto, variavel: qual || null }); } catch (e) { mostrarErroEscrita(e.message); return; }
+    ESC.freq = d.frequencia;
+    ESC.estrutura = d.estrutura;
+    ESC.linhas = d.rotulos.map((rot, i) => ({ rot, valor: qual ? d.valores[i] : anteriores.get(rot) ?? null }));
+    $('#escCabeca').textContent = d.estrutura === 'temporal' ? 'Período' : 'Observação';
+  }
+  $('#btEscMais').hidden = !(ESC.estrutura === 'temporal' && ESC.freq && ESC.linhas.length);
+  $('#btEscGuardar').textContent = nova ? 'Criar a folha' : 'Guardar na folha';
+  renderGrelha();
+}
+
+function renderGrelha() {
+  const corpo = $('#escLinhas');
+  corpo.innerHTML = ESC.linhas.length ? ESC.linhas.map((l, i) => `<tr><th scope="row">${esc(ESC.estrutura === 'temporal' ? fmtPeriodo(l.rot) : l.rot)}</th>
+    <td><input type="text" inputmode="decimal" autocomplete="off" data-i="${i}" value="${esc(mostrarNumero(l.valor))}" aria-label="Valor de ${esc(l.rot)}"></td></tr>`).join('')
+    : `<tr><td colspan="2" class="esc-vazio">${modoEscrita() === 'nova' ? 'Escolha a frequência e escreva o primeiro e o último período: aparecem aqui as linhas para os valores.' : 'A folha não tem linhas.'}</td></tr>`;
+  contarEscrita();
+}
+
+function contarEscrita() {
+  const n = ESC.linhas.filter((l) => l.valor !== null && l.valor !== '' && l.valor !== undefined).length;
+  $('#escConta').textContent = ESC.linhas.length ? `${fmtInt(n)} de ${fmtInt(ESC.linhas.length)} ${ESC.estrutura === 'temporal' ? 'períodos' : 'linhas'} com valor` : '';
+}
+
+function mostrarErroEscrita(texto) {
+  const p = $('#escErro');
+  p.textContent = texto;
+  p.hidden = !texto;
+}
+
+async function guardarEscrita(e) {
+  e.preventDefault();
+  const f = e.target;
+  const nova = modoEscrita() === 'nova';
+  const qual = nova ? '' : f.qual.value;
+  const variavel = qual || f.nome.value.trim();
+  const rotulo = f.rotulo.value.trim();
+  mostrarErroEscrita('');
+  if (!ESC.linhas.length) { mostrarErroEscrita(nova ? 'Escreva o primeiro e o último período da folha nova.' : 'A folha não tem linhas.'); return; }
+  if (!/^[A-Za-z][A-Za-z0-9_]{0,59}$/.test(variavel)) {
+    mostrarErroEscrita('Dê um nome à variável: começa por uma letra e tem só letras sem acentos, algarismos e _ (por exemplo, inflacao_luanda).');
+    f.nome.focus();
+    return;
+  }
+  if (!qual && !nova && S.resumo.colunas.some((c) => c.nome === variavel)) {
+    mostrarErroEscrita(`Já existe na folha uma variável chamada «${variavel}». Escolha-a em «Variável» para mudar os valores, ou use outro nome.`);
+    f.nome.focus();
+    return;
+  }
+  const entradas = $$('#escLinhas input');
+  const valores = [];
+  const maus = [];
+  entradas.forEach((inp, i) => {
+    const n = lerNumero(inp.value);
+    inp.removeAttribute('aria-invalid');
+    if (Number.isNaN(n)) { maus.push(i); inp.setAttribute('aria-invalid', 'true'); }
+    valores.push(n);
+  });
+  if (maus.length) {
+    mostrarErroEscrita(`${maus.length === 1 ? 'Este valor não é um número' : 'Estes valores não são números'}: ${maus.slice(0, 6).map((i) => ESC.linhas[i].rot).join(', ')}${maus.length > 6 ? '…' : ''}.`);
+    entradas[maus[0]].focus();
+    return;
+  }
+  if (!valores.some((v) => v !== null)) { mostrarErroEscrita('Escreva pelo menos um valor.'); return; }
+  if (nova && ESC.linhas.length < 3) { mostrarErroEscrita('Uma folha nova precisa de pelo menos três períodos.'); return; }
+  const rotulos = ESC.linhas.map((l) => l.rot);
+  const botao = $('#btEscGuardar');
+  botao.disabled = true;
+  try {
+    if (nova) await novaFolhaEscrita({ freq: ESC.freq, rotulos, variavel, valores, rotulo });
+    else {
+      await mudarFolha((destino) => Motor.chamar('editar_folha', { nome: destino, base: S.conjunto, escrever: { variavel, rotulos, valores } }),
+        { escrever: { variavel, rotulo } });
+    }
+    $('#dlgEscrever').close();
+    mostrarNaFolha([variavel]);
+    const n = valores.filter((v) => v !== null).length;
+    aviso(`${qual ? 'Valores actualizados' : 'Variável criada'}: ${variavel}, com ${n === 1 ? '1 valor' : `${fmtInt(n)} valores`}.`);
+    if ($('#dlgCatalogo').open) redesenharBases();
+  } catch (err) {
+    mostrarErroEscrita(err.message);
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+async function novaFolhaEscrita({ freq, rotulos, variavel, valores, rotulo }) {
+  const tempo = NOME_TEMPO_FREQ[freq] || 'periodo';
+  if (variavel === tempo) throw new Error(`«${tempo}» é o nome da coluna dos períodos. Escolha outro nome para a variável.`);
+  const texto = [`${tempo},${variavel}`, ...rotulos.map((r, i) => `${r},${valores[i] === null ? '' : valores[i]}`)].join('\n');
+  S.folhas = proximoNumeroFolha();
+  const id = `folha-${S.folhas}`;
+  const ent = { id, titulo: `Folha de trabalho ${S.folhas}`, grupo: GRUPO_FOLHAS, origem: 'folha', texto, ficheiro: null, ficheiroBase: `${id}.csv`,
+    fonte: 'Dados escritos pelo utilizador', variaveis: { [variavel]: rotulo || variavel }, origens: { [variavel]: { escrita: true } },
+    frequencia: freq, partes: [id], nota: 'Folha de trabalho com dados escritos pelo utilizador.', sugestoes: null, unidade: null, pais: null };
+  S.catalogo.push(ent);
+  S.conjunto = id;
+  S.entrada = { ...ent };
+  S.resultado = null;
+  S.csv = texto;
+  await carregarNoMotor(id, { texto, fonte: ent.fonte, ficheiro: ent.ficheiroBase });
+}
+
+// Colar uma coluna numa célula preenche as linhas seguintes; com duas colunas (período e valor), fica o valor.
+function colarNaGrelha(e) {
+  const inp = e.target.closest('#escLinhas input');
+  if (!inp) return;
+  const texto = (e.clipboardData || window.clipboardData).getData('text');
+  const linhas = texto.replace(/\r/g, '').split('\n');
+  while (linhas.length && !linhas[linhas.length - 1].trim()) linhas.pop();
+  if (linhas.length < 2 && !linhas[0]?.includes('\t')) return;
+  e.preventDefault();
+  const i0 = Number(inp.dataset.i);
+  const entradas = $$('#escLinhas input');
+  linhas.forEach((l, k) => {
+    const alvo = entradas[i0 + k];
+    if (!alvo) return;
+    const cel = l.split('\t');
+    alvo.value = (cel.length > 1 ? cel[cel.length - 1] : cel[0]).trim();
+    ESC.linhas[i0 + k].valor = alvo.value;
+  });
+  contarEscrita();
+  const fim = entradas[Math.min(i0 + linhas.length, entradas.length - 1)];
+  if (fim) fim.focus();
+}
+
+// ---------------------------------------------------------------- importar para a folha
+const IMP = { texto: null, titulo: '', ficheiro: '', fonte: '', parte: null, n: 0 };
+
+async function importarTabela(texto, { titulo, ficheiro, fonte }) {
+  if (!S.motorPronto || !S.resumo || !S.entrada || S.resumo.local) { await carregarTexto(texto, { titulo, ficheiro, fonte }); return; }
+  Object.assign(IMP, { texto, titulo, ficheiro, fonte: fonte || `Ficheiro «${ficheiro}», fornecido pelo utilizador`, parte: null });
+  $('#impInfo').innerHTML = `<strong>${esc(titulo)}</strong>. Pode abri-lo numa folha nova ou acrescentar as suas variáveis à folha actual, <strong>${esc(S.entrada.titulo)}</strong>.`;
+  $$('#fImportar input[name=destino]').find((i) => i.value === 'nova').checked = true;
+  $('#impVarsCaixa').hidden = true;
+  $('#impErro').hidden = true;
+  $('#impOk').textContent = 'Abrir';
+  $('#impOk').disabled = false;
+  $('#dlgImportar').showModal();
+}
+
+async function prepararImportacao() {
+  const folha = ($('#fImportar input[name=destino]:checked') || {}).value === 'folha';
+  $('#impOk').textContent = folha ? 'Acrescentar à folha' : 'Abrir';
+  $('#impErro').hidden = true;
+  $('#impVarsCaixa').hidden = !folha;
+  if (!folha || IMP.parte) return;
+  $('#impAviso').textContent = 'A ler o ficheiro…';
+  $('#impVars').innerHTML = '';
+  $('#impOk').disabled = true;
+  try {
+    IMP.n += 1;
+    const nome = `parte__importado-${IMP.n}`;
+    const resumo = await Motor.chamar('carregar_csv', { nome, texto: IMP.texto, fonte: IMP.fonte, ficheiro: IMP.ficheiro });
+    IMP.parte = { nome, resumo, ent: { id: null, titulo: IMP.titulo, fonte: IMP.fonte, variaveis: resumo.rotulos_lidos || {} } };
+    const a = S.resumo, b = resumo;
+    const freqs = a.estrutura === 'temporal' && b.estrutura === 'temporal' && a.frequencia && b.frequencia && a.frequencia !== b.frequencia;
+    const painelSerie = a.estrutura === 'painel' && b.estrutura === 'temporal' && b.frequencia && b.frequencia !== 'anual';
+    $('#impAviso').textContent = `${descreverEstrutura(b, null)[0].toUpperCase()}${descreverEstrutura(b, null).slice(1)}.${b.transposto ? ' O quadro tinha os períodos nas colunas e passou a tê-los nas linhas.' : ''}${freqs || painelSerie ? ` ${textoPerguntaFreq(a, b)}` : ''}`;
+    $('#impAgregCaixa').hidden = !(freqs || painelSerie);
+    const vars = b.colunas.filter((c) => c.tipo === 'numérica');
+    $('#impVars').innerHTML = vars.map((c) => {
+      const { nome: n, unidade: u } = partirRotulo(IMP.parte.ent.variaveis[c.nome] || c.nome);
+      return `<label><input type="checkbox" value="${esc(c.nome)}" checked><span>${esc(n)}</span><small>${esc([c.periodo ? textoIntervalo(c.periodo) : '', c.nome, u].filter(Boolean).join(' · '))}</small></label>`;
+    }).join('') || '<p class="ajuda">O ficheiro não tem variáveis numéricas.</p>';
+    if (vars.length && (freqs || painelSerie)) $('#impAgreg').value = agregacaoProvavel(IMP.parte.ent.variaveis[vars[0].nome] || vars[0].nome, vars[0].nome);
+    $('#impTodas').textContent = 'Desmarcar todas';
+    $('#impOk').disabled = !vars.length;
+  } catch (e) {
+    $('#impAviso').textContent = '';
+    $('#impErro').textContent = e.message;
+    $('#impErro').hidden = false;
+  }
+}
+
+async function confirmarImportacao() {
+  const folha = ($('#fImportar input[name=destino]:checked') || {}).value === 'folha';
+  if (!folha) {
+    $('#dlgImportar').close();
+    await carregarTexto(IMP.texto, { titulo: IMP.titulo, ficheiro: IMP.ficheiro, fonte: IMP.fonte });
+    return;
+  }
+  const J = IMP.parte;
+  const variaveis = $$('#impVars input:checked').map((i) => i.value);
+  if (!J || !variaveis.length) { $('#impErro').textContent = 'Marque pelo menos uma variável.'; $('#impErro').hidden = false; return; }
+  $('#impOk').disabled = true;
+  try {
+    const { novas } = await mudarFolha((destino) => Motor.chamar('combinar', { nome: destino, base: S.conjunto, parte: J.nome, variaveis,
+      agregacao: $('#impAgregCaixa').hidden ? 'media' : $('#impAgreg').value, unidades: [(S.entrada.unidade || {}).singular || null, null] }),
+    { acrescentar: { conjunto: `ficheiro:${IMP.ficheiro}`, ent: J.ent, variaveis } });
+    $('#dlgImportar').close();
+    mostrarNaFolha(novas);
+    aviso(`${novas.length === 1 ? 'Acrescentada 1 variável' : `Acrescentadas ${fmtInt(novas.length)} variáveis`} de «${IMP.titulo}» à folha.`);
+    if ($('#dlgCatalogo').open) redesenharBases();
+  } catch (e) {
+    $('#impErro').textContent = e.message;
+    $('#impErro').hidden = false;
+    $('#impOk').disabled = false;
   }
 }
 
@@ -2881,10 +3503,18 @@ function ligarEventos() {
     const escrita = t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
     if (e.key === '/' && !escrita && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) { e.preventDefault(); abrirCatalogo(); }
   });
-  $('#inCatalogo').addEventListener('input', (e) => { CAT.consulta = e.target.value; CAT.classe = 'todas'; renderCatalogo(); });
+  $('#inCatalogo').addEventListener('input', (e) => {
+    CAT.consulta = e.target.value; CAT.classe = 'todas'; CAT.pergunta = null; CAT.fechados.clear(); CAT.todas.clear();
+    renderCatalogo();
+    $('#catLista').scrollTop = 0;
+  });
   $('#inCatalogo').addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); const b = $('#catLista button'); if (b) b.focus(); }
-    else if (e.key === 'Enter') { e.preventDefault(); const b = $('#catLista .cat-abrir'); if (b) b.click(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const v = $('#catLista .cat-var');
+      if (v) v.focus(); else { const b = $('#catLista .cat-abrir'); if (b) b.click(); }
+    }
   });
   $('#catClasses').addEventListener('click', (e) => {
     const b = e.target.closest('[data-classe]');
@@ -2896,8 +3526,34 @@ function ligarEventos() {
   $('#catLista').addEventListener('click', (e) => {
     const c = e.target.closest('[data-caso]');
     if (c) { abrirCaso(c.dataset.caso); return; }
-    const b = e.target.closest('[data-conjunto]');
-    if (b) escolherDoCatalogo(b.dataset.conjunto, b.dataset.variavel || null);
+    const mais = e.target.closest('.cat-var');
+    if (mais) { acrescentarVariavel(mais.dataset.conjunto, mais.dataset.variavel); return; }
+    const ok = e.target.closest('[data-agreg-ok]');
+    if (ok) {
+      const [id, v] = [ok.dataset.agregOk.slice(0, ok.dataset.agregOk.lastIndexOf('|')), ok.dataset.agregOk.slice(ok.dataset.agregOk.lastIndexOf('|') + 1)];
+      const sel = ok.closest('.cat-v-pergunta').querySelector('[data-agreg]');
+      acrescentarVariavel(id, v, sel ? sel.value : 'media');
+      return;
+    }
+    if (e.target.closest('[data-agreg-nao]')) { const ch = CAT.pergunta && CAT.pergunta.chave; CAT.pergunta = null; redesenharBases(ch ? `.cat-var[data-conjunto="${CSS.escape(ch.slice(0, ch.lastIndexOf('|')))}"][data-variavel="${CSS.escape(ch.slice(ch.lastIndexOf('|') + 1))}"]` : null); return; }
+    const todas = e.target.closest('[data-todas]');
+    if (todas) { CAT.todas.add(todas.dataset.todas); redesenharBases(); return; }
+    const abrir = e.target.closest('[data-abrir-conjunto]');
+    if (abrir) { escolherDoCatalogo(abrir.dataset.abrirConjunto, null); return; }
+    const b = e.target.closest('.cat-abrir[data-conjunto]');
+    if (b) {
+      const id = b.dataset.conjunto;
+      if (b.getAttribute('aria-expanded') === 'true') { CAT.abertos.delete(id); CAT.fechados.add(id); } else { CAT.abertos.add(id); CAT.fechados.delete(id); }
+      redesenharBases(`.cat-abrir[data-conjunto="${CSS.escape(id)}"]`);
+    }
+  });
+  $('#catLista').addEventListener('change', (e) => { if (e.target.matches('[data-agreg]') && CAT.pergunta) CAT.pergunta.agreg = e.target.value; });
+  $('#dlgCatalogo').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); fecharCatalogo(); $('#btCatalogo').focus(); } });
+  $('#dlgCatalogo').addEventListener('close', () => { document.body.classList.remove('com-bases'); CAT.pergunta = null; });
+  $('#btVerFolha').addEventListener('click', () => {
+    fecharCatalogo();
+    mostrarVista('dados');
+    if (S.ultimasNovas && S.ultimasNovas.length) mostrarNaFolha(S.ultimasNovas); else $('#listaVariaveis').scrollIntoView({ block: 'nearest' });
   });
   // Setas para percorrer a lista; para cima, a partir do primeiro, volta à pesquisa.
   $('#catLista').addEventListener('keydown', (e) => {
@@ -2909,23 +3565,59 @@ function ligarEventos() {
     if (e.key === 'ArrowUp' && k === 0) $('#inCatalogo').focus();
     else (bs[Math.max(0, Math.min(bs.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1)))]).focus();
   });
-  $('#btFecharCatalogo').addEventListener('click', () => $('#dlgCatalogo').close());
-  $('#jMudar').addEventListener('click', () => abrirCatalogo({ modo: 'juntar' }));
+  $('#btFecharCatalogo').addEventListener('click', () => { fecharCatalogo(); $('#btCatalogo').focus(); });
   $('#inFicheiro').addEventListener('change', (e) => { carregarFicheiro(e.target.files[0]); e.target.value = ''; });
-  $('#inFicheiroCat').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { $('#dlgCatalogo').close(); carregarFicheiro(f); } });
-  $('#btJuntar').addEventListener('click', () => abrirCatalogo({ modo: 'juntar' }));
-  $('#jVars').addEventListener('change', () => { $('#jOk').disabled = !$$('#jVars input:checked').length; });
-  $('#jTodas').addEventListener('click', () => {
-    const vis = $$('#jVars label').filter((l) => !l.hidden).map((l) => l.querySelector('input'));
-    const todas = vis.every((i) => i.checked);
-    vis.forEach((i) => { i.checked = !todas; });
-    $('#jOk').disabled = !$$('#jVars input:checked').length;
+  $('#inFicheiroCat').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) carregarFicheiro(f); });
+  // Folha: retirar uma variável pede um segundo clique, para não se perder uma variável por engano.
+  $('#listaVariaveis').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-retirar]');
+    if (!b) return;
+    e.preventDefault();
+    if (b.classList.contains('confirmar')) { clearTimeout(Number(b.dataset.temporizador)); retirarVariavel(b.dataset.retirar); return; }
+    b.classList.add('confirmar');
+    b.textContent = 'Retirar';
+    b.dataset.temporizador = String(setTimeout(() => { b.classList.remove('confirmar'); b.textContent = '×'; }, 4000));
   });
-  $('#jFiltro').addEventListener('input', (e) => {
-    const q = semAcentos(e.target.value.trim().toLowerCase());
-    $$('#jVars label').forEach((l) => { l.hidden = !!q && !l.dataset.procura.includes(q); });
+  // Escrever dados período a período.
+  $('#btEscrever').addEventListener('click', abrirEscrever);
+  $('#btEscreverCat').addEventListener('click', abrirEscrever);
+  const fe = $('#fEscrever');
+  fe.addEventListener('change', (e) => {
+    if (e.target.name === 'onde' || e.target.name === 'qual' || e.target.name === 'freq' || e.target.name === 'inicio' || e.target.name === 'fim') prepararGrelha();
   });
-  $('#jOk').addEventListener('click', juntarConjuntos);
+  fe.addEventListener('input', (e) => {
+    const inp = e.target.closest('#escLinhas input');
+    if (inp) { ESC.linhas[Number(inp.dataset.i)].valor = inp.value; inp.removeAttribute('aria-invalid'); contarEscrita(); }
+  });
+  fe.addEventListener('paste', colarNaGrelha);
+  fe.addEventListener('keydown', (e) => {
+    const inp = e.target.closest('#escLinhas input');
+    if (!inp) { if (e.key === 'Enter' && e.target.matches('input[name=inicio], input[name=fim]')) { e.preventDefault(); prepararGrelha(); } return; }
+    if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    e.preventDefault();
+    const entradas = $$('#escLinhas input');
+    const i = Number(inp.dataset.i) + (e.key === 'ArrowUp' ? -1 : 1);
+    if (entradas[i]) { entradas[i].focus(); entradas[i].select(); }
+  });
+  fe.addEventListener('submit', guardarEscrita);
+  $('#btEscMais').addEventListener('click', () => {
+    const ultimo = ESC.linhas[ESC.linhas.length - 1];
+    const prox = ultimo && proximoRotulo(ultimo.rot, ESC.freq);
+    if (!prox) return;
+    ESC.linhas.push({ rot: prox, valor: null });
+    renderGrelha();
+    const entradas = $$('#escLinhas input');
+    entradas[entradas.length - 1].focus();
+  });
+  // Importar um ficheiro para uma folha nova ou para a folha actual.
+  $('#fImportar').addEventListener('change', (e) => { if (e.target.name === 'destino') prepararImportacao(); });
+  $('#impTodas').addEventListener('click', () => {
+    const caixas = $$('#impVars input');
+    const todas = caixas.every((i) => i.checked);
+    caixas.forEach((i) => { i.checked = !todas; });
+    $('#impTodas').textContent = todas ? 'Marcar todas' : 'Desmarcar todas';
+  });
+  $('#impOk').addEventListener('click', confirmarImportacao);
   const zona = $('#pDados');
   zona.addEventListener('dragover', (e) => { e.preventDefault(); zona.classList.add('a-largar'); });
   zona.addEventListener('dragleave', () => zona.classList.remove('a-largar'));
@@ -2987,14 +3679,14 @@ function ligarEventos() {
   // Dados colados de uma folha de cálculo.
   const abrirColar = () => { $('#inColar').value = ''; $('#dlgColar').showModal(); $('#inColar').focus(); };
   $('#btColar').addEventListener('click', abrirColar);
-  $('#btColarCat').addEventListener('click', () => { $('#dlgCatalogo').close(); abrirColar(); });
+  $('#btColarCat').addEventListener('click', abrirColar);
   $('#fColar').addEventListener('submit', async (e) => {
     e.preventDefault();
     const texto = $('#inColar').value;
     if (!texto.trim()) { aviso('Cole primeiro os dados no campo.', 'erro'); return; }
     $('#dlgColar').close();
     S.colados = (S.colados || 0) + 1;
-    await carregarTexto(texto, { titulo: `Dados colados ${S.colados}`, ficheiro: `dados-colados-${S.colados}.csv`, fonte: 'Dados colados pelo utilizador' });
+    await importarTabela(texto, { titulo: `Dados colados ${S.colados}`, ficheiro: `dados-colados-${S.colados}.csv`, fonte: 'Dados colados pelo utilizador' });
   });
   // Botões de fechar dos diálogos.
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-fechar]'); if (b) b.closest('dialog')?.close(); });
