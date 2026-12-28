@@ -1,5 +1,5 @@
 /* Modo sem ligação do Beta no site público. Gerado por ferramentas/gerar_sw.py: não editar à mão. */
-const VERSAO = '0.10.0-9bd80f0d17';
+const VERSAO = '0.11.0-0f8a022bc8';
 const CASCA = 'beta-casca-' + VERSAO;
 const PYTHON = 'beta-python-0.29.5';
 const FICHEIROS = [
@@ -26,6 +26,7 @@ const FICHEIROS = [
   "js/xlsx.js",
   "js/vendor/docx.js",
   "py/dk_engine.py",
+  "py/xlrd.json",
   "data/angola-crescimento-actividade.csv",
   "data/angola-crescimento-trimestral.csv",
   "data/angola-estrutura-pib.csv",
