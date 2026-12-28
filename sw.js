@@ -1,5 +1,5 @@
 /* Modo sem ligação do Beta no site público. Gerado por ferramentas/gerar_sw.py: não editar à mão. */
-const VERSAO = '0.9.0-18a334a7e4';
+const VERSAO = '0.10.0-9bd80f0d17';
 const CASCA = 'beta-casca-' + VERSAO;
 const PYTHON = 'beta-python-0.29.5';
 const FICHEIROS = [
@@ -11,6 +11,7 @@ const FICHEIROS = [
   "js/charts.js",
   "js/comparacao.js",
   "js/config.js",
+  "js/contas.js",
   "js/copiloto-regras.js",
   "js/dashboard.js",
   "js/engine-worker.js",
@@ -21,6 +22,7 @@ const FICHEIROS = [
   "js/pptx.js",
   "js/referencias.js",
   "js/relatorio.js",
+  "js/supabase.js",
   "js/xlsx.js",
   "js/vendor/docx.js",
   "py/dk_engine.py",
