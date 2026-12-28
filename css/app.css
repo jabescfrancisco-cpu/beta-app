@@ -746,7 +746,7 @@ mark { background: var(--realce); color: inherit; border-radius: 2px; padding: 0
 .esc-linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; }
 .esc-linha[hidden], #escQual[hidden], #escNome[hidden] { display: none; }
 .esc-linha .esc-rotulo { grid-column: span 2; }
-.esc-grelha-caixa { max-height: min(44vh, 420px); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--linha-forte); border-radius: var(--raio); }
+.esc-grelha-caixa { max-height: clamp(150px, calc(100vh - 600px), 420px); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--linha-forte); border-radius: var(--raio); }
 .esc-grelha { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .esc-grelha th, .esc-grelha td { padding: 3px 10px; border-bottom: 1px solid var(--linha); text-align: left; }
 .esc-grelha thead th { position: sticky; top: 0; z-index: 1; padding: 7px 10px; background: var(--fundo); font-size: 13.5px; color: var(--tinta2); }
