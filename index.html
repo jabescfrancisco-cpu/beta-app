@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beta · Data Kapital</title>
-<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. Reúne análise de dados (estatística descritiva, testes de hipóteses, componentes principais, agrupamentos e hiato do produto), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, dados em painel, logit e probit, raiz unitária, quebras estruturais, ARDL e NARDL, VAR com causalidade de Granger, VEC e ARCH/GARCH), com casos prontos sobre a economia angolana. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e manuais de apoio, e pode ser exportado em gráficos editáveis, imagens para as redes sociais, quadros para artigos científicos, apresentação e relatório com as tabelas no formato APA. Cada pessoa entra com uma conta validada pela Data Kapital e pode guardar os seus projectos no perfil. Funciona sem ligação depois da primeira visita.">
+<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. Reúne análise de dados (estatística descritiva, testes de hipóteses, componentes principais, agrupamentos e hiato do produto), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, dados em painel, logit e probit, raiz unitária, quebras estruturais, ARDL e NARDL, VAR com causalidade de Granger, VEC e ARCH/GARCH), com casos prontos sobre a economia angolana. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e manuais de apoio, e pode ser exportado em gráficos editáveis, imagens para as redes sociais, quadros para artigos científicos, apresentação e relatório com as tabelas no formato APA. A folha de variáveis junta séries de várias bases, uma a uma, dados escritos período a período e ficheiros CSV ou Excel. Cada pessoa entra com uma conta validada pela Data Kapital e pode guardar os seus projectos no perfil. Funciona sem ligação depois da primeira visita.">
 <link rel="icon" href="assets/beta-emblema.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icone-192.png">
 <link rel="manifest" href="manifest.json">
@@ -146,17 +146,17 @@
   <aside id="pDados" class="painel p-dados" aria-labelledby="tDados">
     <h2 id="tDados" class="painel-titulo">Dados</h2>
     <button id="btCatalogo" type="button" class="pesquisa-dados" aria-haspopup="dialog" aria-controls="dlgCatalogo">
-      <svg class="lupa" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Pesquisar dados</span><kbd aria-hidden="true">/</kbd>
+      <svg class="lupa" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Acrescentar variáveis</span><kbd aria-hidden="true">/</kbd>
     </button>
     <div id="infoConjunto" class="info-conjunto"></div>
     <div class="accoes-dados">
-      <label class="ligacao carregar">Carregar ficheiro<input id="inFicheiro" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      <button id="btEscrever" type="button" class="ligacao">Escrever dados</button>
+      <label class="ligacao carregar">Importar ficheiro<input id="inFicheiro" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>
       <button id="btColar" type="button" class="ligacao">Colar dados</button>
-      <button id="btJuntar" type="button" class="ligacao" disabled>Juntar dados de outro conjunto</button>
     </div>
-    <p class="ajuda">Ficheiros CSV ou Excel, também arrastados para este painel, são lidos neste navegador e não saem dele. Juntar dados acrescenta variáveis de outra base, por exemplo a inflação do INE à moeda do BNA.</p>
+    <p class="ajuda">Junte aqui variáveis de várias bases, uma a uma. Os ficheiros CSV ou Excel, também arrastados para este painel, são lidos neste navegador e não saem dele.</p>
     <div class="var-cabeca">
-      <h3 class="sub">Variáveis</h3>
+      <h3 class="sub">Folha de variáveis</h3>
       <label class="oculto" for="inFiltro">Procurar variável</label>
       <input id="inFiltro" type="search" placeholder="Procurar" autocomplete="off">
     </div>
@@ -266,28 +266,33 @@
 <footer class="rodape">
   <img class="logo-rodape logo-claro" src="assets/dk-logo-claro.png" alt="Data Kapital" width="330" height="158">
   <img class="logo-rodape logo-escuro" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
-  <p>Beta, versão 0.10.0 (pré-visualização). Os cálculos correm neste navegador; os dados só saem dele quando guarda um projecto no seu perfil. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
+  <p>Beta, versão 0.11.0 (pré-visualização). Os cálculos correm neste navegador; os dados só saem dele quando guarda um projecto no seu perfil. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
   <p class="assinatura"><em>We measure it!</em></p>
 </footer>
 <script type="module" src="js/app.js"></script>
-<dialog id="dlgCatalogo" class="dialogo catalogo" aria-labelledby="tCatalogo">
+<dialog id="dlgCatalogo" class="gaveta-bases" aria-labelledby="tCatalogo">
   <header class="cat-topo">
-    <h2 id="tCatalogo">Escolher dados</h2>
+    <div>
+      <h2 id="tCatalogo">Acrescentar variáveis</h2>
+      <p class="cat-sub">Abra uma base e acrescente à folha as variáveis que quiser, uma a uma.</p>
+    </div>
     <button id="btFecharCatalogo" type="button" class="fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   </header>
   <div class="cat-pesquisa">
     <svg class="lupa" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-    <label class="oculto" for="inCatalogo">Pesquisar dados pelo nome</label>
-    <input id="inCatalogo" type="search" autocomplete="off" spellcheck="false" placeholder="Nome do conjunto ou da variável: inflação, M2, Brent, câmbio…">
+    <label class="oculto" for="inCatalogo">Pesquisar variáveis e bases pelo nome</label>
+    <input id="inCatalogo" type="search" autocomplete="off" spellcheck="false" placeholder="Variável ou base: inflação, M2, Brent, câmbio…">
   </div>
-  <div class="cat-corpo">
-    <nav class="cat-classes" aria-label="Classes de dados"><ul id="catClasses"></ul>
-      <p class="cat-seus">Tem os seus dados?<br><label class="ligacao carregar">Carregar ficheiro<input id="inFicheiroCat" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label> ou <button id="btColarCat" type="button" class="ligacao">colar dados</button></p></nav>
-    <section class="cat-lista" aria-labelledby="tCatalogo">
-      <p id="catResumo" class="cat-resumo" role="status"></p>
-      <div id="catLista"></div>
-    </section>
-  </div>
+  <nav class="cat-classes" aria-label="Classes de dados"><ul id="catClasses"></ul></nav>
+  <section class="cat-lista" aria-labelledby="tCatalogo">
+    <p id="catResumo" class="cat-resumo" role="status"></p>
+    <div id="catLista"></div>
+    <p class="cat-seus">Tem os seus dados? <label class="ligacao carregar">Importar ficheiro<input id="inFicheiroCat" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>, <button id="btEscreverCat" type="button" class="ligacao">escrever dados</button> ou <button id="btColarCat" type="button" class="ligacao">colar dados</button>.</p>
+  </section>
+  <footer class="cat-rodape">
+    <p id="catFolha" aria-live="polite"></p>
+    <button id="btVerFolha" type="button" class="secundario">Ver a folha</button>
+  </footer>
 </dialog>
 
 <dialog id="dlgColar" class="dialogo" aria-labelledby="tColar">
@@ -377,31 +382,56 @@
   <div class="dialogo-accoes"><button id="btLatexDesc" type="button" class="secundario">Descarregar ficheiro</button><button id="btLatexCopiar" type="button" class="primario">Copiar código</button></div>
 </dialog>
 
-<dialog id="dlgJuntar" class="dialogo" aria-labelledby="tJuntar">
-  <form id="fJuntar" method="dialog">
-    <h2 id="tJuntar">Juntar dados de outro conjunto</h2>
-    <p class="ajuda" id="jBase"></p>
-    <p class="rot">Conjunto de onde vêm as variáveis</p>
-    <div class="j-parte"><p id="jParte" class="j-parte-nome">Nenhum conjunto escolhido</p><button id="jMudar" type="button" class="ligacao">Escolher outro conjunto</button></div>
-    <p id="jInfo" class="j-info" aria-live="polite"></p>
-    <label id="jAgregWrap" class="rot" for="jAgreg" hidden>Conversão das frequências
-      <select id="jAgreg">
-        <option value="media">Média do período (taxas, índices, preços)</option>
-        <option value="fim">Valor do fim do período (saldos, como moeda e reservas)</option>
-        <option value="soma">Soma do período (fluxos, como exportações)</option>
-      </select>
-    </label>
-    <div id="jVarsWrap" hidden>
-      <div class="j-cabeca"><span class="rot">Variáveis a acrescentar</span>
-        <input id="jFiltro" type="search" placeholder="Procurar" aria-label="Procurar variáveis">
-        <button id="jTodas" type="button" class="ligacao">Marcar todas</button></div>
-      <div id="jVars" class="j-vars"></div>
+<dialog id="dlgEscrever" class="dialogo dlg-escrever" aria-labelledby="tEscrever">
+  <form id="fEscrever" novalidate>
+    <div class="gaveta-topo"><h2 id="tEscrever">Escrever dados</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <div class="esc-onde" role="radiogroup" aria-label="Onde escrever">
+      <label class="opcao"><input type="radio" name="onde" value="folha" checked> Nesta folha</label>
+      <label class="opcao"><input type="radio" name="onde" value="nova"> Numa folha nova</label>
     </div>
-    <p id="jErro" class="aviso-metodo" role="alert" hidden></p>
-    <div class="j-accoes">
-      <button id="jOk" type="button" class="primario" disabled>Juntar e analisar</button>
-      <button type="submit" value="cancelar" class="secundario">Cancelar</button>
+    <div id="escNova" class="esc-linha" hidden>
+      <label class="rot">Frequência<select name="freq"><option value="anual">Anual</option><option value="trimestral">Trimestral</option><option value="mensal">Mensal</option></select></label>
+      <label class="rot">Primeiro período<input type="text" name="inicio" autocomplete="off" spellcheck="false"></label>
+      <label class="rot">Último período<input type="text" name="fim" autocomplete="off" spellcheck="false"></label>
     </div>
+    <div class="esc-linha">
+      <label class="rot" id="escQual">Variável<select name="qual"></select></label>
+      <label class="rot" id="escNome">Nome<input type="text" name="nome" autocomplete="off" spellcheck="false" maxlength="60" placeholder="inflacao_luanda"></label>
+      <label class="rot esc-rotulo"><span>Descrição <span class="opcional">(opcional)</span></span><input type="text" name="rotulo" autocomplete="off" maxlength="160" placeholder="Inflação homóloga em Luanda (%)"></label>
+    </div>
+    <p class="ajuda" id="escAjuda">Um valor por período; deixe vazio o que não souber. Pode colar uma coluna copiada de uma folha de cálculo: os valores preenchem os períodos seguintes. Use vírgula ou ponto nas casas decimais.</p>
+    <div class="esc-grelha-caixa"><table class="esc-grelha"><thead><tr><th scope="col" id="escCabeca">Período</th><th scope="col">Valor</th></tr></thead><tbody id="escLinhas"></tbody></table></div>
+    <div class="linha-accoes esc-mais">
+      <button type="button" class="mini" id="btEscMais">Acrescentar um período no fim</button>
+      <span id="escConta" class="esc-conta" aria-live="polite"></span>
+    </div>
+    <p id="escErro" class="aviso-metodo" role="alert" hidden></p>
+    <div class="dialogo-accoes"><button type="button" class="secundario" data-fechar>Cancelar</button><button type="submit" class="primario" id="btEscGuardar">Guardar na folha</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgImportar" class="dialogo dlg-importar" aria-labelledby="tImportar">
+  <form id="fImportar" method="dialog">
+    <div class="gaveta-topo"><h2 id="tImportar">Importar dados</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <p id="impInfo" class="ajuda"></p>
+    <div class="esc-onde" role="radiogroup" aria-label="O que fazer com os dados">
+      <label class="opcao"><input type="radio" name="destino" value="nova" checked> Abrir numa folha nova</label>
+      <label class="opcao"><input type="radio" name="destino" value="folha"> Acrescentar variáveis a esta folha</label>
+    </div>
+    <div id="impVarsCaixa" hidden>
+      <p id="impAviso" class="j-info"></p>
+      <label id="impAgregCaixa" class="rot" hidden>Conversão das frequências
+        <select id="impAgreg">
+          <option value="media">Média do período (taxas, índices, preços)</option>
+          <option value="fim">Valor do fim do período (saldos, como moeda e reservas)</option>
+          <option value="soma">Soma do período (fluxos, como exportações)</option>
+        </select>
+      </label>
+      <div class="j-cabeca"><span class="rot">Variáveis a acrescentar</span><button id="impTodas" type="button" class="ligacao">Desmarcar todas</button></div>
+      <div id="impVars" class="j-vars"></div>
+    </div>
+    <p id="impErro" class="aviso-metodo" role="alert" hidden></p>
+    <div class="dialogo-accoes"><button type="submit" value="cancelar" class="secundario">Cancelar</button><button id="impOk" type="button" class="primario">Abrir</button></div>
   </form>
 </dialog>
 </body>

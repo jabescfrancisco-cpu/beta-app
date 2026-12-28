@@ -1,9 +1,17 @@
 # Beta · Data Kapital — site para o GitHub Pages
 
-Esta pasta é o site do Beta 0.10.0: a página (`index.html`), os estilos, o código, os dados de Angola, os
+Esta pasta é o site do Beta 0.11.0: a página (`index.html`), os estilos, o código, os dados de Angola, os
 manuais de apoio e o motor de cálculo. Os cálculos correm no navegador de quem visita; os dados só saem dele
 quando a pessoa guarda um projecto no seu perfil. Na primeira visita, o ambiente de cálculo em Python vem da CDN
 oficial do Pyodide.
+
+## Folha de variáveis
+
+O painel de dados mostra a folha de variáveis, com o período de cada série por baixo do nome. «Acrescentar
+variáveis» abre as bases numa gaveta ao lado da folha: cada base mostra as suas variáveis e cada uma entra na
+folha com um clique, uma a uma, mesmo vindas de bases e frequências diferentes. Na mesma folha podem escrever-se
+dados período a período e importar-se ficheiros CSV ou Excel, incluindo os livros .xls antigos (o leitor,
+`py/xlrd.json`, tem a licença em `py/LICENCA-xlrd.txt`).
 
 ## Contas
 
