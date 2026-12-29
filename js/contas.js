@@ -244,6 +244,8 @@ async function sair() {
 function renderMenuConta() {
   const m = $('#menuConta');
   m.hidden = !perfil;
+  // O Início e os Desafios ouvem este aviso: a saudação e o progresso dos desafios são de cada conta.
+  window.dispatchEvent(new CustomEvent('beta:conta', { detail: perfil ? { id: perfil.id, nome: perfil.nome || '' } : null }));
   if (!perfil) return;
   $('#contaIniciais').textContent = iniciais(perfil);
   $('#contaNomeCurto').textContent = (perfil.nome || perfil.email || '').split(/\s+/)[0];

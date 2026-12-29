@@ -9,6 +9,8 @@ import { IA, detectarIA, perguntarIA, textoParaHtml } from './ai.js';
 import { PEDIDOS, FERRAMENTAS } from './copiloto-regras.js';
 import { contasActivas, iniciarContas, esquecerProjectoDoPerfil } from './contas.js';
 import { carregarEstudos, escolherEstudos, temasDe, variaveisDoResultado, htmlEstudos, referenciaApa, citacao, TEMAS } from './estudos.js';
+import { iniciarInicio, catalogoPronto, mostrouInicio, renderRecentes } from './inicio.js';
+import { iniciarDesafios, mostrouDesafios, renderCartaoDia, jogarDoInicio, emJogo, catalogoDisponivel, abrirPercurso, percursoDoMetodo } from './desafios.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -777,6 +779,25 @@ function abrirConjunto(id) {
 function aplicarMarcacao() {
   const v = S.marcar;
   S.marcar = null;
+  const pend = S.papelPendente;
+  S.papelPendente = null;
+  if (pend && v && pend.variavel === v) {
+    aplicarMarcacaoSimples(v);
+    // A escolha explícita vence a sugestão da base: se a variável era a dependente sugerida, a dependente passa a ser outra.
+    const s = S.sel[pend.metodo];
+    let troca = '';
+    if (s && pend.papel === 'xs' && s.y === v && S.resumo) {
+      const outra = S.resumo.colunas.find((c) => c.tipo === 'numérica' && c.nome !== v && !(s.xs || []).includes(c.nome));
+      if (outra) { s.y = outra.nome; troca = ` A variável dependente passou a ser «${nomeEcodigo(outra.nome).nome}».`; }
+    }
+    const motivo = atribuirPapel(pend.metodo, pend.papel, v);
+    aviso(motivo || `«${nomeEcodigo(v).nome}» é agora ${textoPapel(pend.papel)}, na folha desta base.${troca}`);
+    return;
+  }
+  aplicarMarcacaoSimples(v);
+}
+
+function aplicarMarcacaoSimples(v) {
   if (!v || !S.resumo || !S.resumo.colunas.some((c) => c.nome === v && c.tipo === 'numérica')) return;
   S.sel.explorar.vars = [v];
   for (const m of ['raiz', 'arima', 'medias_moveis', 'alisamento', 'comparar']) if (S.sel[m]) { S.sel[m].variavel = v; S.sel[m].transf = {}; }
@@ -1452,24 +1473,50 @@ function mostrarDadosBrutos() {
 }
 
 // ------------------------------------------------------------ formulários
-function opcoes(lista, escolhida) {
-  return lista.map((c) => `<option value="${esc(c.nome)}"${c.nome === escolhida ? ' selected' : ''}>${esc(c.nome)}</option>`).join('');
+// Nome legível de uma variável, quando o rótulo diz mais do que o código («Brent» para «brent» não diz).
+function nomeLegivel(cod) {
+  const { nome } = partirRotulo(rotuloVariavel(cod));
+  return nome && semAcentos(nome) !== semAcentos(cod) ? nome : '';
+}
+// O que mostrar de uma variável: o rótulo (ou o código, se não houver) e o código à parte, quando difere.
+function nomeEcodigo(cod) {
+  const { nome } = partirRotulo(rotuloVariavel(cod));
+  const mostrar = nome || cod;
+  return { nome: mostrar, cod: semAcentos(mostrar) !== semAcentos(cod) ? cod : '' };
 }
 
-function chips(nome, lista, marcadas, ordem = false) {
-  return `<div class="chips" role="group">${lista.map((c) => {
+function opcoes(lista, escolhida) {
+  return lista.map((c) => {
+    const { nome, cod } = nomeEcodigo(c.nome);
+    return `<option value="${esc(c.nome)}"${c.nome === escolhida ? ' selected' : ''}>${esc(cod ? `${nome} (${cod})` : nome)}</option>`;
+  }).join('');
+}
+
+const ICO_LUPA = '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+const ICO_MAIS = '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+// Caixas das variáveis de um papel com várias escolhas: o nome legível, o código por baixo e, no fim, o botão que
+// procura noutras bases («outras» é o nome do papel, para o título da janela de escolha).
+function chips(nome, lista, marcadas, ordem = false, outras = null) {
+  return `<div class="chips com-nomes" role="group">${lista.map((c) => {
     const i = marcadas.indexOf(c.nome);
+    const nc = nomeEcodigo(c.nome);
     return `<label class="chip${i >= 0 ? ' on' : ''}" title="${esc(rotuloVariavel(c.nome))}"><input type="checkbox" name="${nome}" value="${esc(c.nome)}"${i >= 0 ? ' checked' : ''}>`
-      + `<span>${esc(c.nome)}</span>${ordem && i >= 0 ? `<b class="ordem" aria-label="posição ${i + 1}">${i + 1}</b>` : ''}</label>`;
-  }).join('')}</div>`;
+      + `<span class="chip-nome">${esc(nc.nome)}</span>${nc.cod ? `<span class="chip-cod">${esc(nc.cod)}</span>` : ''}`
+      + `${ordem && i >= 0 ? `<b class="ordem" aria-label="posição ${i + 1}">${i + 1}</b>` : ''}</label>`;
+  }).join('')}${outras ? `<button type="button" class="bt-outras" data-outras="${nome}" data-rotulo="${esc(outras)}">${ICO_MAIS} Acrescentar de outra base</button>` : ''}</div>`;
 }
 
 function selTransf(v, atual) {
   return `<select class="transf" data-var="${esc(v)}">${opcoesTransf(atual)}</select>`;
 }
 
+// Um papel de uma só variável: a lista da folha e o botão que procura em todas as bases.
 function campoVar(rotulo, nome, lista, valor, transf) {
-  return `<div class="campo-var"><label>${esc(rotulo)}<select name="${nome}">${opcoes(lista, valor)}</select></label>
+  const id = `campo-${nome}`;
+  return `<div class="campo-var"><div class="campo-papel"><label class="rot-papel" for="${id}">${esc(rotulo)}</label>
+    <div class="papel-linha"><select id="${id}" name="${nome}">${opcoes(lista, valor)}</select>
+    <button type="button" class="bt-outras" data-outras="${nome}" data-rotulo="${esc(rotulo)}" aria-label="${esc(rotulo)}: procurar em todas as bases">${ICO_LUPA} Todas as bases</button></div></div>
     <label>Transformação${selTransf(valor, (transf || {})[valor])}</label></div>`;
 }
 
@@ -1524,7 +1571,7 @@ function formInferencia(s, series) {
       (porPeriodos ? `<div class="campos">${corte(0, 'O 2.º período começa em')}${corte(1, 'O 3.º período começa em')}${corte(2, 'O 4.º período começa em')}</div>` : '') +
       `<div class="campos">${alfa}</div>`;
   } else if (s.teste === 'correlacao') {
-    campos = `<fieldset><legend>Variáveis (duas ou mais)</legend>${chips('variaveis', series, s.variaveis)}</fieldset>${linhasTransf(s.variaveis, s.transf)}<div class="campos">${alfa}</div>`;
+    campos = `<fieldset><legend>Variáveis (duas ou mais)</legend>${chips('variaveis', series, s.variaveis, false, 'variáveis')}</fieldset>${linhasTransf(s.variaveis, s.transf)}<div class="campos">${alfa}</div>`;
   } else if (s.teste === 'normalidade') {
     campos = campoVar('Variável', 'variavel', series, s.variavel, s.transf);
   } else if (s.teste === 'quiquadrado') {
@@ -1576,9 +1623,14 @@ function formDashboard() {
   return dash().form();
 }
 
+const ICO_TACA = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4.5h8v4.2a4 4 0 0 1-8 0z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M8 6.5H5.2a2.6 2.6 0 0 0 2.9 3.4M16 6.5h2.8a2.6 2.6 0 0 1-2.9 3.4M12 12.7v3.3M8.5 19.5h7M9.8 16h4.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// Cabeça do método: a explicação, o manual e o percurso do método nos Desafios.
 function cabecaMetodo(m) {
   const man = m.manual ? `<button type="button" class="ligacao manual" data-acao="manual" data-manual="${m.manual}">Manual de apoio (PDF)</button>` : '';
-  return `<div class="cabeca-metodo"><p class="ajuda-metodo">${esc(m.ajuda)}</p>${man}</div>`;
+  const pc = percursoDoMetodo(S.metodo);
+  const quiz = pc ? `<button type="button" class="ir-percurso" data-percurso="${pc}" title="Abre nos Desafios o percurso deste método">${ICO_TACA} Testar conhecimentos</button>` : '';
+  return `<div class="cabeca-metodo"><p class="ajuda-metodo">${esc(m.ajuda)}</p>${man || quiz ? `<span class="cabeca-ligacoes">${man}${quiz}</span>` : ''}</div>`;
 }
 
 function renderFormulario() {
@@ -1611,13 +1663,13 @@ function renderFormulario() {
     const s = sel.explorar;
     if (S.chipsAbertos === undefined) S.chipsAbertos = series.length <= 12;
     corpo = `<details class="escolha-vars"${S.chipsAbertos ? ' open' : ''}><summary>Variáveis: <strong>${s.vars.length} de ${series.length}</strong> marcadas`
-      + `<span class="oculto"> (também pode marcá-las na lista do painel de dados)</span></summary>${chips('variaveis', series, s.vars)}</details>${linhasTransf(s.vars, s.transf)}`;
+      + `<span class="oculto"> (também pode marcá-las na lista do painel de dados)</span></summary>${chips('variaveis', series, s.vars, false, 'variáveis')}</details>${linhasTransf(s.vars, s.transf)}`;
   } else if (S.metodo === 'inferencia') {
     corpo = formInferencia(sel.inferencia, series);
   } else if (S.metodo === 'mqo') {
     const s = sel.mqo;
     corpo = `${campoVar('Variável dependente', 'y', series, s.y, s.transf)}
-      <fieldset><legend>Variáveis explicativas</legend>${chips('xs', regress.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      <fieldset><legend>Variáveis explicativas</legend>${chips('xs', regress.filter((c) => c.nome !== s.y), s.xs, false, 'variáveis explicativas')}</fieldset>
       ${linhasTransf(s.xs, s.transf)}
       <div class="campos"><label>Erros-padrão<select name="erros">
         <option value="HC1"${s.erros === 'HC1' ? ' selected' : ''}>Robustos à heterocedasticidade (HC1)</option>
@@ -1641,7 +1693,7 @@ function renderFormulario() {
         <label>q (MA)<input type="number" name="q" min="0" max="4" value="${esc(s.q)}" inputmode="numeric"></label></div>`;
   } else if (S.metodo === 'var') {
     const s = sel.var;
-    corpo = `<fieldset><legend>Variáveis, pela ordem de entrada (a ordem define a identificação dos choques)</legend>${chips('variaveis', series, s.variaveis, true)}</fieldset>
+    corpo = `<fieldset><legend>Variáveis, pela ordem de entrada (a ordem define a identificação dos choques)</legend>${chips('variaveis', series, s.variaveis, true, 'variáveis')}</fieldset>
       ${linhasTransf(s.variaveis, s.transf)}
       <div class="campos"><label>Critério para os desfasamentos<select name="criterio">
         ${['aic', 'bic', 'hqic'].map((c) => `<option value="${c}"${s.criterio === c ? ' selected' : ''}>${c.toUpperCase()}</option>`).join('')}</select></label>
@@ -1675,7 +1727,7 @@ function renderFormulario() {
   } else if (S.metodo === 'vec') {
     const s = sel.vec;
     const k = s.variaveis.length;
-    corpo = `<fieldset><legend>Variáveis (de 2 a 5), pela ordem de entrada: a primeira normaliza a relação de longo prazo</legend>${chips('variaveis', series, s.variaveis, true)}</fieldset>
+    corpo = `<fieldset><legend>Variáveis (de 2 a 5), pela ordem de entrada: a primeira normaliza a relação de longo prazo</legend>${chips('variaveis', series, s.variaveis, true, 'variáveis')}</fieldset>
       ${linhasTransf(s.variaveis, s.transf)}
       <div class="campos"><label>Termos determinísticos<select name="deterministico">
         ${[['co', 'Constante não restrita (dados com tendência)'], ['ci', 'Constante na relação de longo prazo'], ['coli', 'Constante não restrita e tendência na relação de longo prazo']]
@@ -1706,14 +1758,14 @@ function renderFormulario() {
         <label>O evento ocorre quando a variável é<select name="condicao">${[['>', 'maior do que'], ['>=', 'maior ou igual a'], ['<', 'menor do que'], ['<=', 'menor ou igual a'], ['==', 'igual a']]
           .map(([v, t]) => `<option value="${v}"${s.condicao === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Valor de referência<input type="text" name="valor" value="${esc(s.valor)}" placeholder="mediana" inputmode="decimal"></label></div>`}
-      <fieldset><legend>Variáveis explicativas</legend>${chips('xs', regress.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      <fieldset><legend>Variáveis explicativas</legend>${chips('xs', regress.filter((c) => c.nome !== s.y), s.xs, false, 'variáveis explicativas')}</fieldset>
       ${linhasTransf(s.xs, s.transf)}
       <div class="campos"><label>Modelo<select name="modelo">${[['logit', 'Logit (regressão logística)'], ['probit', 'Probit']]
         .map(([v, t]) => `<option value="${v}"${s.modelo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
   } else if (S.metodo === 'painel') {
     const s = sel.painel;
     corpo = `${campoVar('Variável dependente', 'y', series, s.y, s.transf)}
-      <fieldset><legend>Variáveis explicativas</legend>${chips('xs', regress.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      <fieldset><legend>Variáveis explicativas</legend>${chips('xs', regress.filter((c) => c.nome !== s.y), s.xs, false, 'variáveis explicativas')}</fieldset>
       ${linhasTransf(s.xs, s.transf)}
       <div class="campos"><label>Modelo<select name="efeitos">${[['auto', 'Escolher pelos testes (recomendado)'], ['fixos', 'Efeitos fixos'], ['aleatorios', 'Efeitos aleatórios'], ['agrupado', 'MQO agrupado']]
         .map(([v, t]) => `<option value="${v}"${s.efeitos === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -1724,7 +1776,7 @@ function renderFormulario() {
     const s = sel.ardl;
     const marcadasA = s.xs.filter((x) => (s.assimetricas || []).includes(x));
     corpo = `${campoVar('Variável dependente', 'y', series, s.y, s.transf)}
-      <fieldset><legend>Variáveis explicativas (até quatro)</legend>${chips('xs', series.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      <fieldset><legend>Variáveis explicativas (até quatro)</legend>${chips('xs', series.filter((c) => c.nome !== s.y), s.xs, false, 'variáveis explicativas')}</fieldset>
       ${linhasTransf(s.xs, s.transf)}
       ${s.xs.length ? `<fieldset><legend>Separar subidas e descidas (NARDL)</legend>${chips('assim', s.xs.map((x) => ({ nome: x })), marcadasA)}
         <p class="ajuda">As variáveis marcadas entram divididas nas subidas e nas descidas acumuladas, para testar se têm efeitos diferentes.</p></fieldset>` : ''}
@@ -1736,7 +1788,7 @@ function renderFormulario() {
     const s = sel.quebras;
     const rot = S.resumo.rotulos || [];
     corpo = `${campoVar('Variável', 'y', series, s.y, s.transf)}
-      <fieldset><legend>Explicativas (opcional; sem elas, procuram-se mudanças no nível médio)</legend>${chips('xs', series.filter((c) => c.nome !== s.y), s.xs)}</fieldset>
+      <fieldset><legend>Explicativas (opcional; sem elas, procuram-se mudanças no nível médio)</legend>${chips('xs', series.filter((c) => c.nome !== s.y), s.xs, false, 'variáveis explicativas')}</fieldset>
       ${linhasTransf(s.xs, s.transf)}
       <div class="campos"><label>Testar uma data (Chow)<select name="data"><option value="">Nenhuma</option>${rot.map((r) => `<option${r === s.data ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
       <label>Parte aparada em cada ponta<select name="aparar">${[['0.1', '10%'], ['0.15', '15%'], ['0.2', '20%'], ['0.25', '25%']].map(([v, t]) => `<option value="${v}"${String(s.aparar) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -1756,7 +1808,7 @@ function renderFormulario() {
     const extra = S.metodo === 'acp'
       ? `<label>Componentes a reter<select name="componentes"><option value="auto"${s.componentes === 'auto' ? ' selected' : ''}>Pelo critério de Kaiser</option>${[1, 2, 3, 4, 5, 6].map((k) => `<option${String(s.componentes) === String(k) ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`
       : `<label>Número de grupos<select name="k"><option value="auto"${s.k === 'auto' ? ' selected' : ''}>Pela silhueta</option>${[2, 3, 4, 5, 6, 7, 8].map((k) => `<option${String(s.k) === String(k) ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
-    corpo = `<details class="escolha-vars" open><summary>Variáveis: <strong>${s.vars.length} de ${series.length}</strong> marcadas</summary>${chips('variaveis', series, s.vars)}</details>
+    corpo = `<details class="escolha-vars" open><summary>Variáveis: <strong>${s.vars.length} de ${series.length}</strong> marcadas</summary>${chips('variaveis', series, s.vars, false, 'variáveis')}</details>
       ${linhasTransf(s.vars, s.transf)}<div class="campos">${extra}</div>`;
   }
   const pronto = S.motorPronto;
@@ -2240,6 +2292,15 @@ function registar(r, metodo, args, origem, nota = '') {
 
 const ORIGEM = { copiloto: 'pedido pelo assistente Beta', arranque: 'análise inicial', correccao: 'correcção', caso: 'caso pronto' };
 
+function reabrirHistorico(i) {
+  const h = S.historico[i];
+  if (!h) return;
+  S.resultado = h.resultado;
+  if (h.conjunto === S.conjunto) sincronizar(h.metodo, h.args);
+  mostrarResultado(h.resultado, true);
+  if (h.conjunto !== S.conjunto) aviso(`Este modelo foi estimado com outro conjunto de dados (${h.conjuntoTitulo}).`);
+}
+
 function marcarCiclo() {
   const feitos = new Set(S.historico.filter((h) => h.conjunto === S.conjunto).map((h) => h.metodo));
   if (S.rel && S.rel.feito) feitos.add('relatorio');
@@ -2258,6 +2319,7 @@ function renderRegisto() {
     <span class="h-espec">${esc(h.espec)}${ORIGEM[h.origem] ? ` · ${ORIGEM[h.origem]}${h.nota ? `: ${esc(h.nota)}` : ''}` : ''}</span></button></li>`).join('')
     || '<li class="vazio">Ainda não há análises nesta sessão.</li>';
   $('#btExportarRegisto').disabled = !S.historico.length;
+  renderRecentes();
 }
 
 function registoCsv() {
@@ -2917,6 +2979,50 @@ function fecharAssistente(devolverFoco = true) {
   if (devolverFoco && tinhaFoco && !$('#btAssistente').hidden) $('#btAssistente').focus();
 }
 
+// ------------------------------------------------------------------ áreas: Início, Análise e Desafios
+const AREAS = { inicio: 'pInicio', analise: 'pTrabalho', desafios: 'pDesafios' };
+function mostrarArea(area, { inicial = false, focar = false } = {}) {
+  if (!AREAS[area]) area = 'inicio';
+  const antes = S.area;
+  S.area = area;
+  document.body.dataset.area = area;
+  for (const [a, id] of Object.entries(AREAS)) $(`#${id}`).hidden = a !== area;
+  $$('#areas [data-area]').forEach((b) => { if (b.dataset.area === area) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $('.saltar').setAttribute('href', `#${AREAS[area]}`);
+  try {
+    const u = new URL(location.href);
+    if (area === 'inicio') u.searchParams.delete('area'); else u.searchParams.set('area', area);
+    if (u.href !== location.href) history.replaceState(history.state, '', u.href);
+  } catch { /* endereço sem histórico */ }
+  window.dispatchEvent(new CustomEvent('beta:area', { detail: area }));
+  if (area !== 'analise') { const d = $('#dlgCatalogo'); if (d.open) d.close(); }
+  if (area === 'inicio') mostrouInicio();
+  if (area === 'desafios') mostrouDesafios();
+  if (!inicial && antes !== area) {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (focar) $(`#${AREAS[area]}`).focus({ preventScroll: true });
+  }
+}
+
+const API = {
+  catalogo: () => S.catalogo,
+  casos: () => CASOS.map((c) => ({ id: c.id, titulo: c.titulo, pergunta: c.pergunta, metodo: METODOS[c.metodo].nome,
+    conjunto: (S.catalogo.find((e) => e.id === c.conjunto) || {}).titulo || '' })),
+  nMetodos: () => Object.keys(METODOS).filter((m) => !['dashboard', 'relatorio'].includes(m)).length,
+  historico: () => S.historico.map((h, i) => ({ i, titulo: h.titulo, metodo: (METODOS[h.metodo] || {}).nome || h.metodo, hora: h.hora, conjunto: h.conjuntoTitulo })),
+  mostrarArea: (a) => mostrarArea(a, { focar: true }),
+  abrirBases: () => { mostrarArea('analise'); mostrarVista('dados'); abrirCatalogo(); },
+  analisarSerie: (id, v) => { mostrarArea('analise'); escolherDoCatalogo(id, v); },
+  abrirCaso: (id) => { mostrarArea('analise'); abrirCaso(id); },
+  reabrir: (i) => { mostrarArea('analise'); mostrarVista('analise'); reabrirHistorico(i); },
+  importar: () => { mostrarArea('analise'); mostrarVista('dados'); $('#inFicheiro').click(); },
+  escrever: () => { mostrarArea('analise'); mostrarVista('dados'); $('#btEscrever').click(); },
+  relatorio: () => { mostrarArea('analise'); irParaRelatorio(); },
+  irPara: (metodo) => { mostrarArea('analise'); if (METODOS[metodo]) { irPara(metodo); mostrarVista('analise'); } },
+  cartaoDia: (el) => renderCartaoDia(el),
+  jogarDesafio: (qual) => jogarDoInicio(qual),
+};
+
 function mostrarVista(v) {
   document.body.dataset.vista = v;
   $$('#vistas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === v)));
@@ -3082,6 +3188,21 @@ function agregacaoProvavel(rotulo, nome) {
   return 'media';
 }
 
+// Junta a variável «v» do conjunto «id» à folha. Devolve { pergunta } quando as frequências diferem e falta escolher
+// como converter, ou { novas, rotulo } depois de a juntar. Quem chama trata do estado S.aMudarFolha.
+async function juntarNaFolha(id, v, agregacao = null) {
+  const J = await carregarParte(id);
+  const a = S.resumo, b = J.resumo;
+  const freqs = a.estrutura === 'temporal' && b.estrutura === 'temporal' && a.frequencia && b.frequencia && a.frequencia !== b.frequencia;
+  const painelSerie = a.estrutura === 'painel' && b.estrutura === 'temporal' && b.frequencia && b.frequencia !== 'anual';
+  const rotulo = (J.ent.variaveis || {})[v] || v;
+  if ((freqs || painelSerie) && !agregacao) return { pergunta: { texto: textoPerguntaFreq(a, b), agreg: agregacaoProvavel(rotulo, v), freq: b.frequencia || '' } };
+  const { novas } = await mudarFolha((destino) => Motor.chamar('combinar', { nome: destino, base: S.conjunto, parte: J.nome, variaveis: [v],
+    agregacao: agregacao || 'media', unidades: [(S.entrada.unidade || {}).singular || null, (J.ent.unidade || {}).singular || null] }),
+  { acrescentar: { conjunto: id, ent: J.ent, variaveis: [v] } });
+  return { novas, rotulo };
+}
+
 async function acrescentarVariavel(id, v, agregacao = null) {
   if (!S.motorPronto) { aviso('O motor ainda está a preparar-se. Tente dentro de momentos.'); return; }
   if (!S.resumo || !S.entrada || S.aMudarFolha) return;
@@ -3093,24 +3214,17 @@ async function acrescentarVariavel(id, v, agregacao = null) {
   if (botao) { botao.disabled = true; botao.textContent = 'A acrescentar…'; }
   let foco = null;
   try {
-    const J = await carregarParte(id);
-    const a = S.resumo, b = J.resumo;
-    const freqs = a.estrutura === 'temporal' && b.estrutura === 'temporal' && a.frequencia && b.frequencia && a.frequencia !== b.frequencia;
-    const painelSerie = a.estrutura === 'painel' && b.estrutura === 'temporal' && b.frequencia && b.frequencia !== 'anual';
-    const rot = (J.ent.variaveis || {})[v] || v;
-    if ((freqs || painelSerie) && !agregacao) {
-      CAT.pergunta = { chave, texto: textoPerguntaFreq(a, b), agreg: agregacaoProvavel(rot, v) };
+    const r = await juntarNaFolha(id, v, agregacao);
+    if (r.pergunta) {
+      CAT.pergunta = { chave, texto: r.pergunta.texto, agreg: r.pergunta.agreg };
       foco = '[data-agreg]';
       return;
     }
     CAT.pergunta = null;
-    const { novas } = await mudarFolha((destino) => Motor.chamar('combinar', { nome: destino, base: S.conjunto, parte: J.nome, variaveis: [v],
-      agregacao: agregacao || 'media', unidades: [(S.entrada.unidade || {}).singular || null, (J.ent.unidade || {}).singular || null] }),
-    { acrescentar: { conjunto: id, ent: J.ent, variaveis: [v] } });
-    S.ultimaAcrescentada = `«${partirRotulo(rot).nome || v}»${novas[0] && novas[0] !== v ? ` (como ${novas[0]})` : ''}`;
+    S.ultimaAcrescentada = `«${partirRotulo(r.rotulo).nome || v}»${r.novas[0] && r.novas[0] !== v ? ` (como ${r.novas[0]})` : ''}`;
     foco = posicao >= 0 ? posicao : null;
-    S.ultimasNovas = novas;
-    mostrarNaFolha(novas);
+    S.ultimasNovas = r.novas;
+    mostrarNaFolha(r.novas);
   } catch (e) {
     CAT.pergunta = null;
     aviso(e.message, 'erro');
@@ -3127,6 +3241,233 @@ async function acrescentarVariavel(id, v, agregacao = null) {
   }
 }
 
+// ------------------------------------------------------------ escolher variáveis de qualquer base
+// Nos formulários, cada papel (dependente, explicativas, séries) aceita variáveis da folha e de todas as bases do
+// catálogo. Uma variável de outra base entra na folha, com a pergunta das frequências quando é preciso, e fica logo
+// escolhida no papel. Nos papéis de várias variáveis, a janela fica aberta para escolher mais.
+const ESCV = { papel: null, rotulo: '', metodo: null, multi: false, consulta: '', filtro: 'todas', pergunta: null, ocupado: null, nota: '', abertas: new Set() };
+const PAPEIS_MULTI = new Set(['xs', 'variaveis']);
+const MAX_ESC = 150;
+const partirChave = (k) => [k.slice(0, k.lastIndexOf('|')), k.slice(k.lastIndexOf('|') + 1)];
+
+function tituloEscolha(papel, rotulo) {
+  if (papel === 'xs') return 'Acrescentar variáveis explicativas';
+  if (papel === 'variaveis') return 'Acrescentar variáveis';
+  const t = String(rotulo || 'Variável').split(' (')[0];
+  return `Escolher a ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+}
+
+function textoPapel(papel) {
+  return { y: 'a variável dependente', var_a: 'a variável A', var_b: 'a variável B', xs: 'uma das explicativas', variaveis: 'uma das variáveis escolhidas' }[papel] || 'a série escolhida';
+}
+
+function chaveVariaveis(metodo) { return ['explorar', 'acp', 'agrupamentos'].includes(metodo) ? 'vars' : 'variaveis'; }
+
+function escolhidasNoPapel() {
+  const s = S.sel[ESCV.metodo] || {};
+  const p = ESCV.papel;
+  if (p === 'xs') return s.xs || [];
+  if (p === 'variaveis') return s[chaveVariaveis(ESCV.metodo)] || [];
+  if (p === 'var_a') return [(s.variaveis || [])[0]].filter(Boolean);
+  if (p === 'var_b') return [(s.variaveis || [])[1]].filter(Boolean);
+  return [s[p]].filter(Boolean);
+}
+
+function abrirEscolha(papel, rotulo) {
+  if (!S.resumo || !S.sel[S.metodo] || !S.catalogo.length) return;
+  Object.assign(ESCV, { papel, rotulo, metodo: S.metodo, multi: PAPEIS_MULTI.has(papel), consulta: '', filtro: 'todas', pergunta: null, ocupado: null, nota: '' });
+  ESCV.abertas.clear();
+  $('#tEscolher').textContent = tituloEscolha(papel, rotulo);
+  $('#escSub').textContent = `${METODOS[S.metodo].nome}. As variáveis de outras bases entram na folha quando as escolhe.`;
+  $('#inEscolher').value = '';
+  renderEscolha();
+  const d = $('#dlgEscolher');
+  if (!d.open) d.showModal();
+  $('#escLista').scrollTop = 0;
+  $('#inEscolher').focus();
+}
+
+// Põe a coluna «col» da folha no papel em escolha. Devolve o motivo, quando não a pode pôr.
+function atribuirPapel(metodo, papel, col) {
+  const s = S.sel[metodo];
+  if (!s || !S.resumo || !S.resumo.colunas.some((c) => c.nome === col && c.tipo === 'numérica')) return 'Essa variável não está na folha.';
+  const lim = { ardl: 4, quebras: 4, vec: 5 }[metodo];
+  if (papel === 'xs') {
+    if (col === s.y) return 'Essa é a variável dependente: escolha outra para explicativa.';
+    if (!s.xs.includes(col)) {
+      if (lim && s.xs.length >= lim) return `Este método aceita até ${lim === 4 ? 'quatro' : lim} variáveis explicativas.`;
+      s.xs = [...s.xs, col];
+    }
+  } else if (papel === 'variaveis') {
+    const k = chaveVariaveis(metodo);
+    if (!(s[k] || []).includes(col)) {
+      if (lim && s[k].length >= lim) return `Este método aceita até ${lim === 5 ? 'cinco' : lim} variáveis.`;
+      s[k] = [...(s[k] || []), col];
+    }
+  } else if (papel === 'var_a' || papel === 'var_b') {
+    const v = [...(s.variaveis || [])];
+    v[papel === 'var_a' ? 0 : 1] = col;
+    s.variaveis = v;
+  } else if (papel === 'y') {
+    s.y = col;
+    if (Array.isArray(s.xs)) s.xs = s.xs.filter((x) => x !== col);
+    if (Array.isArray(s.assimetricas)) s.assimetricas = s.assimetricas.filter((x) => x !== col);
+  } else s[papel] = col;
+  return null;
+}
+
+function escolherNaFolha(col, entrou = false) {
+  const motivo = atribuirPapel(ESCV.metodo, ESCV.papel, col);
+  if (motivo) { ESCV.nota = motivo; renderEscolha(); return; }
+  if (ESCV.metodo === S.metodo) renderFormulario();
+  if (ESCV.metodo === 'explorar') renderListaVariaveis();
+  const nome = nomeEcodigo(col).nome;
+  if (!ESCV.multi) {
+    $('#dlgEscolher').close();
+    if (entrou) aviso(`«${nome}» entrou na folha e é agora ${textoPapel(ESCV.papel)}.`);
+    const alvo = $(`#fMetodo [data-outras="${CSS.escape(ESCV.papel)}"]`);
+    if (alvo) alvo.focus({ preventScroll: true });
+    return;
+  }
+  ESCV.nota = entrou ? `«${nome}» entrou na folha e foi escolhida.` : `«${nome}» foi escolhida.`;
+  renderEscolha();
+}
+
+async function escolherDaBase(id, v, agregacao = null) {
+  if (ESCV.ocupado || S.aMudarFolha) return;
+  const col = estaNaFolha(id, v);
+  if (col) { escolherNaFolha(col); return; }
+  if (!S.motorPronto) { ESCV.nota = 'O motor ainda está a preparar-se. Tente dentro de momentos.'; renderEscolha(); return; }
+  const chave = `${id}|${v}`;
+  ESCV.ocupado = chave;
+  ESCV.pergunta = null;
+  ESCV.nota = '';
+  renderEscolha();
+  S.aMudarFolha = true;
+  let feito = false;
+  try {
+    const r = await juntarNaFolha(id, v, agregacao);
+    if (r.pergunta) { ESCV.pergunta = { chave, ...r.pergunta }; return; }
+    S.ultimasNovas = r.novas;
+    mostrarNaFolha(r.novas);
+    feito = r.novas[0];
+  } catch (e) {
+    ESCV.nota = e.message;
+  } finally {
+    S.aMudarFolha = false;
+    ESCV.ocupado = null;
+    if (feito) escolherNaFolha(feito, true);
+    else if ($('#dlgEscolher').open) {
+      renderEscolha();
+      const sel = $('#escLista [data-esc-agreg]');
+      if (sel) sel.focus();
+    }
+  }
+}
+
+// Em vez de juntar, abre só a base da variável (a folha passa a ser essa base) e põe a variável no papel.
+function abrirSoBase(id, v) {
+  S.papelPendente = { metodo: ESCV.metodo, papel: ESCV.papel, variavel: v };
+  $('#dlgEscolher').close();
+  S.marcar = v;
+  abrirConjunto(id);
+}
+
+function linhaEscolha({ nome, meta, botao, escolhida = false, pergunta = '' }) {
+  return `<li class="esc-v${escolhida ? ' escolhida' : ''}"><div class="esc-v-texto"><span class="esc-v-nome">${nome}</span><span class="esc-v-meta">${meta}</span></div>${botao}${pergunta}</li>`;
+}
+
+function perguntaEscolha(e, chave) {
+  const q = ESCV.pergunta;
+  if (!q || q.chave !== chave) return '';
+  return `<div class="esc-pergunta" role="group" aria-label="Frequências diferentes"><p>${esc(q.texto)}</p>
+    <label class="rot">Valor de cada período<select data-esc-agreg>
+      <option value="media"${q.agreg === 'media' ? ' selected' : ''}>a média (taxas, índices, preços)</option>
+      <option value="fim"${q.agreg === 'fim' ? ' selected' : ''}>o valor do fim (saldos: moeda, reservas)</option>
+      <option value="soma"${q.agreg === 'soma' ? ' selected' : ''}>a soma (fluxos: exportações)</option></select></label>
+    <div class="linha-accoes"><button type="button" class="mini primario" data-esc-agreg-ok="${esc(chave)}">Acrescentar à folha</button>
+      <button type="button" class="ligacao" data-esc-abrir="${esc(chave)}">Abrir só esta base${q.freq ? `, ${esc(q.freq)}` : ''}</button>
+      <button type="button" class="ligacao" data-esc-nao>Cancelar</button></div>
+    <p class="ajuda">Ao abrir só esta base, a folha passa a ter apenas as variáveis dela.</p></div>`;
+}
+
+function renderEscolha() {
+  if (!S.resumo) return;
+  const termos = termosDe(ESCV.consulta);
+  const bate = (txt) => !termos.length || termos.every((t) => temTermo(semAcentos(txt), t));
+  const ja = new Set(escolhidasNoPapel());
+  const verbo = ESCV.multi ? 'Acrescentar' : 'Escolher';
+  const classes = [...new Set(S.catalogo.filter((e) => e.id !== S.conjunto).map(classeDe))];
+  if (ESCV.filtro !== 'todas' && ESCV.filtro !== 'folha' && !classes.includes(ESCV.filtro)) ESCV.filtro = 'todas';
+  $('#escFiltros').innerHTML = [['todas', 'Todas as bases'], ['folha', 'Na folha'], ...classes.map((c) => [c, c])]
+    .map(([id, t]) => `<button type="button" data-esc-filtro="${esc(id)}" aria-pressed="${ESCV.filtro === id}">${esc(t)}</button>`).join('');
+  let html = '';
+  // A folha activa.
+  if (ESCV.filtro === 'todas' || ESCV.filtro === 'folha') {
+    const folha = S.resumo.colunas.filter((c) => c.tipo === 'numérica' && bate(`${c.nome} ${rotuloVariavel(c.nome)}`));
+    if (folha.length) {
+      html += `<h3 class="esc-grupo"><span class="esc-g-t">Na folha</span><span class="esc-g-m">${esc(S.entrada ? S.entrada.titulo : '')}</span></h3><ul class="esc-vs">${folha.map((c) => {
+        const nome = nomeEcodigo(c.nome).nome;
+        const { unidade } = partirRotulo(rotuloVariavel(c.nome));
+        const per = c.periodo ? textoIntervalo(c.periodo) : '';
+        const escolhida = ja.has(c.nome);
+        return linhaEscolha({ nome: realcar(nome || c.nome, termos), escolhida,
+          meta: `${per ? `<b>${esc(per)}</b>, ` : ''}${esc([c.nome, unidade].filter(Boolean).join(', '))}`,
+          botao: escolhida ? `<button type="button" class="mini feito" disabled>Escolhida</button>`
+            : `<button type="button" class="mini" data-esc-folha="${esc(c.nome)}">${verbo}</button>` });
+      }).join('')}</ul>`;
+    } else if (ESCV.filtro === 'folha') html += `<p class="esc-vazio">Nenhuma variável da folha tem «${esc(ESCV.consulta.trim())}».</p>`;
+  }
+  // As outras bases do catálogo.
+  if (ESCV.filtro !== 'folha') {
+    const linhaBase = (e, v) => {
+      const chave = `${e.id}|${v.nome}`;
+      const col = estaNaFolha(e.id, v.nome);
+      const { nome, unidade } = partirRotulo(v.rotulo);
+      const est = estruturaDe(e);
+      const per = v.periodo ? textoIntervalo(v.periodo) : est === 'seccional' ? 'corte transversal' : '';
+      const extras = [e.frequencia && est !== 'seccional' ? e.frequencia : '', est === 'painel' ? 'painel' : '', [v.nome, unidade].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+      const escolhida = col && ja.has(col);
+      let botao;
+      if (ESCV.ocupado === chave) botao = '<button type="button" class="mini" disabled>A acrescentar…</button>';
+      else if (escolhida) botao = '<button type="button" class="mini feito" disabled>Escolhida</button>';
+      else if (col) botao = `<button type="button" class="mini" data-esc-folha="${esc(col)}">${verbo}</button>`;
+      else botao = `<button type="button" class="mini" data-esc-conj="${esc(e.id)}" data-esc-var="${esc(v.nome)}"${ESCV.ocupado ? ' disabled' : ''}>${verbo}</button>`;
+      return linhaEscolha({ nome: realcar(nome || v.nome, termos), escolhida, meta: `${per ? `<b>${esc(per)}</b>, ` : ''}${esc(extras)}${col ? ', na folha' : ''}`, botao, pergunta: perguntaEscolha(e, chave) });
+    };
+    const bases = S.catalogo.filter((e) => e.id !== S.conjunto && (ESCV.filtro === 'todas' || classeDe(e) === ESCV.filtro));
+    if (termos.length) {
+      const ids = new Set(bases.map((e) => e.id));
+      const achados = pesquisarCatalogo(ESCV.consulta).filter((a) => ids.has(a.e.id) && a.vars.length);
+      let n = 0;
+      const grupos = [];
+      for (const { e, vars } of achados) {
+        if (n >= MAX_ESC) break;
+        const todas = variaveisDoConjunto(e);
+        const lista = todas.filter((v) => vars.some((x) => x.nome === v.nome)).slice(0, MAX_ESC - n);
+        n += lista.length;
+        if (lista.length) grupos.push(`<h3 class="esc-grupo"><span class="esc-g-t">${realcar(e.titulo, termos)}</span><span class="esc-g-m">${esc(fonteCurta(e))}</span></h3><ul class="esc-vs">${lista.map((v) => linhaBase(e, v)).join('')}</ul>`);
+      }
+      html += grupos.join('');
+      if (n >= MAX_ESC) html += `<p class="esc-vazio">Há mais variáveis com «${esc(ESCV.consulta.trim())}». Escreva mais uma palavra para as encontrar.</p>`;
+      if (!grupos.length && !html) html = `<p class="esc-vazio">Nenhuma variável tem «${esc(ESCV.consulta.trim())}» no nome. Experimente outra palavra, como inflação, câmbio, crédito ou exportações.</p>`;
+    } else {
+      html += bases.length ? `<h3 class="esc-grupo"><span class="esc-g-t">Noutras bases</span><span class="esc-g-m">abra uma base ou escreva o nome da variável</span></h3>${bases.map((e) => {
+        const todas = variaveisDoConjunto(e);
+        if (!todas.length) return '';
+        const aberta = ESCV.abertas.has(e.id) || (ESCV.pergunta && ESCV.pergunta.chave.startsWith(`${e.id}|`));
+        const meta = [fonteCurta(e), e.frequencia || (estruturaDe(e) === 'seccional' ? 'corte transversal' : ''), `${fmtInt(todas.length)} ${todas.length === 1 ? 'variável' : 'variáveis'}`].filter(Boolean).join(', ');
+        return `<details class="esc-base" data-esc-base="${esc(e.id)}"${aberta ? ' open' : ''}><summary><span>${esc(e.titulo)}</span><span class="esc-base-meta">${esc(meta)}</span></summary>
+          <ul class="esc-vs">${aberta ? todas.map((v) => linhaBase(e, v)).join('') : ''}</ul></details>`;
+      }).join('')}` : '';
+    }
+  }
+  $('#escLista').innerHTML = html || '<p class="esc-vazio">Não há variáveis para mostrar.</p>';
+  const n = escolhidasNoPapel().length;
+  const estado = ESCV.ocupado ? 'A acrescentar a variável à folha…'
+    : ESCV.nota || (ESCV.multi ? `${n === 1 ? '1 variável escolhida' : `${fmtInt(n)} variáveis escolhidas`} neste papel.` : '');
+  $('#escEstado').textContent = estado;
+}
 async function retirarVariavel(nome) {
   const col = S.resumo && S.resumo.colunas.find((c) => c.nome === nome);
   if (!col || S.aMudarFolha) return;
@@ -3501,7 +3842,12 @@ function ligarEventos() {
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     const escrita = t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
-    if (e.key === '/' && !escrita && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) { e.preventDefault(); abrirCatalogo(); }
+    if (e.key === '/' && !escrita && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]')) {
+      if (S.area === 'desafios' && emJogo()) return;
+      e.preventDefault();
+      mostrarArea('analise');
+      abrirCatalogo();
+    }
   });
   $('#inCatalogo').addEventListener('input', (e) => {
     CAT.consulta = e.target.value; CAT.classe = 'todas'; CAT.pergunta = null; CAT.fechados.clear(); CAT.todas.clear();
@@ -3690,6 +4036,58 @@ function ligarEventos() {
   });
   // Botões de fechar dos diálogos.
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-fechar]'); if (b) b.closest('dialog')?.close(); });
+  // Escolher variáveis de qualquer base, a partir dos formulários dos métodos.
+  $('#fMetodo').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-outras]');
+    if (b) { e.preventDefault(); abrirEscolha(b.dataset.outras, b.dataset.rotulo); return; }
+    const pc = e.target.closest('[data-percurso]');
+    if (pc) { e.preventDefault(); abrirPercurso(pc.dataset.percurso); }
+  });
+  $('#inEscolher').addEventListener('input', (e) => { ESCV.consulta = e.target.value; ESCV.pergunta = null; ESCV.nota = ''; renderEscolha(); $('#escLista').scrollTop = 0; });
+  $('#inEscolher').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const b = $('#escLista .esc-v .mini:not(:disabled)');
+    if (b) b.click();
+  });
+  $('#escFiltros').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-esc-filtro]');
+    if (!b) return;
+    ESCV.filtro = b.dataset.escFiltro;
+    ESCV.pergunta = null;
+    renderEscolha();
+    $('#escLista').scrollTop = 0;
+  });
+  $('#escLista').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-esc-folha]');
+    if (f && !f.disabled) { ESCV.nota = ''; escolherNaFolha(f.dataset.escFolha); return; }
+    const b = e.target.closest('[data-esc-conj]');
+    if (b && !b.disabled) { escolherDaBase(b.dataset.escConj, b.dataset.escVar); return; }
+    const ok = e.target.closest('[data-esc-agreg-ok]');
+    if (ok) {
+      const [id, v] = partirChave(ok.dataset.escAgregOk);
+      const sel = ok.closest('.esc-pergunta').querySelector('[data-esc-agreg]');
+      escolherDaBase(id, v, sel ? sel.value : 'media');
+      return;
+    }
+    const ab = e.target.closest('[data-esc-abrir]');
+    if (ab) { const [id, v] = partirChave(ab.dataset.escAbrir); abrirSoBase(id, v); return; }
+    if (e.target.closest('[data-esc-nao]')) { ESCV.pergunta = null; renderEscolha(); }
+  });
+  // As bases abrem-se uma a uma (as variáveis só se desenham quando a base abre).
+  $('#escLista').addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!d.matches || !d.matches('details[data-esc-base]')) return;
+    const id = d.dataset.escBase;
+    if (d.open && !ESCV.abertas.has(id)) {
+      ESCV.abertas.add(id);
+      const lista = $('#escLista'), topo = lista.scrollTop;
+      renderEscolha();
+      lista.scrollTop = topo;
+      const nova = $(`#escLista details[data-esc-base="${CSS.escape(id)}"] .mini:not(:disabled)`);
+      if (nova && document.activeElement === document.body) nova.focus({ preventScroll: true });
+    } else if (!d.open) ESCV.abertas.delete(id);
+  }, true);
   // Imagem para partilhar: a pré-visualização segue o formato e os textos; o botão descarrega o PNG.
   const fImg = $('#fImagem');
   fImg.addEventListener('change', (e) => { if (e.target.name === 'img_formato') desenharImagem(); });
@@ -3880,14 +4278,8 @@ function ligarEventos() {
       const base = `dk-${S.mostrado.tipo}-${(S.conjunto || 'dados').replace(/[^\w-]/g, '')}`;
       descarregar({ nome: `${base}.py`, alternativo: `${base}.txt`, dados: S.mostrado.codigo, mime: 'text/x-python', botao: b });
     } else if (acao === 'interpretar') pedirCopiloto('interpretar');
-    else if (acao === 'reabrir') {
-      const h = S.historico[Number(b.dataset.i)];
-      if (!h) return;
-      S.resultado = h.resultado;
-      if (h.conjunto === S.conjunto) sincronizar(h.metodo, h.args);
-      mostrarResultado(h.resultado, true);
-      if (h.conjunto !== S.conjunto) aviso(`Este modelo foi estimado com outro conjunto de dados (${h.conjuntoTitulo}).`);
-    } else if (acao === 'corrigir') {
+    else if (acao === 'reabrir') reabrirHistorico(Number(b.dataset.i));
+    else if (acao === 'corrigir') {
       const q = S.resultado && S.resultado.leitura && (S.resultado.leitura.qualidade || [])[Number(b.dataset.q)];
       if (!q || !q.accao || b.disabled) return;
       b.disabled = true;
@@ -3961,6 +4353,12 @@ async function arrancar() {
   });
   mostrarVista('analise');
   ligarEventos();
+  iniciarDesafios(API);
+  iniciarInicio(API);
+  $$('#areas [data-area]').forEach((b) => b.addEventListener('click', () => mostrarArea(b.dataset.area)));
+  let area = 'inicio';
+  try { area = new URLSearchParams(location.search).get('area') || 'inicio'; } catch { /* endereço sem parâmetros */ }
+  mostrarArea(area, { inicial: true });
   registarModoSemLigacao();
   if (contasActivas()) {
     iniciarContas({
@@ -3983,6 +4381,8 @@ async function arrancar() {
     aviso('Não foi possível ler o catálogo de dados.', 'erro');
     return;
   }
+  catalogoPronto();
+  catalogoDisponivel();
   await escolherConjunto(CONFIG.conjuntoInicial);
 }
 
