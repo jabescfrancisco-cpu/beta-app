@@ -1,5 +1,5 @@
 /* Modo sem ligação do Beta no site público. Gerado por ferramentas/gerar_sw.py: não editar à mão. */
-const VERSAO = '0.11.0-315151a9eb';
+const VERSAO = '0.13.0-fd045ca877';
 const CASCA = 'beta-casca-' + VERSAO;
 const PYTHON = 'beta-python-0.29.5';
 const FICHEIROS = [
@@ -8,15 +8,19 @@ const FICHEIROS = [
   "css/app.css",
   "js/ai.js",
   "js/app.js",
+  "js/calculos.js",
   "js/charts.js",
   "js/comparacao.js",
   "js/config.js",
   "js/contas.js",
   "js/copiloto-regras.js",
+  "js/csv.js",
   "js/dashboard.js",
+  "js/desafios.js",
   "js/engine-worker.js",
   "js/estudos.js",
   "js/formato.js",
+  "js/inicio.js",
   "js/lerxlsx.js",
   "js/partilha.js",
   "js/pptx.js",
@@ -62,6 +66,7 @@ const FICHEIROS = [
   "data/macro-eua-1959-2009.csv",
   "data/petroleo-mensal.csv",
   "data/catalogo.json",
+  "data/desafios.json",
   "data/estudos.json",
   "assets/dk-logo-claro.png",
   "assets/dk-logo-escuro.png",
@@ -76,7 +81,9 @@ const FICHEIROS = [
   "assets/fontes/carlito-latin-400-italic.woff2",
   "assets/fontes/carlito-latin-400-normal.woff2",
   "assets/fontes/carlito-latin-700-italic.woff2",
-  "assets/fontes/carlito-latin-700-normal.woff2"
+  "assets/fontes/carlito-latin-700-normal.woff2",
+  "assets/fontes/onest-latin-ext-wght-normal.woff2",
+  "assets/fontes/onest-latin-wght-normal.woff2"
 ];
 const CDN_PY = 'https://cdn.jsdelivr.net/pyodide/v0.29.5/full/';
 const LOCAL_PY = new URL('pyodide/', self.registration.scope).href;

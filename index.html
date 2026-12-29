@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beta · Data Kapital</title>
-<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. Reúne análise de dados (estatística descritiva, testes de hipóteses, componentes principais, agrupamentos e hiato do produto), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, dados em painel, logit e probit, raiz unitária, quebras estruturais, ARDL e NARDL, VAR com causalidade de Granger, VEC e ARCH/GARCH), com casos prontos sobre a economia angolana. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e manuais de apoio, e pode ser exportado em gráficos editáveis, imagens para as redes sociais, quadros para artigos científicos, apresentação e relatório com as tabelas no formato APA. A folha de variáveis junta séries de várias bases, uma a uma, dados escritos período a período e ficheiros CSV ou Excel. Cada pessoa entra com uma conta validada pela Data Kapital e pode guardar os seus projectos no perfil. Funciona sem ligação depois da primeira visita.">
+<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. O Início mostra os últimos dados de Angola em cartões e gráficos interactivos: inflação, crescimento do PIB, taxa básica do BNA, câmbio, Brent e reservas. Reúne análise de dados (estatística descritiva, testes de hipóteses, componentes principais, agrupamentos e hiato do produto), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, dados em painel, logit e probit, raiz unitária, quebras estruturais, ARDL e NARDL, VAR com causalidade de Granger, VEC e ARCH/GARCH), com casos prontos sobre a economia angolana. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e manuais de apoio, e pode ser exportado em gráficos editáveis, imagens para as redes sociais, quadros para artigos científicos, apresentação e relatório com as tabelas no formato APA. A folha de variáveis junta séries de várias bases, uma a uma, dados escritos período a período e ficheiros CSV ou Excel. Cada pessoa entra com uma conta validada pela Data Kapital e pode guardar os seus projectos no perfil. Nos modelos, as variáveis dependentes e explicativas escolhem-se de todas as bases, sem sair do formulário. Os Desafios ensinam a jogar: um percurso para cada método (estatística descritiva e inferencial, regressão linear, logit e probit, dados em painel, previsão e ARIMA, raízes unitárias, VAR e Granger, cointegração e VEC, ARDL e NARDL, ARCH e GARCH, ciclo e quebras, componentes e agrupamentos, história e economia de Angola), com cinco níveis de 10 a 30 perguntas cada vez mais técnicas e cálculos com números novos em cada jogo, além do percurso geral, do desafio do dia, do contra-relógio, da sobrevivência e das conquistas. Funciona sem ligação depois da primeira visita.">
 <link rel="icon" href="assets/beta-emblema.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icone-192.png">
 <link rel="manifest" href="manifest.json">
@@ -88,7 +88,7 @@
   </div>
   <p class="porta-rodape">Os cálculos correm no seu navegador. Os dados só saem dele quando guarda um projecto no seu perfil.</p>
 </div>
-<a class="saltar" href="#pAnalise">Saltar para a análise</a>
+<a class="saltar" href="#pInicio">Saltar para o conteúdo</a>
 <header class="topo">
   <div class="topo-in">
     <div class="marca-beta">
@@ -96,7 +96,13 @@
       <div class="marca-texto"><p class="nome-app">Beta</p><p class="nome-sub" lang="en">We measure it!</p></div>
     </div>
     <span class="topo-sep" aria-hidden="true"></span>
-    <img class="logo-dk" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
+    <img class="logo-dk logo-claro" src="assets/dk-logo-claro.png" alt="Data Kapital" width="330" height="158">
+    <img class="logo-dk logo-escuro" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
+    <nav id="areas" class="areas" aria-label="Áreas do Beta">
+      <button type="button" data-area="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>Início</button>
+      <button type="button" data-area="analise"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19.5h16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M5 15.5l4.5-5 3.5 3 6-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="6.5" r="1.8" fill="currentColor"/></svg>Análise</button>
+      <button type="button" data-area="desafios"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4.5h8v4.2a4 4 0 0 1-8 0z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M8 6.5H5.2a2.6 2.6 0 0 0 2.9 3.4M16 6.5h2.8a2.6 2.6 0 0 1-2.9 3.4M12 12.7v3.3M8.5 19.5h7M9.8 16h4.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>Desafios<span id="pontoDesafio" class="area-ponto" hidden></span></button>
+    </nav>
     <div class="topo-dir">
       <div id="estadoMotor" class="estado-motor" data-estado="a-carregar" role="status" aria-live="polite">
         <span class="ponto" aria-hidden="true"></span><span id="estadoTexto">A preparar o motor</span>
@@ -137,7 +143,68 @@
   </div>
 </header>
 
-<main class="grelha">
+<main id="pInicio" class="inicio" tabindex="-1" aria-labelledby="tInicio">
+  <section class="ini-hero">
+    <div class="ini-hero-texto">
+      <p id="iniSaudacao" class="ini-saudacao">Bem-vindo ao Beta</p>
+      <h1 id="tInicio" class="ini-titulo">Os dados de Angola, prontos a analisar.</h1>
+      <p class="ini-lead">Junte numa folha séries do INE e do BNA, compare previsões e estime modelos econométricos, com a leitura de cada resultado em texto corrido. Os cálculos correm no seu navegador.</p>
+      <div class="ini-cta">
+        <button type="button" class="primario grande" data-inicio="bases">Começar uma análise</button>
+        <button type="button" class="secundario grande" data-ir-area="desafios">Jogar um desafio</button>
+      </div>
+      <p id="iniNumeros" class="ini-numeros"></p>
+    </div>
+    <figure id="iniHero" class="ini-hero-graf" aria-labelledby="iniHeroLeg">
+      <div class="ini-hero-topo">
+        <div id="iniHeroSeries" class="ini-series" role="radiogroup" aria-label="Série do gráfico"></div>
+      </div>
+      <div id="iniHeroValor" class="ini-hero-valor" aria-live="polite"></div>
+      <div id="iniHeroSvg" class="ini-hero-svg"></div>
+      <figcaption id="iniHeroLeg" class="ini-hero-leg"></figcaption>
+    </figure>
+  </section>
+
+  <section class="ini-bloco" aria-labelledby="tIndicadores">
+    <header class="ini-cabeca">
+      <div><h2 id="tIndicadores">Angola em números</h2><p>O último dado de cada série e a variação face ao período anterior. Clique num cartão para o analisar.</p></div>
+    </header>
+    <div id="iniIndicadores" class="ini-indicadores" aria-busy="true"></div>
+  </section>
+
+  <div class="ini-duas">
+    <section class="ini-bloco" aria-labelledby="tComecar">
+      <header class="ini-cabeca"><div><h2 id="tComecar">Por onde começar</h2><p>Junte dados à folha de variáveis ou prepare o relatório do que já analisou.</p></div></header>
+      <div class="ini-accoes">
+        <button type="button" class="ini-accao" data-inicio="bases" style="--cor: var(--petroleo)">
+          <span class="ini-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="ini-accao-texto"><strong>Explorar as bases</strong><span id="iniNBases">Pesquise as séries do INE, do BNA e internacionais pelo nome.</span></span></button>
+        <button type="button" class="ini-accao" data-inicio="importar" style="--cor: var(--azul)">
+          <span class="ini-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V5M8 9l4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="ini-accao-texto"><strong>Importar os seus dados</strong><span>Leia uma tabela em CSV ou de uma folha de cálculo, sem a enviar para fora do navegador.</span></span></button>
+        <button type="button" class="ini-accao" data-inicio="escrever" style="--cor: var(--iris)">
+          <span class="ini-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19l1.2-4.6L15.6 5a2.3 2.3 0 0 1 3.3 3.3L9.6 17.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.5 7l3.4 3.4" stroke="currentColor" stroke-width="2"/></svg></span>
+          <span class="ini-accao-texto"><strong>Escrever dados</strong><span>Crie uma série período a período, ano, trimestre ou mês.</span></span></button>
+        <button type="button" class="ini-accao" data-inicio="relatorio" style="--cor: var(--laranja)">
+          <span class="ini-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h6M9 15.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="ini-accao-texto"><strong>Preparar o relatório</strong><span>Junte as análises num relatório com os quadros no formato APA.</span></span></button>
+      </div>
+    </section>
+    <section id="iniDesafio" class="ini-desafio" aria-labelledby="tDesafioDia"></section>
+  </div>
+
+  <section class="ini-bloco" aria-labelledby="tCasos">
+    <header class="ini-cabeca"><div><h2 id="tCasos">Casos prontos</h2><p>Perguntas da economia angolana que correm com um clique: os dados, as variáveis e o método já escolhidos.</p></div></header>
+    <div id="iniCasos" class="ini-casos"></div>
+  </section>
+
+  <section class="ini-bloco" aria-labelledby="tRecentes">
+    <header class="ini-cabeca"><div><h2 id="tRecentes">As suas análises</h2><p>Os resultados desta sessão, do mais recente para o mais antigo.</p></div></header>
+    <div id="iniRecentes" class="ini-recentes"></div>
+  </section>
+</main>
+
+<main class="grelha" id="pTrabalho" tabindex="-1" hidden>
   <nav id="vistas" class="vistas" aria-label="Painéis">
     <button type="button" data-vista="dados">Dados</button>
     <button type="button" data-vista="analise" aria-pressed="true">Análise</button>
@@ -235,6 +302,14 @@
 
 </main>
 
+<main id="pDesafios" class="desafios" tabindex="-1" aria-labelledby="tDesafios" hidden>
+  <h1 id="tDesafios" class="oculto">Desafios</h1>
+  <div id="desLobby" class="des-lobby"></div>
+  <section id="desJogo" class="des-jogo" aria-label="Desafio em curso" hidden></section>
+  <section id="desFim" class="des-fim" aria-labelledby="tDesFim" hidden></section>
+  <p id="desAnuncio" class="oculto" aria-live="assertive"></p>
+</main>
+
   <aside id="pCopiloto" class="p-copiloto" aria-labelledby="tCopiloto" hidden>
     <div class="gaveta-topo">
       <h2 id="tCopiloto" class="painel-titulo" tabindex="-1">Meu assistente Beta</h2>
@@ -266,7 +341,7 @@
 <footer class="rodape">
   <img class="logo-rodape logo-claro" src="assets/dk-logo-claro.png" alt="Data Kapital" width="330" height="158">
   <img class="logo-rodape logo-escuro" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
-  <p>Beta, versão 0.11.0 (pré-visualização). Os cálculos correm neste navegador; os dados só saem dele quando guarda um projecto no seu perfil. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
+  <p>Beta, versão 0.13.0 (pré-visualização). Os cálculos correm neste navegador; os dados só saem dele quando guarda um projecto no seu perfil. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
   <p class="assinatura"><em>We measure it!</em></p>
 </footer>
 <script type="module" src="js/app.js"></script>
@@ -433,6 +508,17 @@
     <p id="impErro" class="aviso-metodo" role="alert" hidden></p>
     <div class="dialogo-accoes"><button type="submit" value="cancelar" class="secundario">Cancelar</button><button id="impOk" type="button" class="primario">Abrir</button></div>
   </form>
+</dialog>
+<dialog id="dlgEscolher" class="dialogo dlg-escolher" aria-labelledby="tEscolher">
+  <header class="esc-topo">
+    <div><h2 id="tEscolher">Escolher a variável</h2><p id="escSub"></p></div>
+    <button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </header>
+  <label class="esc-pesquisa"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12.7 12.7 17 17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <span class="oculto">Pesquisar variáveis na folha e em todas as bases</span><input id="inEscolher" type="search" autocomplete="off" spellcheck="false" placeholder="Pesquisar em todas as bases: inflação, câmbio, M2, Brent…"></label>
+  <div id="escFiltros" class="esc-filtros" role="group" aria-label="Mostrar"></div>
+  <div id="escLista" class="esc-lista" aria-live="polite"></div>
+  <footer class="esc-rodape"><span id="escEstado"></span><button type="button" class="primario" data-fechar>Concluir</button></footer>
 </dialog>
 </body>
 </html>

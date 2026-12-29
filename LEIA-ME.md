@@ -1,9 +1,26 @@
 # Beta · Data Kapital — site para o GitHub Pages
 
-Esta pasta é o site do Beta 0.11.0: a página (`index.html`), os estilos, o código, os dados de Angola, os
+Esta pasta é o site do Beta 0.13.0: a página (`index.html`), os estilos, o código, os dados de Angola, os
 manuais de apoio e o motor de cálculo. Os cálculos correm no navegador de quem visita; os dados só saem dele
 quando a pessoa guarda um projecto no seu perfil. Na primeira visita, o ambiente de cálculo em Python vem da CDN
 oficial do Pyodide.
+
+## Início, Análise e Desafios
+
+O Beta abre no Início, com os últimos dados de Angola em cartões e num gráfico interactivo; um clique num cartão
+abre a série na Análise. A Análise é a área de trabalho de sempre: folha de variáveis, métodos, resultados e
+relatório. Os Desafios têm um percurso para cada método do Beta («Teste o seu conhecimento por método»), mais a
+história da estatística e da econometria e a economia de Angola. Cada percurso tem cinco níveis, do Iniciante
+(10 perguntas) ao Mestre (30), cada vez mais técnicos, e inclui perguntas de cálculo com números novos em cada jogo
+(`js/calculos.js`). Há ainda o percurso geral, o desafio do dia, o contra-relógio, a sobrevivência, pontos,
+sequências de acertos e conquistas. As perguntas fixas estão em `data/desafios.json`; as que usam números de Angola
+são geradas no navegador a partir dos ficheiros de dados e citam a fonte. O progresso fica no navegador de cada
+pessoa.
+
+A área aberta fica no endereço: `?area=analise` abre directamente a Análise e `?area=desafios` os Desafios.
+
+As letras Onest e Carlito, servidas com o site em `assets/fontes/`, têm a licença SIL OFL (ficheiros
+`LICENCA-*.txt` na mesma pasta).
 
 ## Folha de variáveis
 
@@ -12,6 +29,10 @@ variáveis» abre as bases numa gaveta ao lado da folha: cada base mostra as sua
 folha com um clique, uma a uma, mesmo vindas de bases e frequências diferentes. Na mesma folha podem escrever-se
 dados período a período e importar-se ficheiros CSV ou Excel, incluindo os livros .xls antigos (o leitor,
 `py/xlrd.json`, tem a licença em `py/LICENCA-xlrd.txt`).
+
+Nos formulários dos modelos, a variável dependente e as explicativas também se escolhem de todas as bases: os
+botões «Todas as bases» e «Acrescentar de outra base» abrem uma pesquisa em todo o catálogo, e a variável
+escolhida entra na folha e fica logo no seu papel.
 
 ## Contas
 
