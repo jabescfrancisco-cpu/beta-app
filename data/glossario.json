@@ -1,0 +1,1620 @@
+{
+ "versao": 1,
+ "entradas": [
+  {
+   "id": "media",
+   "t": "Média",
+   "k": [
+    "media",
+    "media aritmetica",
+    "valor medio",
+    "tendencia central"
+   ],
+   "x": "A média aritmética é a soma das observações a dividir pelo seu número. Resume o centro da distribuição, mas é sensível a valores extremos: um só valor muito alto desloca-a. Em séries com picos, compare-a com a mediana.",
+   "m": "explorar",
+   "mn": "descritiva",
+   "pc": "descritiva",
+   "r": [
+    "mediana",
+    "desvio-padrao",
+    "outliers"
+   ]
+  },
+  {
+   "id": "mediana",
+   "t": "Mediana",
+   "k": [
+    "mediana",
+    "percentil 50",
+    "quartis",
+    "quartil"
+   ],
+   "x": "A mediana é o valor que deixa metade das observações abaixo e metade acima. Depende só da ordem dos dados, por isso resiste aos valores extremos; é a medida preferida para rendimentos e preços com picos. Os quartis dividem os dados em quatro partes iguais.",
+   "m": "explorar",
+   "mn": "descritiva",
+   "pc": "descritiva",
+   "r": [
+    "media",
+    "outliers"
+   ]
+  },
+  {
+   "id": "desvio-padrao",
+   "t": "Desvio-padrão e variância",
+   "k": [
+    "desvio padrao",
+    "desvio-padrao",
+    "variancia",
+    "dispersao",
+    "coeficiente de variacao"
+   ],
+   "x": "O desvio-padrão mede a dispersão das observações em torno da média, nas unidades da própria variável; é a raiz quadrada da variância. Para comparar a dispersão de variáveis com escalas diferentes, use o coeficiente de variação, que é o desvio-padrão a dividir pela média.",
+   "m": "explorar",
+   "mn": "descritiva",
+   "pc": "descritiva",
+   "r": [
+    "media",
+    "assimetria-curtose"
+   ]
+  },
+  {
+   "id": "assimetria-curtose",
+   "t": "Assimetria e curtose",
+   "k": [
+    "assimetria",
+    "curtose",
+    "skewness",
+    "kurtosis",
+    "caudas pesadas",
+    "forma da distribuicao"
+   ],
+   "x": "A assimetria indica se a cauda da distribuição é mais longa à direita (assimetria positiva) ou à esquerda (negativa). A curtose mede o peso das caudas: acima de 3, ou com excesso de curtose positivo, há mais valores extremos do que numa distribuição normal.",
+   "m": "explorar",
+   "mn": "descritiva",
+   "pc": "descritiva",
+   "r": [
+    "normalidade",
+    "outliers"
+   ]
+  },
+  {
+   "id": "outliers",
+   "t": "Valores atípicos",
+   "k": [
+    "outlier",
+    "outliers",
+    "valores atipicos",
+    "valor atipico",
+    "valores extremos",
+    "observacoes extremas"
+   ],
+   "x": "Valores atípicos são observações muito afastadas das restantes. Podem ser erros de registo ou acontecimentos reais, como uma desvalorização forte. Convém identificá-los antes de estimar, porque podem dominar a média, a correlação e os coeficientes de uma regressão.",
+   "m": "explorar",
+   "mn": "descritiva",
+   "pc": "descritiva",
+   "r": [
+    "media",
+    "mediana"
+   ]
+  },
+  {
+   "id": "correlacao",
+   "t": "Correlação",
+   "k": [
+    "correlacao",
+    "pearson",
+    "spearman",
+    "kendall",
+    "coeficiente de correlacao",
+    "correlacionadas"
+   ],
+   "x": "O coeficiente de correlação de Pearson mede a força da relação linear entre duas variáveis, entre −1 e 1. Perto de 0 não há relação linear, embora possa haver outra forma de relação; o de Spearman capta relações monótonas. Correlação não é causalidade: duas séries com tendência podem estar muito correlacionadas sem qualquer ligação entre elas.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "causalidade",
+    "regressao-espuria"
+   ]
+  },
+  {
+   "id": "amostra-aleatoria",
+   "t": "População e amostra aleatória",
+   "k": [
+    "amostra aleatoria",
+    "amostras aleatorias",
+    "populacao e amostra",
+    "amostragem",
+    "amostra representativa",
+    "tamanho da amostra"
+   ],
+   "x": "A população é o conjunto de todos os casos que se quer estudar; a amostra é a parte observada. Numa amostra aleatória simples, cada elemento da população tem a mesma probabilidade de ser escolhido, o que permite generalizar os resultados com uma margem de erro conhecida. Quanto maior a amostra, menor é essa margem.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "intervalo-confianca",
+    "p-valor"
+   ]
+  },
+  {
+   "id": "p-valor",
+   "t": "P-valor",
+   "k": [
+    "p-valor",
+    "p valor",
+    "valor p",
+    "valor-p",
+    "p-value",
+    "significancia estatistica",
+    "significativo",
+    "estatisticamente significativo"
+   ],
+   "x": "O p-valor é a probabilidade de obter um resultado tão extremo como o observado, ou mais, se a hipótese nula for verdadeira. Um p-valor pequeno, abaixo de 0,05 por exemplo, leva a rejeitar a hipótese nula. Não é a probabilidade de a hipótese nula ser verdadeira, nem mede a importância do efeito.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "hipotese-nula",
+    "nivel-significancia",
+    "intervalo-confianca"
+   ]
+  },
+  {
+   "id": "hipotese-nula",
+   "t": "Hipótese nula",
+   "k": [
+    "hipotese nula",
+    "h0",
+    "hipotese alternativa",
+    "h1",
+    "rejeitar a hipotese"
+   ],
+   "x": "A hipótese nula (H0) é a afirmação que o teste põe à prova, em regra a ausência de efeito ou de diferença. O teste só pode rejeitá-la ou não a rejeitar: não a rejeitar não prova que é verdadeira, apenas que os dados não chegam para a afastar.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "p-valor",
+    "nivel-significancia"
+   ]
+  },
+  {
+   "id": "nivel-significancia",
+   "t": "Nível de significância",
+   "k": [
+    "nivel de significancia",
+    "alfa",
+    "alpha",
+    "erro tipo i",
+    "erro de tipo i",
+    "erro tipo ii",
+    "erro de tipo ii",
+    "potencia do teste"
+   ],
+   "x": "O nível de significância (α) é o risco, fixado antes do teste, de rejeitar a hipótese nula quando ela é verdadeira (erro de tipo I). Os valores habituais são 10%, 5% e 1%. Com α de 5%, rejeita-se H0 quando o p-valor é inferior a 0,05. O erro de tipo II é não rejeitar uma hipótese nula falsa.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "p-valor",
+    "hipotese-nula"
+   ]
+  },
+  {
+   "id": "intervalo-confianca",
+   "t": "Intervalo de confiança",
+   "k": [
+    "intervalo de confianca",
+    "intervalos de confianca",
+    "ic 95",
+    "ic a 95",
+    "margem de erro"
+   ],
+   "x": "Um intervalo de confiança de 95% é construído por um método que, em amostras repetidas, contém o verdadeiro valor do parâmetro em 95% das vezes. Quanto mais estreito, mais precisa é a estimativa. Se o intervalo de um coeficiente não inclui o zero, o coeficiente é significativo a 5%.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "p-valor",
+    "erro-padrao"
+   ]
+  },
+  {
+   "id": "teste-t",
+   "t": "Teste t de Student",
+   "k": [
+    "teste t",
+    "t de student",
+    "student",
+    "comparar medias",
+    "diferenca de medias",
+    "wilcoxon"
+   ],
+   "x": "O teste t de Student compara uma média com um valor de referência, ou as médias de dois grupos, tendo em conta a dispersão e o tamanho da amostra. Pressupõe observações independentes e, em amostras pequenas, normalidade. Quando a normalidade falha, use a alternativa não paramétrica de Wilcoxon, que o Beta mostra ao lado.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "anova",
+    "normalidade",
+    "p-valor"
+   ]
+  },
+  {
+   "id": "anova",
+   "t": "ANOVA",
+   "k": [
+    "anova",
+    "analise de variancia",
+    "kruskal",
+    "kruskal-wallis",
+    "welch",
+    "tukey",
+    "varios grupos"
+   ],
+   "x": "A ANOVA testa se as médias de três ou mais grupos são iguais, comparando a variação entre os grupos com a variação dentro deles. Se a hipótese nula for rejeitada, as comparações múltiplas de Tukey dizem que pares de grupos diferem. Com variâncias desiguais, use a ANOVA de Welch; sem normalidade, o teste de Kruskal-Wallis.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "teste-t"
+   ]
+  },
+  {
+   "id": "normalidade",
+   "t": "Testes de normalidade",
+   "k": [
+    "normalidade",
+    "shapiro",
+    "shapiro-wilk",
+    "jarque",
+    "jarque-bera",
+    "distribuicao normal",
+    "gaussiana",
+    "lilliefors",
+    "anderson-darling"
+   ],
+   "x": "Os testes de normalidade, como o de Shapiro-Wilk e o de Jarque-Bera, verificam se os dados podem vir de uma distribuição normal; a hipótese nula é a normalidade. Nos resíduos de uma regressão, a normalidade importa sobretudo em amostras pequenas, para os testes t e F. Em amostras grandes, pequenos desvios levam a rejeitar sem grandes consequências.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "assimetria-curtose",
+    "teste-t"
+   ]
+  },
+  {
+   "id": "qui-quadrado",
+   "t": "Teste do qui-quadrado",
+   "k": [
+    "qui-quadrado",
+    "qui quadrado",
+    "chi-quadrado",
+    "chi quadrado",
+    "tabela de contingencia",
+    "cramer",
+    "v de cramer",
+    "variaveis categoricas"
+   ],
+   "x": "O teste do qui-quadrado de independência verifica se duas variáveis categóricas estão associadas, comparando as frequências observadas numa tabela de contingência com as que se esperariam sem associação. O V de Cramér mede a intensidade da associação, entre 0 e 1.",
+   "m": "inferencia",
+   "mn": "inferencia",
+   "pc": "inferencia",
+   "r": [
+    "correlacao"
+   ]
+  },
+  {
+   "id": "mqo",
+   "t": "Regressão linear (MQO)",
+   "k": [
+    "mqo",
+    "ols",
+    "minimos quadrados",
+    "regressao linear",
+    "regressao multipla",
+    "regressao simples",
+    "coeficiente da regressao",
+    "coeficientes",
+    "regressao"
+   ],
+   "x": "O método dos mínimos quadrados ordinários (MQO) estima os coeficientes da regressão linear escolhendo a recta, ou o plano, que minimiza a soma dos quadrados dos resíduos. Cada coeficiente mede a variação média da variável dependente quando a explicativa aumenta uma unidade, mantendo as outras constantes.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "r2",
+    "erro-padrao",
+    "heterocedasticidade",
+    "autocorrelacao"
+   ]
+  },
+  {
+   "id": "r2",
+   "t": "R² e R² ajustado",
+   "k": [
+    "r2",
+    "r quadrado",
+    "r-quadrado",
+    "r ao quadrado",
+    "r2 ajustado",
+    "r ajustado",
+    "coeficiente de determinacao",
+    "qualidade do ajustamento"
+   ],
+   "x": "O R² é a fracção da variância da variável dependente explicada pelo modelo, entre 0 e 1. Sobe sempre que se acrescenta uma variável, mesmo irrelevante; o R² ajustado corrige isso, penalizando o número de explicativas. Em séries com tendência, um R² muito alto pode ser sinal de regressão espúria.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "mqo",
+    "regressao-espuria"
+   ]
+  },
+  {
+   "id": "estatistica-f",
+   "t": "Teste F",
+   "k": [
+    "teste f",
+    "estatistica f",
+    "significancia global",
+    "significancia conjunta"
+   ],
+   "x": "O teste F da regressão testa se todas as explicativas, em conjunto, têm coeficiente nulo. Um p-valor baixo indica que o modelo explica mais do que a simples média da variável dependente. O mesmo teste serve para restrições sobre grupos de coeficientes.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "mqo",
+    "r2"
+   ]
+  },
+  {
+   "id": "erro-padrao",
+   "t": "Erro-padrão e estatística t",
+   "k": [
+    "erro padrao",
+    "erro-padrao",
+    "erros padrao",
+    "erros-padrao",
+    "estatistica t",
+    "rácio t",
+    "racio t"
+   ],
+   "x": "O erro-padrão de um coeficiente mede a incerteza da estimativa: é o desvio-padrão que o coeficiente teria em amostras repetidas. O rácio entre o coeficiente e o seu erro-padrão é a estatística t. Erros-padrão mal calculados, por heterocedasticidade ou autocorrelação, tornam os testes enganadores.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "erros-robustos",
+    "intervalo-confianca"
+   ]
+  },
+  {
+   "id": "heterocedasticidade",
+   "t": "Heterocedasticidade",
+   "k": [
+    "heterocedasticidade",
+    "heteroscedasticidade",
+    "heterocedastico",
+    "breusch-pagan",
+    "breusch pagan",
+    "teste de white",
+    "variancia nao constante"
+   ],
+   "x": "Há heterocedasticidade quando a variância dos resíduos muda ao longo das observações, por exemplo quando cresce com o nível da variável. Os coeficientes do MQO continuam centrados, mas os erros-padrão habituais ficam errados. Detecta-se pelos testes de Breusch-Pagan e de White e corrige-se com erros-padrão robustos (HC1).",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "erros-robustos",
+    "autocorrelacao"
+   ]
+  },
+  {
+   "id": "autocorrelacao",
+   "t": "Autocorrelação dos resíduos",
+   "k": [
+    "autocorrelacao",
+    "correlacao serial",
+    "autocorrelacao dos residuos",
+    "breusch-godfrey",
+    "breusch godfrey",
+    "ljung-box",
+    "ljung box"
+   ],
+   "x": "Há autocorrelação quando os resíduos de um período estão correlacionados com os de períodos anteriores, o que é comum em séries temporais. Os erros-padrão habituais ficam errados e os testes enganam. Detecta-se pelos testes de Durbin-Watson e de Breusch-Godfrey e corrige-se com erros HAC (Newey-West) ou acrescentando desfasamentos ao modelo.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "durbin-watson",
+    "erros-robustos",
+    "desfasamentos"
+   ]
+  },
+  {
+   "id": "durbin-watson",
+   "t": "Estatística de Durbin-Watson",
+   "k": [
+    "durbin-watson",
+    "durbin watson",
+    "estatistica dw",
+    "teste dw"
+   ],
+   "x": "A estatística de Durbin-Watson testa a autocorrelação de primeira ordem dos resíduos e vai de 0 a 4. Perto de 2, não há autocorrelação; bem abaixo de 2, há autocorrelação positiva; bem acima, negativa. Não serve quando o modelo inclui a variável dependente desfasada: nesse caso, use o teste de Breusch-Godfrey.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "autocorrelacao"
+   ]
+  },
+  {
+   "id": "erros-robustos",
+   "t": "Erros-padrão robustos",
+   "k": [
+    "erros robustos",
+    "erros-padrao robustos",
+    "erros padrao robustos",
+    "hc1",
+    "hac",
+    "newey-west",
+    "newey west",
+    "erros agrupados",
+    "cluster"
+   ],
+   "x": "Os erros-padrão robustos corrigem a inferência sem mudar os coeficientes. Os HC1, de White, protegem contra a heterocedasticidade; os HAC, de Newey e West, também contra a autocorrelação, e são os indicados em séries temporais. Em dados em painel, os erros agrupados por unidade (cluster) admitem correlação dentro de cada unidade.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "heterocedasticidade",
+    "autocorrelacao"
+   ]
+  },
+  {
+   "id": "multicolinearidade",
+   "t": "Multicolinearidade",
+   "k": [
+    "multicolinearidade",
+    "colinearidade",
+    "vif",
+    "factor de inflacao da variancia",
+    "fator de inflacao da variancia"
+   ],
+   "x": "Há multicolinearidade quando as explicativas estão muito correlacionadas entre si. Os coeficientes continuam centrados, mas ficam imprecisos, com erros-padrão grandes e sinais instáveis. Um factor de inflação da variância (VIF) acima de 10 é o sinal de alerta habitual; a solução passa por retirar ou combinar variáveis redundantes.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "mqo",
+    "correlacao"
+   ]
+  },
+  {
+   "id": "dummy",
+   "t": "Variável binária (dummy)",
+   "k": [
+    "dummy",
+    "dummies",
+    "variavel binaria",
+    "variavel dicotomica",
+    "variavel muda",
+    "variavel indicatriz"
+   ],
+   "x": "Uma variável binária, ou dummy, vale 1 num grupo ou período e 0 nos restantes, por exemplo 1 a partir de 2020. Na regressão, o seu coeficiente mede a diferença média entre os dois casos, mantendo o resto constante. Para k categorias usam-se k − 1 dummies, para evitar a colinearidade perfeita com a constante. No Beta, criam-se em «Criar variáveis».",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "mqo",
+    "sazonalidade"
+   ]
+  },
+  {
+   "id": "logaritmos",
+   "t": "Logaritmos e elasticidades",
+   "k": [
+    "logaritmo",
+    "logaritmos",
+    "em log",
+    "ln",
+    "elasticidade",
+    "elasticidades",
+    "log-log"
+   ],
+   "x": "Em logaritmos, os coeficientes lêem-se como elasticidades: num modelo log-log, um coeficiente de 0,8 significa que um aumento de 1% na explicativa está associado a um aumento de cerca de 0,8% na dependente. Os logaritmos só se aplicam a valores positivos e ajudam a estabilizar a variância das séries que crescem exponencialmente.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "taxa-crescimento",
+    "mqo"
+   ]
+  },
+  {
+   "id": "endogeneidade",
+   "t": "Endogeneidade",
+   "k": [
+    "endogeneidade",
+    "endogena",
+    "enviesamento",
+    "vies de variavel omitida",
+    "variavel omitida",
+    "variaveis omitidas",
+    "simultaneidade",
+    "variaveis instrumentais"
+   ],
+   "x": "Há endogeneidade quando uma explicativa está correlacionada com o erro do modelo, por omissão de variáveis relevantes, causalidade nos dois sentidos ou erros de medida. Os coeficientes do MQO ficam enviesados e não se lêem como efeitos causais. As soluções incluem as variáveis instrumentais, os dados em painel e os modelos dinâmicos.",
+   "m": "mqo",
+   "mn": "regressao-linear",
+   "pc": "regressao",
+   "r": [
+    "causalidade",
+    "painel"
+   ]
+  },
+  {
+   "id": "regressao-espuria",
+   "t": "Regressão espúria",
+   "k": [
+    "regressao espuria",
+    "espuria",
+    "espurio",
+    "spurious",
+    "correlacao espuria"
+   ],
+   "x": "Uma regressão espúria relaciona séries não estacionárias que não têm ligação real: a tendência comum produz R² altos e coeficientes significativos por acaso. É o risco de regredir séries em nível com raiz unitária. Antes de estimar, teste a estacionaridade e use diferenças, taxas de crescimento ou modelos de cointegração.",
+   "m": "raiz",
+   "mn": "raiz-unitaria",
+   "pc": "raiz",
+   "r": [
+    "raiz-unitaria",
+    "cointegracao",
+    "estacionaridade"
+   ]
+  },
+  {
+   "id": "causalidade",
+   "t": "Correlação e causalidade",
+   "k": [
+    "causalidade",
+    "causa",
+    "correlacao nao e causalidade",
+    "causal",
+    "efeito causal"
+   ],
+   "x": "Correlação não é causalidade: duas variáveis podem mover-se juntas por uma terceira causa comum, por coincidência de tendências ou por causalidade no sentido inverso. A causalidade de Granger é um conceito mais restrito: diz apenas se o passado de uma série ajuda a prever outra.",
+   "m": "var",
+   "mn": "var-granger",
+   "pc": "var",
+   "r": [
+    "granger",
+    "correlacao",
+    "endogeneidade"
+   ]
+  },
+  {
+   "id": "estacionaridade",
+   "t": "Estacionaridade",
+   "k": [
+    "estacionaridade",
+    "estacionariedade",
+    "estacionaria",
+    "estacionario",
+    "estacionarias",
+    "serie estacionaria",
+    "nao estacionaria"
+   ],
+   "x": "Uma série é estacionária quando a média, a variância e as autocorrelações não mudam ao longo do tempo. A maioria dos modelos de séries temporais pressupõe-na. As séries com tendência ou com raiz unitária não são estacionárias e costumam entrar nos modelos em diferenças ou em taxas de crescimento.",
+   "m": "raiz",
+   "mn": "raiz-unitaria",
+   "pc": "raiz",
+   "r": [
+    "raiz-unitaria",
+    "diferencas",
+    "adf",
+    "kpss"
+   ]
+  },
+  {
+   "id": "raiz-unitaria",
+   "t": "Raiz unitária",
+   "k": [
+    "raiz unitaria",
+    "raizes unitarias",
+    "passeio aleatorio",
+    "random walk",
+    "integrada de ordem",
+    "i(1)",
+    "i(0)",
+    "ordem de integracao"
+   ],
+   "x": "Uma série tem raiz unitária quando os choques têm efeitos permanentes: não volta a uma média fixa, como um passeio aleatório. Diz-se integrada de ordem 1, I(1), quando a primeira diferença é estacionária. O teste ADF tem como hipótese nula a raiz unitária e o KPSS a estacionaridade; o Beta usa os dois em conjunto.",
+   "m": "raiz",
+   "mn": "raiz-unitaria",
+   "pc": "raiz",
+   "r": [
+    "adf",
+    "kpss",
+    "estacionaridade",
+    "regressao-espuria"
+   ]
+  },
+  {
+   "id": "adf",
+   "t": "Teste ADF",
+   "k": [
+    "adf",
+    "dickey-fuller",
+    "dickey fuller",
+    "dickey",
+    "dickey-fuller aumentado"
+   ],
+   "x": "O teste de Dickey-Fuller aumentado (ADF) testa a hipótese nula de raiz unitária contra a alternativa de estacionaridade. Um p-valor abaixo de 0,05 leva a rejeitar a raiz unitária. Tem pouca potência em amostras pequenas, por isso convém confirmá-lo com o KPSS, cuja hipótese nula é a contrária.",
+   "m": "raiz",
+   "mn": "raiz-unitaria",
+   "pc": "raiz",
+   "r": [
+    "kpss",
+    "raiz-unitaria"
+   ]
+  },
+  {
+   "id": "kpss",
+   "t": "Teste KPSS",
+   "k": [
+    "kpss",
+    "kwiatkowski"
+   ],
+   "x": "O teste KPSS, de Kwiatkowski, Phillips, Schmidt e Shin, tem como hipótese nula a estacionaridade. Ao contrário do ADF, um p-valor baixo indica que a série não é estacionária. Quando o ADF não rejeita a raiz unitária e o KPSS rejeita a estacionaridade, os dois apontam no mesmo sentido: a série tem raiz unitária.",
+   "m": "raiz",
+   "mn": "raiz-unitaria",
+   "pc": "raiz",
+   "r": [
+    "adf",
+    "raiz-unitaria"
+   ]
+  },
+  {
+   "id": "diferencas",
+   "t": "Diferenças",
+   "k": [
+    "diferenca",
+    "diferencas",
+    "primeira diferenca",
+    "primeiras diferencas",
+    "segunda diferenca",
+    "diferenciar",
+    "delta"
+   ],
+   "x": "A primeira diferença (Δ) é a variação de um período para o seguinte. Torna estacionárias as séries I(1), mas perde a informação sobre o nível e o longo prazo. Numa série positiva, a diferença do logaritmo multiplicada por 100 aproxima a taxa de crescimento em percentagem.",
+   "m": "raiz",
+   "mn": "raiz-unitaria",
+   "pc": "raiz",
+   "r": [
+    "taxa-crescimento",
+    "estacionaridade",
+    "cointegracao"
+   ]
+  },
+  {
+   "id": "taxa-crescimento",
+   "t": "Taxas de crescimento",
+   "k": [
+    "taxa de crescimento",
+    "taxas de crescimento",
+    "variacao homologa",
+    "variacao em cadeia",
+    "taxa de variacao",
+    "crescimento percentual",
+    "variacao percentual"
+   ],
+   "x": "A taxa de crescimento mede a variação percentual de uma variável. A variação homóloga compara com o mesmo período do ano anterior, por exemplo Março com Março, e elimina a sazonalidade; a variação em cadeia compara com o período imediatamente anterior. A diferença dos logaritmos multiplicada por 100 é uma boa aproximação para variações pequenas.",
+   "m": "explorar",
+   "mn": "descritiva",
+   "pc": "descritiva",
+   "r": [
+    "diferencas",
+    "logaritmos",
+    "sazonalidade"
+   ]
+  },
+  {
+   "id": "sazonalidade",
+   "t": "Sazonalidade",
+   "k": [
+    "sazonalidade",
+    "sazonal",
+    "sazonais",
+    "dessazonalizar",
+    "dessazonalizada",
+    "dessazonalizacao",
+    "stl"
+   ],
+   "x": "A sazonalidade é um padrão que se repete todos os anos nos mesmos meses ou trimestres, como o aumento do consumo em Dezembro, e pode falsear as comparações entre períodos seguidos. Remove-se com a variação homóloga, com dummies sazonais ou com a dessazonalização STL, disponível em «Criar variáveis».",
+   "m": "alisamento",
+   "mn": "alisamento-exponencial",
+   "pc": "previsao",
+   "r": [
+    "taxa-crescimento",
+    "alisamento"
+   ]
+  },
+  {
+   "id": "tendencia",
+   "t": "Tendência determinística e estocástica",
+   "k": [
+    "tendencia",
+    "tendencia deterministica",
+    "tendencia estocastica",
+    "tendencia linear"
+   ],
+   "x": "A tendência é o movimento de longo prazo de uma série. Pode ser determinística, uma recta no tempo, ou estocástica, quando a série tem raiz unitária. A distinção importa: a primeira trata-se acrescentando uma tendência ao modelo; a segunda, tomando diferenças.",
+   "m": "raiz",
+   "mn": "raiz-unitaria",
+   "pc": "raiz",
+   "r": [
+    "raiz-unitaria",
+    "filtro-hp"
+   ]
+  },
+  {
+   "id": "desfasamentos",
+   "t": "Desfasamentos",
+   "k": [
+    "desfasamento",
+    "desfasamentos",
+    "defasagem",
+    "defasagens",
+    "lag",
+    "lags",
+    "atrasos",
+    "numero de desfasamentos"
+   ],
+   "x": "Um desfasamento é o valor de uma variável em períodos anteriores, como x(t−1) ou x(t−2), e permite que os efeitos demorem a aparecer. Nos modelos VAR, VEC e ARDL, o número de desfasamentos escolhe-se pelos critérios de informação (AIC, BIC ou HQ); o Beta fá-lo automaticamente e diz no resultado quantos escolheu.",
+   "m": "var",
+   "mn": "var-granger",
+   "pc": "var",
+   "r": [
+    "aic-bic",
+    "var"
+   ]
+  },
+  {
+   "id": "aic-bic",
+   "t": "Critérios de informação (AIC, BIC e HQ)",
+   "k": [
+    "aic",
+    "bic",
+    "akaike",
+    "schwarz",
+    "hannan-quinn",
+    "hannan quinn",
+    "hqic",
+    "criterios de informacao",
+    "criterio de informacao",
+    "sbic"
+   ],
+   "x": "Os critérios de informação de Akaike (AIC), de Schwarz (BIC) e de Hannan-Quinn (HQ) comparam modelos pelo ajustamento, penalizando o número de parâmetros; escolhe-se o modelo com o valor mais baixo. O BIC penaliza mais e prefere modelos mais pequenos; o AIC tende a escolher mais desfasamentos e é muito usado para prever.",
+   "m": "arima",
+   "mn": "arima",
+   "pc": "previsao",
+   "r": [
+    "desfasamentos",
+    "arima"
+   ]
+  },
+  {
+   "id": "acf-pacf",
+   "t": "Autocorrelação e autocorrelação parcial",
+   "k": [
+    "acf",
+    "pacf",
+    "autocorrelacao parcial",
+    "funcao de autocorrelacao",
+    "correlograma"
+   ],
+   "x": "A função de autocorrelação (ACF) mostra a correlação de uma série com os seus próprios valores passados, desfasamento a desfasamento; a autocorrelação parcial (PACF) isola cada desfasamento, descontando os intermédios. Na metodologia de Box e Jenkins, a PACF sugere a ordem AR e a ACF a ordem MA.",
+   "m": "arima",
+   "mn": "arima",
+   "pc": "previsao",
+   "r": [
+    "arima"
+   ]
+  },
+  {
+   "id": "arima",
+   "t": "Modelos ARIMA",
+   "k": [
+    "arima",
+    "arma",
+    "sarima",
+    "box-jenkins",
+    "box jenkins",
+    "autorregressivo integrado",
+    "media movel dos erros"
+   ],
+   "x": "Um modelo ARIMA(p,d,q) explica uma série pelo seu próprio passado: p termos autorregressivos, d diferenças para a tornar estacionária e q termos de média móvel dos erros. O Beta escolhe as ordens automaticamente pelos critérios de informação e produz previsões com intervalos de confiança de 95%.",
+   "m": "arima",
+   "mn": "arima",
+   "pc": "previsao",
+   "r": [
+    "acf-pacf",
+    "aic-bic",
+    "erros-previsao"
+   ]
+  },
+  {
+   "id": "alisamento",
+   "t": "Alisamento exponencial",
+   "k": [
+    "alisamento exponencial",
+    "alisamento",
+    "holt",
+    "holt-winters",
+    "winters",
+    "suavizacao exponencial",
+    "exponential smoothing"
+   ],
+   "x": "O alisamento exponencial prevê com médias ponderadas em que as observações recentes pesam mais. O alisamento simples estima só o nível; o método de Holt acrescenta a tendência e o de Holt-Winters a sazonalidade. É robusto e funciona bem em séries curtas.",
+   "m": "alisamento",
+   "mn": "alisamento-exponencial",
+   "pc": "previsao",
+   "r": [
+    "arima",
+    "erros-previsao",
+    "medias-moveis"
+   ]
+  },
+  {
+   "id": "medias-moveis",
+   "t": "Médias móveis",
+   "k": [
+    "medias moveis",
+    "media movel",
+    "janela movel"
+   ],
+   "x": "A previsão por médias móveis usa a média das últimas observações. É o método mais simples e serve de referência para avaliar os outros; adequa-se a séries sem tendência nem sazonalidade. Uma janela curta reage depressa às mudanças, uma janela longa alisa mais o ruído.",
+   "m": "medias_moveis",
+   "mn": "medias-moveis",
+   "pc": "previsao",
+   "r": [
+    "alisamento",
+    "erros-previsao"
+   ]
+  },
+  {
+   "id": "erros-previsao",
+   "t": "Erros de previsão (RMSE, MAE e MAPE)",
+   "k": [
+    "rmse",
+    "mae",
+    "mape",
+    "erro de previsao",
+    "erros de previsao",
+    "erro quadratico medio",
+    "erro absoluto medio",
+    "precisao da previsao",
+    "avaliar previsoes"
+   ],
+   "x": "As medidas de erro avaliam as previsões fora da amostra. O RMSE, a raiz do erro quadrático médio, penaliza os erros grandes; o MAE, o erro absoluto médio, lê-se nas unidades da variável; o MAPE dá o erro em percentagem, mas falha quando a série passa por zero. Compare sempre com um método simples, como o ingénuo; é o que faz «Comparar métodos».",
+   "m": "comparar",
+   "mn": "comparar-previsoes",
+   "pc": "previsao",
+   "r": [
+    "arima",
+    "alisamento"
+   ]
+  },
+  {
+   "id": "var",
+   "t": "Modelo VAR",
+   "k": [
+    "var",
+    "modelo var",
+    "vector autorregressivo",
+    "vectorial autorregressivo",
+    "vetorial autorregressivo",
+    "vector autoregressive",
+    "autorregressao vectorial"
+   ],
+   "x": "Um modelo VAR, vectorial autorregressivo, trata várias séries em conjunto: cada uma depende dos seus próprios valores passados e dos das outras. Serve para estudar a dinâmica entre variáveis e para prever. As séries devem ser estacionárias; no Beta, a opção automática testa-as (ADF e KPSS), usa a taxa de crescimento ou as diferenças quando há raiz unitária e escolhe os desfasamentos pelo critério.",
+   "m": "var",
+   "mn": "var-granger",
+   "pc": "var",
+   "r": [
+    "granger",
+    "impulso-resposta",
+    "estacionaridade",
+    "cointegracao"
+   ]
+  },
+  {
+   "id": "granger",
+   "t": "Causalidade de Granger",
+   "k": [
+    "granger",
+    "causalidade de granger",
+    "causa a granger",
+    "causa granger",
+    "toda e yamamoto",
+    "toda-yamamoto"
+   ],
+   "x": "A causalidade de Granger testa se os valores passados de uma variável ajudam a prever outra, para além do passado desta. Rejeitar a hipótese nula diz que X causa Y à Granger, o que é um resultado sobre previsão, não sobre causalidade económica. Com séries não estacionárias, o Beta usa também o procedimento de Toda e Yamamoto.",
+   "m": "var",
+   "mn": "var-granger",
+   "pc": "var",
+   "r": [
+    "var",
+    "causalidade"
+   ]
+  },
+  {
+   "id": "impulso-resposta",
+   "t": "Funções de impulso-resposta",
+   "k": [
+    "impulso resposta",
+    "impulso-resposta",
+    "funcao impulso resposta",
+    "funcoes de impulso-resposta",
+    "irf",
+    "choque",
+    "choques",
+    "cholesky"
+   ],
+   "x": "A função de impulso-resposta mostra como cada variável de um VAR reage, ao longo do tempo, a um choque numa das outras. As respostas ortogonalizadas dependem da ordem das variáveis, pela decomposição de Cholesky: a primeira variável pode afectar as outras no mesmo período, mas não é afectada por elas nesse período.",
+   "m": "var",
+   "mn": "var-granger",
+   "pc": "var",
+   "r": [
+    "var",
+    "decomposicao-variancia"
+   ]
+  },
+  {
+   "id": "decomposicao-variancia",
+   "t": "Decomposição da variância",
+   "k": [
+    "decomposicao da variancia",
+    "decomposicao de variancia",
+    "fevd",
+    "variancia do erro de previsao"
+   ],
+   "x": "A decomposição da variância do erro de previsão diz que parte da incerteza na previsão de cada variável se deve aos choques em cada uma das outras, horizonte a horizonte. Complementa as respostas a impulsos e, como elas, depende da ordem das variáveis.",
+   "m": "var",
+   "mn": "var-granger",
+   "pc": "var",
+   "r": [
+    "impulso-resposta",
+    "var"
+   ]
+  },
+  {
+   "id": "cointegracao",
+   "t": "Cointegração",
+   "k": [
+    "cointegracao",
+    "cointegradas",
+    "cointegrado",
+    "cointegradas entre si",
+    "equilibrio de longo prazo",
+    "relacao de longo prazo"
+   ],
+   "x": "Duas ou mais séries I(1) estão cointegradas quando uma combinação linear delas é estacionária: movem-se juntas no longo prazo. Nesse caso, a regressão em nível não é espúria e o modelo adequado é o VEC, que junta o equilíbrio de longo prazo à dinâmica de curto prazo. Testa-se pelo método de Johansen ou pelo teste dos limites do ARDL.",
+   "m": "vec",
+   "mn": "vec-cointegracao",
+   "pc": "vec",
+   "r": [
+    "johansen",
+    "vec",
+    "ardl",
+    "raiz-unitaria"
+   ]
+  },
+  {
+   "id": "johansen",
+   "t": "Teste de Johansen",
+   "k": [
+    "johansen",
+    "teste do traco",
+    "estatistica do traco",
+    "valor proprio maximo",
+    "posto de cointegracao",
+    "numero de relacoes de cointegracao"
+   ],
+   "x": "O teste de Johansen estima quantas relações de cointegração existem entre várias séries I(1), pelos testes do traço e do valor próprio máximo. Um número de relações igual a zero indica que não há cointegração; nesse caso, use um VAR com as séries em diferenças.",
+   "m": "vec",
+   "mn": "vec-cointegracao",
+   "pc": "vec",
+   "r": [
+    "cointegracao",
+    "vec"
+   ]
+  },
+  {
+   "id": "vec",
+   "t": "Modelo VEC",
+   "k": [
+    "vec",
+    "vecm",
+    "correccao do erro",
+    "correcao do erro",
+    "correccao de erros",
+    "velocidade de ajustamento",
+    "mecanismo de correccao",
+    "termo de correccao"
+   ],
+   "x": "O modelo vectorial de correcção do erro (VEC) aplica-se a séries cointegradas. Estima a relação de equilíbrio de longo prazo e a velocidade de ajustamento: um coeficiente de ajustamento negativo e significativo diz que fracção do desvio ao equilíbrio se corrige em cada período.",
+   "m": "vec",
+   "mn": "vec-cointegracao",
+   "pc": "vec",
+   "r": [
+    "cointegracao",
+    "johansen"
+   ]
+  },
+  {
+   "id": "ardl",
+   "t": "Modelos ARDL e NARDL",
+   "k": [
+    "ardl",
+    "nardl",
+    "desfasamentos distribuidos",
+    "teste dos limites",
+    "bounds test",
+    "pesaran",
+    "assimetria de curto e longo prazo"
+   ],
+   "x": "O modelo ARDL, autorregressivo com desfasamentos distribuídos, estima relações de longo e de curto prazo entre séries que podem misturar I(0) e I(1), mas não I(2). O teste dos limites de Pesaran, Shin e Smith diz se há uma relação de longo prazo. A versão não linear (NARDL) separa o efeito das subidas do efeito das descidas de uma explicativa.",
+   "m": "ardl",
+   "mn": "ardl-nardl",
+   "pc": "ardl",
+   "r": [
+    "cointegracao",
+    "vec"
+   ]
+  },
+  {
+   "id": "arch-garch",
+   "t": "Modelos ARCH e GARCH",
+   "k": [
+    "arch",
+    "garch",
+    "gjr",
+    "egarch",
+    "volatilidade",
+    "heterocedasticidade condicional",
+    "clusters de volatilidade"
+   ],
+   "x": "Os modelos ARCH e GARCH modelam a volatilidade: a variância dos choques muda no tempo e agrupa-se em períodos calmos e agitados. No GARCH(1,1), a variância de hoje depende do último choque ao quadrado e da variância anterior; uma soma dos dois coeficientes perto de 1 indica volatilidade muito persistente. O GJR acrescenta o efeito assimétrico dos choques negativos.",
+   "m": "arch",
+   "mn": "arch-garch",
+   "pc": "arch",
+   "r": [
+    "heterocedasticidade"
+   ]
+  },
+  {
+   "id": "logit-probit",
+   "t": "Logit e probit",
+   "k": [
+    "logit",
+    "probit",
+    "regressao logistica",
+    "efeitos marginais",
+    "efeito marginal",
+    "variavel dependente binaria",
+    "modelo binario"
+   ],
+   "x": "Os modelos logit e probit estimam a probabilidade de um acontecimento binário, como a inflação acima de um limiar, em função de explicativas. Os coeficientes não se lêem directamente como efeitos: os efeitos marginais dão a variação da probabilidade, em pontos percentuais, quando a explicativa aumenta uma unidade. O logit usa a distribuição logística e o probit a normal.",
+   "m": "binario",
+   "mn": "logit-probit",
+   "pc": "binario",
+   "r": [
+    "dummy",
+    "mqo"
+   ]
+  },
+  {
+   "id": "painel",
+   "t": "Dados em painel",
+   "k": [
+    "painel",
+    "dados em painel",
+    "efeitos fixos",
+    "efeitos aleatorios",
+    "hausman",
+    "mqo agrupado",
+    "pooled"
+   ],
+   "x": "Nos dados em painel, várias unidades, como as províncias, são observadas em vários períodos. O modelo de efeitos fixos controla as características de cada unidade que não mudam no tempo; o de efeitos aleatórios trata-as como aleatórias e não correlacionadas com as explicativas. O teste de Hausman ajuda a escolher: se rejeitar, prefira os efeitos fixos.",
+   "m": "painel",
+   "mn": "dados-em-painel",
+   "pc": "painel",
+   "r": [
+    "endogeneidade",
+    "erros-robustos"
+   ]
+  },
+  {
+   "id": "quebras",
+   "t": "Quebras estruturais",
+   "k": [
+    "quebra estrutural",
+    "quebras estruturais",
+    "quebra",
+    "teste de chow",
+    "chow",
+    "bai-perron",
+    "bai e perron",
+    "cusum",
+    "mudanca de regime",
+    "estabilidade dos coeficientes"
+   ],
+   "x": "Uma quebra estrutural é uma mudança duradoura no nível de uma série ou no efeito das explicativas, por exemplo depois de uma crise ou de uma mudança do regime cambial. O teste de Chow verifica uma data escolhida; o sup-F e o método de Bai e Perron procuram datas desconhecidas; a CUSUM acompanha a estabilidade ao longo do tempo.",
+   "m": "quebras",
+   "mn": "quebras-estruturais",
+   "pc": "ciclo",
+   "r": [
+    "dummy",
+    "raiz-unitaria"
+   ]
+  },
+  {
+   "id": "filtro-hp",
+   "t": "Filtro HP e hiato do produto",
+   "k": [
+    "filtro hp",
+    "hodrick",
+    "prescott",
+    "hodrick-prescott",
+    "hiato",
+    "hiato do produto",
+    "produto potencial",
+    "ciclo economico",
+    "filtro de hamilton"
+   ],
+   "x": "O filtro de Hodrick e Prescott separa uma série numa tendência suave e num ciclo. Aplicado ao PIB real, a tendência aproxima o produto potencial e o ciclo o hiato do produto. O parâmetro λ controla a suavidade: por omissão, o Beta usa 100 em dados anuais, 1600 em trimestrais e 14 400 em mensais, e mostra também o filtro de Hamilton.",
+   "m": "ciclo",
+   "mn": "filtro-hp-hiato",
+   "pc": "ciclo",
+   "r": [
+    "tendencia",
+    "pib-real-nominal"
+   ]
+  },
+  {
+   "id": "acp",
+   "t": "Componentes principais",
+   "k": [
+    "componentes principais",
+    "acp",
+    "pca",
+    "cargas",
+    "indice composto",
+    "reducao de dimensao",
+    "analise factorial"
+   ],
+   "x": "A análise de componentes principais resume um conjunto de variáveis correlacionadas em poucos índices independentes, as componentes, ordenados pela variância que explicam. As cargas mostram que variáveis pesam em cada componente. Serve para construir índices compostos e reduzir a dimensão de um conjunto de indicadores.",
+   "m": "acp",
+   "mn": "componentes-agrupamentos",
+   "pc": "multivariada",
+   "r": [
+    "agrupamentos",
+    "correlacao"
+   ]
+  },
+  {
+   "id": "agrupamentos",
+   "t": "Agrupamentos (k-médias)",
+   "k": [
+    "agrupamentos",
+    "agrupamento",
+    "clusters",
+    "k-medias",
+    "k medias",
+    "k-means",
+    "silhueta",
+    "tipologia"
+   ],
+   "x": "A análise de agrupamentos junta as observações parecidas em grupos. No Beta usa o algoritmo das k-médias, com as variáveis padronizadas, e escolhe o número de grupos pela silhueta, que mede se cada observação está mais perto do seu grupo do que dos outros. Serve, por exemplo, para uma tipologia das províncias.",
+   "m": "agrupamentos",
+   "mn": "componentes-agrupamentos",
+   "pc": "multivariada",
+   "r": [
+    "acp"
+   ]
+  },
+  {
+   "id": "inflacao",
+   "t": "Inflação homóloga, mensal e acumulada",
+   "k": [
+    "inflacao",
+    "inflacao homologa",
+    "inflacao mensal",
+    "inflacao acumulada",
+    "ipc",
+    "indice de precos",
+    "indice de precos no consumidor"
+   ],
+   "x": "A inflação homóloga compara o índice de preços no consumidor de um mês com o do mesmo mês do ano anterior; a mensal compara com o mês anterior; a acumulada, com Dezembro do ano anterior. A homóloga é a mais citada, porque não sofre com a sazonalidade, mas reage com atraso às mudanças recentes. No Beta estão todas nas séries do INE e a nacional no «Painel de preços, moeda e juros».",
+   "pc": "angola",
+   "r": [
+    "taxa-crescimento",
+    "cambio"
+   ]
+  },
+  {
+   "id": "pib-real-nominal",
+   "t": "PIB nominal, PIB real e deflator",
+   "k": [
+    "pib real",
+    "pib nominal",
+    "precos correntes",
+    "precos constantes",
+    "deflator",
+    "pib em volume",
+    "crescimento real"
+   ],
+   "x": "O PIB nominal, a preços correntes, mede a produção aos preços de cada ano; o PIB real, em volume ou a preços constantes, retira o efeito dos preços e mostra a variação das quantidades. O deflator implícito do PIB é o rácio entre os dois. Para falar de crescimento económico, use o crescimento real.",
+   "pc": "angola",
+   "r": [
+    "filtro-hp",
+    "inflacao"
+   ]
+  },
+  {
+   "id": "agregados-monetarios",
+   "t": "Agregados monetários e base monetária",
+   "k": [
+    "m1",
+    "m2",
+    "m3",
+    "massa monetaria",
+    "agregados monetarios",
+    "base monetaria",
+    "quase-moeda",
+    "quase moeda",
+    "oferta de moeda"
+   ],
+   "x": "Os agregados monetários medem a moeda na economia, do mais líquido ao mais amplo. O M1 junta as notas e moedas em poder do público e os depósitos transferíveis; o M2 acrescenta a quase-moeda; o M3 acrescenta outros instrumentos equiparáveis a depósitos. A base monetária é, no essencial, a moeda emitida pelo banco central: as notas e moedas em circulação e as reservas dos bancos no BNA.",
+   "pc": "angola",
+   "r": [
+    "taxa-bna",
+    "dolarizacao"
+   ]
+  },
+  {
+   "id": "taxa-bna",
+   "t": "Taxa básica do BNA e LUIBOR",
+   "k": [
+    "taxa bna",
+    "taxa basica",
+    "luibor",
+    "taxa de juro",
+    "taxas de juro",
+    "politica monetaria",
+    "taxa de referencia",
+    "interbancario",
+    "mercado interbancario"
+   ],
+   "x": "A taxa básica do BNA é a taxa de juro de referência da política monetária angolana. A LUIBOR é a taxa a que os bancos emprestam uns aos outros no mercado interbancário, em vários prazos, a começar pelo overnight. Em regra, subidas da taxa básica encarecem o crédito e ajudam a travar a inflação, com desfasamentos. As duas estão no «Painel de preços, moeda e juros» e na base de taxas de juro do BNA.",
+   "pc": "angola",
+   "r": [
+    "agregados-monetarios",
+    "var"
+   ]
+  },
+  {
+   "id": "dolarizacao",
+   "t": "Dolarização",
+   "k": [
+    "dolarizacao",
+    "dolarizada",
+    "moeda estrangeira",
+    "depositos em moeda estrangeira"
+   ],
+   "x": "A dolarização mede o peso da moeda estrangeira na economia. No Beta é a percentagem dos depósitos em moeda estrangeira no total dos depósitos, segundo o BNA. Uma dolarização alta reduz o alcance da política monetária conduzida em kwanzas.",
+   "pc": "angola",
+   "r": [
+    "agregados-monetarios",
+    "cambio"
+   ]
+  },
+  {
+   "id": "cambio",
+   "t": "Taxa de câmbio",
+   "k": [
+    "cambio",
+    "taxa de cambio",
+    "kwanza",
+    "kwanzas",
+    "depreciacao",
+    "desvalorizacao",
+    "apreciacao",
+    "pass-through",
+    "pass through",
+    "transmissao cambial"
+   ],
+   "x": "A taxa de câmbio do Beta diz quantos kwanzas vale um dólar (Kz por USD): quando sobe, o kwanza deprecia. Há a taxa implícita nas reservas, mensal, no «Painel de preços, moeda e juros», a taxa média anual dos indicadores externos do BNA e a da Penn World Table. A transmissão da depreciação aos preços estuda-se, por exemplo, com um VAR ou um ARDL entre o câmbio e o IPC.",
+   "pc": "angola",
+   "r": [
+    "inflacao",
+    "var",
+    "ardl"
+   ]
+  },
+  {
+   "id": "fontes",
+   "t": "De onde vêm os dados",
+   "k": [
+    "fontes",
+    "fonte dos dados",
+    "fonte",
+    "de onde vem",
+    "origem dos dados",
+    "dados oficiais",
+    "banco mundial",
+    "fmi"
+   ],
+   "x": "Os dados do Beta vêm de fontes oficiais, indicadas em cada base e em cada resultado: o Instituto Nacional de Estatística (INE), para as contas nacionais, os preços e o censo; o Banco Nacional de Angola (BNA), para a moeda, os juros, o crédito e o sector externo; e fontes internacionais como o Banco Mundial, o FMI e a EIA. Os dados preliminares vêm assinalados.",
+   "pc": "angola",
+   "r": [
+    "h-acrescentar"
+   ]
+  },
+  {
+   "id": "h-assistente",
+   "t": "Estimar escrevendo no assistente",
+   "k": [
+    "estimar escrevendo",
+    "como peco",
+    "como pedir",
+    "como faco um pedido",
+    "como funciona o assistente",
+    "assistente",
+    "chatbot",
+    "chat bot",
+    "o que consegues fazer",
+    "o que sabes fazer",
+    "o que podes fazer"
+   ],
+   "x": "Escreva o método, as variáveis e, se quiser, o período e o problema que quer estudar. Por exemplo: «Quero estimar um VAR com a inflação, o câmbio e o M2 de 2016 a 2025 para analisar a transmissão cambial». O assistente procura as variáveis no catálogo, monta a folha, corre o modelo e resume o resultado aqui; a análise completa fica no painel de análise e no registo, pronta para o relatório.",
+   "r": [
+    "h-acrescentar",
+    "h-relatorio"
+   ]
+  },
+  {
+   "id": "h-acrescentar",
+   "t": "Acrescentar variáveis à folha",
+   "k": [
+    "acrescentar variaveis",
+    "adicionar variaveis",
+    "juntar variaveis",
+    "catalogo",
+    "escolher variaveis",
+    "outra base",
+    "misturar bases",
+    "combinar bases",
+    "folha de variaveis",
+    "folha de trabalho"
+   ],
+   "x": "No painel «Dados», use «Acrescentar variáveis» para abrir o catálogo, pesquise pelo nome, por exemplo «câmbio» ou «M2», e acrescente cada variável à folha. Nos formulários dos métodos, cada papel (dependente, explicativas, séries) também aceita variáveis de qualquer base. Quando as frequências diferem, o Beta pergunta como converter, por exemplo pela média ou pelo fim do período.",
+   "r": [
+    "h-importar",
+    "h-transformar"
+   ]
+  },
+  {
+   "id": "h-importar",
+   "t": "Trabalhar com os seus dados",
+   "k": [
+    "importar",
+    "importar ficheiro",
+    "os meus dados",
+    "carregar dados",
+    "ficheiro csv",
+    "excel",
+    "folha de calculo",
+    "colar dados",
+    "escrever dados"
+   ],
+   "x": "No painel «Dados», «Importar ficheiro» lê tabelas em CSV ou Excel (xlsx e xls), que também pode arrastar para o painel; «Colar dados» e «Escrever dados» servem para tabelas pequenas. Os ficheiros são lidos neste navegador e não saem dele, excepto quando guarda um projecto no seu perfil.",
+   "r": [
+    "h-acrescentar",
+    "h-projecto"
+   ]
+  },
+  {
+   "id": "h-transformar",
+   "t": "Transformar e criar variáveis",
+   "k": [
+    "transformar",
+    "transformacao",
+    "transformacoes",
+    "criar variaveis",
+    "criar variavel",
+    "nova variavel",
+    "logaritmo da variavel",
+    "deflacionar",
+    "precos constantes"
+   ],
+   "x": "Em «Criar variáveis», no painel «Dados», pode criar logaritmos, taxas de crescimento, diferenças, desfasamentos, variações homólogas, índices, a tendência pelo filtro HP, séries dessazonalizadas ou deflacionadas, a tendência linear e dummies. Nos formulários dos métodos, a transformação de cada variável também se escolhe ao lado do nome, sem criar nada antes.",
+   "r": [
+    "logaritmos",
+    "taxa-crescimento",
+    "dummy"
+   ]
+  },
+  {
+   "id": "h-amostra",
+   "t": "Escolher o período da análise",
+   "k": [
+    "amostra",
+    "periodo",
+    "escolher o periodo",
+    "datas",
+    "inicio e fim",
+    "subamostra"
+   ],
+   "x": "Em cada método, os campos «Amostra: início» e «Amostra: fim» limitam a análise a um período. No assistente, basta escrever o período no pedido, por exemplo «de 2010 a 2020», «desde 2016» ou «até 2019»: o Beta ajusta-o às datas disponíveis na folha.",
+   "r": [
+    "h-assistente"
+   ]
+  },
+  {
+   "id": "h-relatorio",
+   "t": "Extrair o relatório",
+   "k": [
+    "relatorio",
+    "extrair relatorio",
+    "word",
+    "apa",
+    "documento",
+    "exportar resultados",
+    "tese",
+    "trabalho academico"
+   ],
+   "x": "«Extrair Relatório», no topo, junta as análises desta sessão num documento Word com introdução, aspectos metodológicos, estudos comparativos, apresentação e discussão dos resultados e bibliografia, com as tabelas e as figuras no formato da APA (7.ª edição). Antes de gerar, escolhe o título, o autor, o objectivo e as análises que entram.",
+   "r": [
+    "h-exportar",
+    "h-projecto"
+   ]
+  },
+  {
+   "id": "h-exportar",
+   "t": "Exportar gráficos e quadros",
+   "k": [
+    "exportar",
+    "graficos em excel",
+    "latex",
+    "quadros em latex",
+    "imagem",
+    "descarregar imagem",
+    "descarregar grafico",
+    "codigo python"
+   ],
+   "x": "Cada resultado pode sair em «Gráficos em Excel», editáveis e com os dados, e em «Quadros em LaTeX», no formato dos artigos científicos. Os gráficos também se descarregam como imagem e o resultado traz o código Python para o reproduzir. O registo das análises descarrega-se em CSV.",
+   "r": [
+    "h-relatorio"
+   ]
+  },
+  {
+   "id": "h-projecto",
+   "t": "Guardar e abrir projectos",
+   "k": [
+    "projecto",
+    "projeto",
+    "guardar projecto",
+    "guardar projeto",
+    "abrir projecto",
+    "guardar no perfil",
+    "os meus projectos",
+    "continuar mais tarde"
+   ],
+   "x": "O menu «Projecto» guarda num ficheiro os seus dados, as variáveis criadas, o registo das análises e o relatório, para continuar mais tarde, neste ou noutro computador. Com uma conta no site, «Guardar no perfil» deixa o projecto disponível em qualquer computador onde entre; «Os meus projectos» lista-os.",
+   "r": [
+    "h-conta",
+    "h-importar"
+   ]
+  },
+  {
+   "id": "h-modos",
+   "t": "Modos Aprender e Profissional",
+   "k": [
+    "modo aprender",
+    "modo profissional",
+    "aprender",
+    "profissional",
+    "modos",
+    "esconder explicacoes"
+   ],
+   "x": "No modo Aprender, o Beta mostra as explicações dos painéis e dos métodos e abre mais secções da leitura de cada resultado. O modo Profissional esconde essas explicações e abre só a primeira secção da leitura, para um ecrã mais limpo. Os cálculos são os mesmos nos dois modos.",
+   "r": [
+    "h-assistente"
+   ]
+  },
+  {
+   "id": "h-desafios",
+   "t": "Os Desafios",
+   "k": [
+    "desafios",
+    "quiz",
+    "quizes",
+    "perguntas",
+    "jogo",
+    "percurso",
+    "percursos",
+    "contra-relogio",
+    "sobrevivencia",
+    "desafio do dia",
+    "conquistas"
+   ],
+   "x": "Nos Desafios treina com perguntas sobre cada método, em percursos de cinco níveis cada vez mais técnicos, e ainda no desafio do dia, no contra-relógio e na sobrevivência. Quando erra, o jogo mostra a resposta certa e explica porquê; no fim, diz que temas deve rever e liga ao método no Beta e ao manual.",
+   "r": [
+    "h-assistente"
+   ]
+  },
+  {
+   "id": "h-conta",
+   "t": "Conta, validação e fotografia",
+   "k": [
+    "conta",
+    "criar conta",
+    "registo",
+    "validacao",
+    "validar conta",
+    "entrar",
+    "palavra-passe",
+    "fotografia",
+    "foto de perfil",
+    "os meus dados",
+    "perfil"
+   ],
+   "x": "No site, cada pessoa entra com uma conta validada pela Data Kapital. Em «Os meus dados», no menu da conta, pode corrigir o nome, a instituição e o perfil e escolher uma fotografia, que o Beta recorta e reduz no seu navegador. Para recuperar a palavra-passe, use «Esqueci-me da palavra-passe» na entrada.",
+   "r": [
+    "h-projecto"
+   ]
+  },
+  {
+   "id": "h-sem-ligacao",
+   "t": "Usar sem ligação à Internet",
+   "k": [
+    "sem ligacao",
+    "offline",
+    "sem internet",
+    "funciona sem internet",
+    "instalar",
+    "aplicacao instalada"
+   ],
+   "x": "No site público, depois da primeira visita, o Beta guarda no navegador a aplicação, os dados e o motor de cálculo, e passa a funcionar sem ligação à Internet. As contas e os projectos guardados no perfil precisam de ligação.",
+   "r": [
+    "h-projecto"
+   ]
+  },
+  {
+   "id": "h-leitura",
+   "t": "Leitura dos resultados e correcções",
+   "k": [
+    "leitura",
+    "interpretacao",
+    "interpretar",
+    "qualidade",
+    "correccao",
+    "correcoes",
+    "corrigir",
+    "avaliacao da qualidade",
+    "como interpretar"
+   ],
+   "x": "Cada resultado traz uma síntese e uma leitura escritas pelo motor, em texto corrido, e a avaliação da qualidade da amostra e dos pressupostos. Quando um problema tem solução directa, como erros robustos ou outra transformação, o Beta propõe a correcção a um clique. Os estudos sobre o tema ajudam a comparar os resultados com a literatura.",
+   "r": [
+    "h-relatorio",
+    "h-assistente"
+   ]
+  }
+ ]
+}
