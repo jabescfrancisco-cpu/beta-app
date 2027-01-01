@@ -325,7 +325,8 @@ export function iniciarInicio(a) {
     const b = e.target.closest('[data-inicio]');
     if (!b) return;
     const accao = b.dataset.inicio;
-    if (accao === 'bases') api.abrirBases();
+    if (accao === 'assistente') api.assistente();
+    else if (accao === 'bases') api.abrirBases();
     else if (accao === 'importar') api.importar();
     else if (accao === 'escrever') api.escrever();
     else if (accao === 'relatorio') api.relatorio();

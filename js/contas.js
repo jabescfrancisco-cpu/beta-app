@@ -53,6 +53,36 @@ function iniciais(p) {
   return ((partes[0] || '?')[0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
 }
 
+// Avatar: a fotografia do perfil, se houver, ou as iniciais.
+function pintarAvatar(el, p) {
+  if (!el) return;
+  const foto = p && p.foto;
+  el.classList.toggle('com-foto', !!foto);
+  el.style.backgroundImage = foto ? `url("${foto}")` : '';
+  el.textContent = foto ? '' : iniciais(p);
+}
+
+// Recorta ao centro, reduz a 256 × 256 e comprime (WebP, ou JPEG onde o navegador não escreve WebP), abaixo de 150 KB.
+async function prepararFoto(ficheiro) {
+  if (!/^image\/(png|jpeg|webp)$/.test(ficheiro.type)) throw new Error('Escolha uma imagem PNG, JPEG ou WebP.');
+  if (ficheiro.size > 15 * 1024 * 1024) throw new Error('A imagem tem mais de 15 MB. Escolha uma mais pequena.');
+  const url = URL.createObjectURL(ficheiro);
+  try {
+    const img = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => falha(new Error('Não foi possível ler a imagem.')); i.src = url; });
+    const lado = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, 256, 256);
+    for (const [tipo, qualidade] of [['image/webp', 0.86], ['image/webp', 0.7], ['image/jpeg', 0.86], ['image/jpeg', 0.7]]) {
+      const dados = c.toDataURL(tipo, qualidade);
+      if (dados.startsWith(`data:${tipo};`) && dados.length <= 150000) return dados;
+    }
+    throw new Error('Não foi possível reduzir a imagem o suficiente. Experimente outra.');
+  } finally { URL.revokeObjectURL(url); }
+}
+
 function guardarPerfilLocal(p) {
   try { if (p) localStorage.setItem(CHAVE_PERFIL, JSON.stringify({ ...p, guardado: Date.now() })); else localStorage.removeItem(CHAVE_PERFIL); } catch { /* sem armazenamento */ }
 }
@@ -85,6 +115,12 @@ function mostrarPainel(nome, { texto = '', tipo = 'erro' } = {}) {
   for (const p of $$('[data-painel-porta]', porta)) p.hidden = p.dataset.painelPorta !== nome;
   const abas = $('#portaAbas');
   abas.hidden = !['entrar', 'registar'].includes(nome);
+  // Cabeça do cartão: visível na entrada e no registo; nos outros painéis, o título de cada um basta.
+  const cab = { entrar: ['Entrar no Beta', 'Use o e-mail e a palavra-passe da sua conta.'],
+    registar: ['Criar uma conta', 'A Data Kapital valida cada conta antes do primeiro acesso.'] }[nome];
+  $('#portaCab').classList.toggle('oculto', !cab);
+  $('#tPorta').textContent = cab ? cab[0] : 'Entrar no Beta';
+  $('#portaSub').textContent = cab ? cab[1] : '';
   for (const b of $$('[data-aba]', abas)) b.setAttribute('aria-selected', String(b.dataset.aba === nome));
   if (nome === 'pendente' || nome === 'bloqueado') {
     $$(`[data-painel-porta="${nome}"] [data-nome]`, porta).forEach((el) => { el.textContent = (perfil && (perfil.nome || perfil.email)) || ''; });
@@ -247,7 +283,8 @@ function renderMenuConta() {
   // O Início e os Desafios ouvem este aviso: a saudação e o progresso dos desafios são de cada conta.
   window.dispatchEvent(new CustomEvent('beta:conta', { detail: perfil ? { id: perfil.id, nome: perfil.nome || '' } : null }));
   if (!perfil) return;
-  $('#contaIniciais').textContent = iniciais(perfil);
+  pintarAvatar($('#contaIniciais'), perfil);
+  pintarAvatar($('#contaFichaFoto'), perfil);
   $('#contaNomeCurto').textContent = (perfil.nome || perfil.email || '').split(/\s+/)[0];
   $('#contaNome').textContent = perfil.nome || 'Sem nome';
   $('#contaEmail').textContent = perfil.email || '';
@@ -269,11 +306,35 @@ export function abrirDados({ completar = false } = {}) {
     ? `Falta o seu nome no perfil da conta ${perfil.email}. Indique-o para completar o perfil.`
     : `Conta ${perfil.email}. O nome, a instituição e o perfil ajudam a Data Kapital a validar e gerir o seu acesso.`;
   $('#dadosInfo').textContent = '';
+  fotoNova = undefined;
+  mostrarFotoPrevia(perfil.foto || null);
   d.showModal();
   f.elements.nome.focus();
 }
 
+// undefined: a fotografia não mudou; null: retirar; texto: a nova imagem.
+let fotoNova;
+function mostrarFotoPrevia(foto) {
+  pintarAvatar($('#fotoPrevia'), { ...perfil, foto });
+  $('#btRetirarFoto').hidden = !foto;
+}
+
 function ligarDados() {
+  $('#inFoto').addEventListener('change', async (e) => {
+    const f = e.currentTarget.files && e.currentTarget.files[0];
+    e.currentTarget.value = '';
+    if (!f) return;
+    try {
+      fotoNova = await prepararFoto(f);
+      mostrarFotoPrevia(fotoNova);
+      $('#dadosInfo').textContent = 'Fotografia pronta. Guarde os dados para a aplicar.';
+    } catch (err) { $('#dadosInfo').textContent = err.message; }
+  });
+  $('#btRetirarFoto').addEventListener('click', () => {
+    fotoNova = null;
+    mostrarFotoPrevia(null);
+    $('#dadosInfo').textContent = 'A fotografia sai quando guardar os dados.';
+  });
   $('#fDados').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.currentTarget;
@@ -282,7 +343,9 @@ function ligarDados() {
     ocupado(f, true, 'A guardar…');
     try {
       await cli.rpc('actualizar_perfil', dados);
-      perfil = { ...perfil, nome: dados.novo_nome, instituicao: dados.nova_instituicao, tipo: dados.novo_tipo };
+      if (fotoNova !== undefined) await cli.rpc('actualizar_foto', { nova_foto: fotoNova });
+      perfil = { ...perfil, nome: dados.novo_nome, instituicao: dados.nova_instituicao, tipo: dados.novo_tipo, ...(fotoNova !== undefined ? { foto: fotoNova } : {}) };
+      fotoNova = undefined;
       guardarPerfilLocal(perfil);
       renderMenuConta();
       $('#dlgDados').close();

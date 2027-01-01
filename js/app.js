@@ -7,6 +7,7 @@ import { lerXlsx, tabelaDaFolha, tabelaParaCsv } from './lerxlsx.js';
 import { criarDashboard } from './dashboard.js';
 import { IA, detectarIA, perguntarIA, textoParaHtml } from './ai.js';
 import { PEDIDOS, FERRAMENTAS } from './copiloto-regras.js';
+import { interpretar, planearBases, amostraNosRotulos, responderDuvida, NOME_METODO, LIMITES, ENTRADA_METODO, EXEMPLOS } from './assistente.js';
 import { contasActivas, iniciarContas, esquecerProjectoDoPerfil } from './contas.js';
 import { carregarEstudos, escolherEstudos, temasDe, variaveisDoResultado, htmlEstudos, referenciaApa, citacao, TEMAS } from './estudos.js';
 import { iniciarInicio, catalogoPronto, mostrouInicio, renderRecentes } from './inicio.js';
@@ -213,8 +214,9 @@ function estadoMotor(estado, texto, pct) {
   } else {
     $('#estadoTexto').textContent = 'O motor não carregou';
     barra.hidden = true;
-    el.title = texto || '';
   }
+  // Nas larguras em que só se vê o ponto, o texto aparece ao passar o rato.
+  el.title = estado === 'falha' ? (texto || 'O motor não carregou') : $('#estadoTexto').textContent;
   $('#btRepetirMotor').hidden = estado !== 'falha';
   renderFormulario();
 }
@@ -891,7 +893,7 @@ function sugestoesPadrao() {
       erros: S.resumo && S.resumo.estrutura === 'painel' ? 'cluster' : 'HC1', transf: { ...(m.transf || {}) } },
     raiz: { variavel: r.variavel, regressao: 'c', transf: r.transf },
     arima: { variavel: a.variavel, automatico: true, p: 1, d: '', q: 0, passos: 8, transf: a.transf },
-    var: { variaveis: varv, criterio: 'aic', max_lags: '', passos: 8, transf: { ...(vv.transf || {}) } },
+    var: { variaveis: varv, criterio: 'aic', max_lags: '', passos: 8, estacionar: true, transf: { ...(vv.transf || {}) } },
     medias_moveis: { variavel: a.variavel, janela: 'auto', ponderada: false, passos: 8, transf: { ...a.transf } },
     alisamento: { variavel: a.variavel, metodo: 'auto', fixar: false, alpha: '0.3', beta: '0.1', gamma: '0.1', phi: '0.9', passos: 8, transf: { ...a.transf } },
     comparar: { variavel: a.variavel, teste: '', passos: 8, transf: { ...a.transf } },
@@ -1694,6 +1696,8 @@ function renderFormulario() {
   } else if (S.metodo === 'var') {
     const s = sel.var;
     corpo = `<fieldset><legend>Variáveis, pela ordem de entrada (a ordem define a identificação dos choques)</legend>${chips('variaveis', series, s.variaveis, true, 'variáveis')}</fieldset>
+      <label class="caixa caixa-destaque"><input type="checkbox" name="estacionar"${s.estacionar !== false ? ' checked' : ''}> <span><strong>Tornar as séries estacionárias automaticamente</strong>
+        <span class="ajuda-linha">Testa cada série (ADF e KPSS) e usa a taxa de crescimento ou as diferenças quando há raiz unitária. O relatório diz o que foi feito a cada uma.</span></span></label>
       ${linhasTransf(s.variaveis, s.transf)}
       <div class="campos"><label>Critério para os desfasamentos<select name="criterio">
         ${['aic', 'bic', 'hqic'].map((c) => `<option value="${c}"${s.criterio === c ? ' selected' : ''}>${c.toUpperCase()}</option>`).join('')}</select></label>
@@ -1866,7 +1870,7 @@ function lerFormulario(alvo) {
       passos: val('passos'), transf: { ...sel.arima.transf, ...transf } };
   } else if (S.metodo === 'var') {
     sel.var = { variaveis: ordenarPorClique(sel.var.variaveis, marcados('variaveis')), criterio: val('criterio'), max_lags: val('max_lags'),
-      passos: val('passos'), transf: { ...sel.var.transf, ...transf } };
+      passos: val('passos'), estacionar: f.elements.estacionar ? f.elements.estacionar.checked : true, transf: { ...sel.var.transf, ...transf } };
   } else if (S.metodo === 'medias_moveis') {
     sel.medias_moveis = { variavel: val('variavel'), janela: val('janela'), ponderada: f.elements.ponderada.checked, passos: val('passos'),
       transf: { ...sel.medias_moveis.transf, ...transf } };
@@ -1974,7 +1978,7 @@ function argumentos(metodo) {
   if (metodo === 'acp') return { variaveis: s.vars, componentes: s.componentes === 'auto' ? null : inteiro(s.componentes, null), ...am };
   if (metodo === 'agrupamentos') return { variaveis: s.vars, k: s.k === 'auto' ? null : inteiro(s.k, null), ...am };
   return { variaveis: s.variaveis, criterio: s.criterio, max_lags: s.max_lags === '' ? null : inteiro(s.max_lags, null),
-    passos: passos(), ...am };
+    passos: passos(), estacionar: s.estacionar !== false, ...am };
 }
 
 function variaveisDe(metodo, a) {
@@ -2020,7 +2024,7 @@ function sincronizar(metodo, a) {
   if (metodo === 'mqo') s.mqo = { y: a.y, xs: [...a.xs], constante: a.constante !== false, erros: a.erros || 'HC1', transf: {} };
   if (metodo === 'raiz') s.raiz = { variavel: a.variavel, regressao: a.regressao || 'c', transf: {} };
   if (metodo === 'arima') s.arima = { variavel: a.variavel, automatico: a.automatico !== false, p: a.p ?? 1, d: a.d ?? '', q: a.q ?? 0, passos: a.passos ?? 8, transf: {} };
-  if (metodo === 'var') s.var = { variaveis: [...a.variaveis], criterio: a.criterio || 'aic', max_lags: a.max_lags ?? '', passos: a.passos ?? 8, transf: {} };
+  if (metodo === 'var') s.var = { variaveis: [...a.variaveis], criterio: a.criterio || 'aic', max_lags: a.max_lags ?? '', passos: a.passos ?? 8, estacionar: a.estacionar !== false, transf: {} };
   if (metodo === 'medias_moveis') s.medias_moveis = { variavel: a.variavel, janela: a.janela ?? 'auto', ponderada: !!a.ponderada, passos: a.passos ?? 8, transf: {} };
   if (metodo === 'alisamento') s.alisamento = { ...s.alisamento, variavel: a.variavel, metodo: a.metodo || 'auto', fixar: !!a.fixar, passos: a.passos ?? 8, transf: {},
     ...Object.fromEntries(['alpha', 'beta', 'gamma', 'phi'].filter((k) => a[k] !== undefined && a[k] !== null).map((k) => [k, String(a[k])])) };
@@ -2053,7 +2057,9 @@ async function executarMetodo(metodo, args, { origem = 'utilizador', nota = '' }
   try {
     const manual = origem === 'utilizador' || origem === 'correccao' || origem === 'caso';
     const a = manual ? await prepararArgs(metodo, args) : args;
-    const r = await Motor.chamar(METODOS[metodo].fn, { nome: S.conjunto, ...a });
+    // No VAR, a opção automática testa e transforma as séries antes da estimação.
+    const { estacionar, ...motorArgs } = metodo === 'var' && a.estacionar ? await estacionarVar(a) : a;
+    const r = await Motor.chamar(METODOS[metodo].fn, { nome: S.conjunto, ...motorArgs });
     S.resultado = r;
     mostrarResultado(r, manual, true);
     registar(r, metodo, a, origem, nota);
@@ -2067,6 +2073,24 @@ async function executarMetodo(metodo, args, { origem = 'utilizador', nota = '' }
   }
 }
 
+// Testa a estacionariedade das variáveis do VAR e cria as transformações propostas pelo motor (taxa de crescimento ou
+// diferenças), pela ordem indicada; devolve os argumentos com as variáveis transformadas e o relato da preparação.
+async function estacionarVar(a) {
+  const prep = await Motor.chamar('estacionaridade', { nome: S.conjunto, variaveis: a.variaveis, amostra: a.amostra || null });
+  const nomes = {};
+  for (const x of prep.variaveis) {
+    let atual = x.variavel;
+    for (const passo of x.passos) {
+      const r = await alterar('preparar', { pedidos: [{ variavel: atual, transf: passo }] });
+      await aplicarResumo(r);
+      atual = r.nomes[0];
+    }
+    nomes[x.variavel] = atual;
+    x.nome_novo = atual;
+  }
+  return { ...a, variaveis: a.variaveis.map((v) => nomes[v] || v), preparacao: prep };
+}
+
 function linhaEspec(r) {
   const e = r.especificacao || {};
   const n = e.n !== undefined ? ` · N = ${fmtInt(e.n)}` : '';
@@ -2075,7 +2099,7 @@ function linhaEspec(r) {
     case 'mqo': return `${e.y} = f(${(e.xs || []).join(', ')}) · ${e.constante ? 'com constante' : 'sem constante'} · erros-padrão ${({ HC1: 'robustos (HC1)', HAC: 'HAC', nonrobust: 'habituais' })[e.erros] || e.erros}${am}${n}`;
     case 'raiz': return `${e.variavel} · termos determinísticos: ${e.regressao === 'ct' ? 'constante e tendência' : 'constante'}${am}${n}`;
     case 'arima': return `${e.variavel} · ordem escolhida ${e.automatico ? 'pelos testes e pelo AIC' : 'pelo utilizador'} · previsão a ${e.passos} períodos${am}${n}`;
-    case 'var': return `${(e.variaveis || []).join(', ')} · desfasamentos pelo ${String(e.criterio || '').toUpperCase()}${am}${n}`;
+    case 'var': return `${(e.variaveis || []).join(', ')} · desfasamentos pelo ${String(e.criterio || '').toUpperCase()}${e.automatico ? ' · séries tornadas estacionárias automaticamente' : ''}${am}${n}`;
     case 'medias_moveis': return `${e.variavel} · janela de ${e.janela} períodos${e.automatico ? ' (automática)' : ''}${e.ponderada ? ' · ponderada' : ''} · previsão a ${e.passos} períodos${am}${n}`;
     case 'alisamento': return `${e.variavel} · ${e.ets}${e.automatico ? ' escolhido pelo AICc' : ''}${e.fixar ? ' · parâmetros fixados' : ''} · previsão a ${e.passos} períodos${am}${n}`;
     case 'comparar': return `${e.variavel} · ${e.metodos} métodos · treino de ${e.treino} e teste de ${e.teste} períodos${am}${n}`;
@@ -2290,7 +2314,7 @@ function registar(r, metodo, args, origem, nota = '') {
   marcarCiclo();
 }
 
-const ORIGEM = { copiloto: 'pedido pelo assistente Beta', arranque: 'análise inicial', correccao: 'correcção', caso: 'caso pronto' };
+const ORIGEM = { copiloto: 'pedido pelo assistente Beta', assistente: 'pedido escrito ao assistente Beta', arranque: 'análise inicial', correccao: 'correcção', caso: 'caso pronto' };
 
 function reabrirHistorico(i) {
   const h = S.historico[i];
@@ -2666,17 +2690,19 @@ function aplicarTema(tema) {
 function renderCopEstado() {
   const el = $('#copEstado');
   const activo = !!IA.provedor;
-  $$('#pCopiloto [data-tarefa], #fChat textarea, #fChat button[type=submit]').forEach((b) => { b.disabled = !activo || S.aPedir; });
+  const ocupado = S.aPedir || S.aExecutar;
+  $$('#pCopiloto [data-tarefa]').forEach((b) => { b.disabled = !activo || ocupado; });
+  $$('#fChat textarea, #fChat button[type=submit], #pCopiloto [data-ass]').forEach((b) => { b.disabled = ocupado || b.classList.contains('escolhido'); });
   $('#btParar').hidden = !S.aPedir;
-  $('#copCorpo').hidden = !activo;
-  $('#btAssistente').hidden = !activo;
-  if (!activo) fecharAssistente(false);
-  if (IA.estado === 'a-ligar') el.textContent = 'A ligar o assistente Beta…';
-  else if (activo) {
-    el.textContent = IA.provedor === 'artefacto'
-      ? `Activo. ${IA.ferramentas ? 'Pode correr o motor por si: cada análise que fizer aparece no painel de análise.' : 'Comenta os resultados que obtiver.'} O primeiro pedido pede-lhe autorização.`
-      : 'Activo.';
-  } else el.textContent = IA.motivo || 'O assistente Beta não está activo nesta instalação. O motor, as leituras dos resultados, os estudos e o relatório funcionam na íntegra.';
+  $('#copTarefasIA').hidden = !activo;
+  $('#pCopiloto').dataset.ia = activo ? 'sim' : 'nao';
+  if (IA.estado === 'a-ligar') el.textContent = 'A ligar a IA do assistente…';
+  else if (S.aExecutar) el.textContent = 'A preparar e a estimar o seu pedido…';
+  else if (activo) el.textContent = 'Estima o que escreve e responde às suas dúvidas, agora também com IA.';
+  else el.textContent = 'Estima o que escreve e responde às suas dúvidas sobre o Beta, a estatística e a econometria.';
+  $('#copNota').textContent = activo
+    ? 'As estimações correm no motor do Beta, neste navegador. A IA vê os resultados, não os dados, e os números que cita são conferidos.'
+    : 'O pedido é lido com as regras do Beta e tudo corre neste navegador.';
   $$('[data-acao="interpretar"]').forEach((b) => { b.hidden = !activo; });
 }
 
@@ -2811,7 +2837,7 @@ function ferramentas(permitidos, bolha) {
       q: Math.min(4, Math.max(1, inteiro(i.q, 1))), distribuicao: i.distribuicao === 't' ? 't' : 'normal', media: 'constante', passos: 10 }),
     estimar_logit_probit: (i) => corre('binario', { y: String(i.y), xs: lista(i.xs), modelo: i.modelo === 'probit' ? 'probit' : 'logit',
       condicao: ['>', '>=', '<', '<=', '=='].includes(i.condicao) ? i.condicao : '>', valor: Number.isFinite(Number(i.valor)) && i.valor !== null && i.valor !== undefined ? Number(i.valor) : null }),
-    estimar_var: (i) => corre('var', { variaveis: lista(i.variaveis), criterio: ['aic', 'bic', 'hqic'].includes(i.criterio) ? i.criterio : 'aic', max_lags: null, passos: Math.min(24, Math.max(1, inteiro(i.passos, 8))) }),
+    estimar_var: (i) => corre('var', { variaveis: lista(i.variaveis), criterio: ['aic', 'bic', 'hqic'].includes(i.criterio) ? i.criterio : 'aic', max_lags: null, passos: Math.min(24, Math.max(1, inteiro(i.passos, 8))), estacionar: i.estacionar !== false }),
   };
   return FERRAMENTAS.map((f) => ({
     ...f,
@@ -2839,7 +2865,8 @@ function adicionarMsg(quem, texto) {
   if (quem === 'eu') div.textContent = texto;
   else div.innerHTML = '<ul class="msg-actividade" hidden></ul><div class="msg-corpo"><p class="a-pensar">A pensar…</p></div><div class="msg-rodape" hidden></div>';
   $('#conversa').append(div);
-  $('#conversa').scrollTop = $('#conversa').scrollHeight;
+  $('#copBoasVindas').hidden = true;
+  rolarConversa();
   $('#btLimpar').hidden = false;
   return div;
 }
@@ -2864,8 +2891,8 @@ function actividade(bolha, texto, verAnalise = false) {
 function pintar(bolha, texto) {
   const corpo = $('.msg-corpo', bolha);
   corpo.innerHTML = textoParaHtml(texto, null).html;
-  const c = $('#conversa');
-  if (c.scrollHeight - c.scrollTop - c.clientHeight < 120) c.scrollTop = c.scrollHeight;
+  const c = $('#copCorpo');
+  if (c && c.scrollHeight - c.scrollTop - c.clientHeight < 120) c.scrollTop = c.scrollHeight;
 }
 
 function textoLimpo(t) {
@@ -2942,9 +2969,11 @@ async function pedirCopiloto(tarefa, textoLivre) {
     if (ERROS_FIM.includes(code)) {
       bolha.remove();
       IA.provedor = null;
-      IA.motivo = code === 'not_granted' ? 'O assistente Beta não foi autorizado nesta vista. O motor, as leituras e o relatório continuam a funcionar.'
-        : 'O assistente Beta não está disponível nesta conta ou vista. O motor, as leituras e o relatório continuam a funcionar.';
+      IA.motivo = code === 'not_granted' ? 'A IA do assistente não foi autorizada nesta vista. O assistente continua a estimar o que escreve e a responder com a base de conhecimento do Beta.'
+        : 'A IA do assistente não está disponível nesta conta ou vista. O assistente continua a estimar o que escreve e a responder com a base de conhecimento do Beta.';
       aviso(IA.motivo);
+      // A dúvida não fica sem resposta: responde a base de conhecimento do Beta.
+      if (tarefa === 'chat' && textoLivre) responderDuvidaLocal(textoLivre, null, adicionarMsg('ia', '')).catch(() => null);
     } else {
       if (code === 'tools_unavailable') IA.ferramentas = false;
       const nota = code === 'cancelled' ? 'Pedido interrompido.' : ERROS_IA[code] || 'A ligação ao assistente Beta falhou. Pode repetir o pedido.';
@@ -2958,15 +2987,545 @@ async function pedirCopiloto(tarefa, textoLivre) {
   }
 }
 
+// ---------------------------------------------------------------- assistente: pedidos escritos
+// O assistente lê o pedido (assistente.js), monta a folha com as variáveis do catálogo, corre o método no motor e resume
+// o resultado na conversa. As dúvidas respondem-se pela base de conhecimento do Beta ou, quando existe, pela IA.
+const ASS = { glossario: null, banco: null, planos: new Map(), n: 0 };
+const rolarConversa = () => { const c = $('#copCorpo'); if (c) c.scrollTop = c.scrollHeight; };
+const MESES_NOME = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const periodoExtenso = (r) => {
+  const s = String(r || '');
+  let m = /^(\d{4})-(\d{1,2})$/.exec(s);
+  if (m) return `${MESES_NOME[Number(m[2]) - 1]} de ${m[1]}`;
+  m = /^(\d{4})\s*[TtQq](\d)$/.exec(s);
+  if (m) return `${m[2]}.º trimestre de ${m[1]}`;
+  return s;
+};
+
+async function baseConhecimento() {
+  if (!ASS.glossario) {
+    try { ASS.glossario = (await (await fetch('data/glossario.json')).json()).entradas || []; } catch { ASS.glossario = null; }
+  }
+  if (!ASS.banco) {
+    try { ASS.banco = (await (await fetch('data/desafios.json')).json()).perguntas || []; } catch { ASS.banco = null; }
+  }
+  return { glossario: ASS.glossario || [], banco: ASS.banco || [] };
+}
+
+// A folha activa, como o assistente a vê: colunas numéricas com os rótulos e a origem de cada uma.
+function folhaParaAssistente() {
+  if (!S.resumo || !S.entrada) return null;
+  const e = S.entrada;
+  const base = S.catalogo.some((x) => x.id === e.id && x.ficheiro);
+  return { id: e.id, base, frequencia: S.resumo.frequencia || e.frequencia || null, origens: e.origens || {},
+    colunas: S.resumo.colunas.filter((c) => c.tipo === 'numérica').map((c) => ({ nome: c.nome, rotulo: rotuloVariavel(c.nome) || '' })) };
+}
+
+// Procura no catálogo um termo que o assistente não reconheceu (só bases do catálogo, não as folhas do utilizador).
+function pesquisarParaAssistente(termo) {
+  for (const { e, vars } of pesquisarCatalogo(termo)) {
+    if (!e.ficheiro || classeDe(e) === MEUS_DADOS || ['macro-eua', 'longley'].includes(e.id) || !vars.length) continue;
+    return { id: e.id, v: vars[0].nome, rotulo: partirRotulo(vars[0].rotulo).nome || vars[0].rotulo };
+  }
+  return null;
+}
+
+function esperarMotor(limite = 120000) {
+  if (S.motorPronto) return Promise.resolve();
+  return new Promise((ok, falha) => {
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      if (S.motorPronto) { clearInterval(id); ok(); } else if (S.motorFalhou || Date.now() - t0 > limite) {
+        clearInterval(id);
+        falha(new Error(S.motorFalhou ? 'O motor de cálculo não arrancou. Recarregue a página e repita o pedido.' : 'O motor de cálculo ainda não está pronto. Repita o pedido dentro de momentos.'));
+      }
+    }, 250);
+  });
+}
+
+// Escreve na bolha: o corpo (HTML já escapado) e, por baixo, os botões de acção.
+function escreverBolha(bolha, html, accoes = []) {
+  const corpo = $('.msg-corpo', bolha);
+  corpo.innerHTML = html;
+  let caixa = $('.msg-accoes', bolha);
+  if (!caixa) { caixa = document.createElement('div'); caixa.className = 'msg-accoes'; bolha.append(caixa); }
+  caixa.innerHTML = accoes.map((a) => `<button type="button" class="${a.principal ? 'primario' : 'secundario'} mini-acc" data-ass="${esc(a.ass)}"${Object.entries(a.dados || {})
+    .map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${esc(a.rotulo)}</button>`).join('');
+  caixa.hidden = !accoes.length;
+  bolha.dataset.texto = corpo.textContent.trim();
+  rolarConversa();
+}
+const chipsHtml = (lista, titulo = '') => (lista.length ? `${titulo ? `<p class="msg-sub">${esc(titulo)}</p>` : ''}<div class="cop-chips">${lista.map((x) => `<button type="button" class="cop-chip" data-ass="${esc(x.ass || 'perguntar')}"${Object.entries(x.dados || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${esc(x.rotulo)}</button>`).join('')}</div>` : '');
+const guardarPlano = (p) => { ASS.n += 1; const id = `p${ASS.n}`; ASS.planos.set(id, p); return id; };
+const listaPt = (l) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`);
+
+async function tratarMensagem(texto) {
+  if (S.aPedir || S.aExecutar) return;
+  let r;
+  try { r = interpretar(texto, { folha: folhaParaAssistente(), pesquisar: pesquisarParaAssistente }); } catch (e) { console.error(e); r = { tipo: 'duvida', plano: null }; }
+  const p = r.plano;
+  const propor = p && p.completo && p.variaveis.length && p.metodo;
+  // Com IA, as dúvidas que não são um pedido de estimação vão para ela; a interpretação do resultado também.
+  if (IA.provedor && r.tipo === 'duvida' && !propor) { pedirCopiloto('chat', texto); return; }
+  if (IA.provedor && r.tipo === 'resultado' && S.resultado) { pedirCopiloto('interpretar'); return; }
+  abrirAssistente();
+  adicionarMsg('eu', texto);
+  const bolha = adicionarMsg('ia', '');
+  try {
+    if (r.tipo === 'estimar') await executarPedido(p, bolha);
+    else if (r.tipo === 'valor') await responderValor(p, bolha);
+    else if (r.tipo === 'resultado') responderResultado(bolha);
+    else if (r.tipo === 'relatorio') escreverBolha(bolha, `<p>O relatório junta as análises desta sessão${S.historico.length ? ` (${S.historico.length === 1 ? 'uma análise' : `${S.historico.length} análises`} no registo)` : ''} num documento Word, no formato da APA. Antes de gerar, escolhe o título, o autor, o objectivo e as análises que entram.</p>`,
+      [{ ass: 'relatorio', rotulo: 'Abrir o relatório', principal: true }]);
+    else if (r.tipo === 'folha') await acrescentarPedido(p, bolha);
+    else if (r.tipo === 'abrir') await abrirBasePedido(r.consulta, bolha);
+    else if (r.tipo === 'saudacao' || r.tipo === 'ajuda') responderAjuda(bolha, r.tipo);
+    else if (r.tipo === 'obrigado') escreverBolha(bolha, '<p>Às ordens. Quando quiser, escreva o próximo pedido ou a próxima dúvida.</p>');
+    else await responderDuvidaLocal(texto, p, bolha);
+  } catch (e) {
+    escreverBolha(bolha, `<p>${esc(e.message || 'Não foi possível tratar o pedido.')}</p>`);
+  }
+}
+
+function responderAjuda(bolha, tipo) {
+  const ola = tipo === 'saudacao' ? '<p>Olá. ' : '<p>';
+  escreverBolha(bolha, `${ola}Posso estimar o que me escrever e responder às suas dúvidas.</p>
+    <p>Para estimar, diga o método, as variáveis e, se quiser, o período e o problema que quer estudar. Eu procuro as variáveis no catálogo, monto a folha, corro o modelo e resumo aqui o resultado.</p>
+    ${chipsHtml(EXEMPLOS.estimar.map((t) => ({ rotulo: t, dados: { texto: t } })), 'Experimente, por exemplo')}
+    ${chipsHtml(EXEMPLOS.duvidas.map((t) => ({ rotulo: t, dados: { texto: t } })), 'Ou pergunte')}`);
+}
+
+// Descrição curta do plano: método, variáveis e período.
+function descreverPlano(p) {
+  const nomes = p.variaveis.map((x) => x.rotulo);
+  const dep = p.y !== null && p.y !== undefined && p.variaveis[p.y] ? p.variaveis[p.y].rotulo : null;
+  const outras = dep ? p.variaveis.filter((_, i) => i !== p.y).map((x) => x.rotulo) : nomes;
+  const corpo = dep ? `${NOME_METODO[p.metodo]} de «${dep}» com ${listaPt(outras.map((n) => `«${n}»`))}` : `${NOME_METODO[p.metodo]} com ${listaPt(nomes.map((n) => `«${n}»`))}`;
+  return `${corpo}${p.periodo ? `, ${p.periodo.texto}` : ''}`;
+}
+
+// Executa um plano de estimação completo, ou pergunta o que falta.
+async function executarPedido(p, bolha) {
+  const notas = [];
+  for (const x of p.semDados) notas.push(x.sem);
+  if (p.naoEncontradas.length) notas.push(`Não encontrei no catálogo ${listaPt(p.naoEncontradas.map((t) => `«${t}»`))}.`);
+  const notasHtml = notas.length ? `<p class="msg-aviso">${esc(notas.join(' '))}</p>` : '';
+  if (p.faltas.includes('metodo') && p.variaveis.length) {
+    const id = guardarPlano(p);
+    const n = p.variaveis.length;
+    const opcoes = n === 1 ? ['explorar', 'raiz', 'arima', 'ciclo'] : ['explorar', 'mqo', 'var', 'inferencia'];
+    escreverBolha(bolha, `${notasHtml}<p>Reconheci ${listaPt(p.variaveis.map((x) => `«${x.rotulo}»`))}. Que análise quer fazer?</p>
+      ${chipsHtml(opcoes.map((m) => ({ ass: 'metodo-plano', rotulo: maiuscula(NOME_METODO[m] === 'teste de hipóteses' ? 'correlação e testes de hipóteses' : NOME_METODO[m]), dados: { plano: id, metodo: m } })))}`);
+    return;
+  }
+  if (p.faltas.includes('variaveis') || !p.variaveis.length) {
+    const [mn] = p.metodo ? LIMITES[p.metodo] : [1];
+    const tem = p.variaveis.length ? ` Reconheci ${listaPt(p.variaveis.map((x) => `«${x.rotulo}»`))}.` : '';
+    const precisa = p.metodo ? ` ${maiuscula(NOME_METODO[p.metodo])} precisa de ${mn === 1 ? 'uma variável' : `pelo menos ${mn} variáveis`}${COM_Y.has(p.metodo) ? ', a dependente primeiro' : ''}.` : '';
+    const sugestao = sugestoesVariaveis(p);
+    escreverBolha(bolha, `${notasHtml}<p>Falta-me saber com que variáveis.${esc(tem)}${esc(precisa)}</p>
+      <p>Escreva o pedido com as variáveis, por exemplo: «${esc(exemploPara(p.metodo))}».</p>${sugestao}`);
+    return;
+  }
+  S.aExecutar = true;
+  renderCopEstado();
+  const passo = (t) => actividade(bolha, t);
+  try {
+    $('.msg-corpo', bolha).innerHTML = `<p class="a-pensar">A preparar: ${esc(descreverPlano(p))}…</p>`;
+    await esperarMotor();
+    const plano = planearBases(p.variaveis, { catalogo: S.catalogo, folha: folhaParaAssistente(), freqPedida: p.opcoes.freq || null });
+    if (plano.modo === 'impossivel') throw new Error(`Não encontrei ${listaPt(plano.faltam.map((x) => `«${x.rotulo}»`))} no catálogo nem na folha.`);
+    S.aMudarFolha = true;
+    // 1) a base onde se estima
+    if (plano.modo === 'base' && plano.base !== S.conjunto) {
+      const ent = S.catalogo.find((e) => e.id === plano.base);
+      S.semArranque = true;
+      try { await escolherConjunto(plano.base); } finally { S.semArranque = false; }
+      if (S.conjunto !== plano.base || !S.resumo) throw new Error(`Não foi possível abrir a base «${ent ? ent.titulo : plano.base}».`);
+      passo(`Abri a base «${ent.titulo}» (${fonteCurta(ent)}).`);
+    }
+    // 2) as colunas de cada variável: já na folha, na base aberta, ou juntadas de outra base
+    const cols = p.variaveis.map((x) => (plano.modo === 'folha' && x.naFolha ? x.naFolha : null));
+    const existe = (n) => S.resumo.colunas.some((c) => c.nome === n);
+    for (const f of plano.fontes) {
+      if (f.naBase && existe(f.v)) { cols[f.i] = f.v; continue; }
+      const ent = S.catalogo.find((e) => e.id === f.id);
+      const j = estaNaFolha(f.id, f.v);
+      if (j) { cols[f.i] = j; continue; }
+      const rot = (ent && ent.variaveis && ent.variaveis[f.v]) || f.v;
+      const r = await juntarNaFolha(f.id, f.v, agregacaoProvavel(rot, f.v));
+      if (!r || !r.novas || !r.novas.length) throw new Error(`Não foi possível acrescentar «${p.variaveis[f.i].rotulo}» à folha.`);
+      cols[f.i] = r.novas[0];
+      passo(`Acrescentei à folha «${partirRotulo(rot).nome || rot}», de «${ent ? ent.titulo : f.id}»${f.conv === 'agregar' ? ', convertida para a frequência da folha' : ''}.`);
+    }
+    for (const a of plano.avisos || []) passo(a);
+    if (cols.some((c) => !c || !existe(c))) throw new Error('Uma das variáveis pedidas não ficou disponível na folha.');
+    // 3) o período pedido, nos rótulos da folha
+    let amostra = null;
+    if (p.periodo) {
+      const am = amostraNosRotulos(p.periodo, S.resumo.rotulos);
+      if (!am || am.erro) passo(`O período pedido (${p.periodo.texto}) não cabe nas datas da folha: usei a amostra toda.`);
+      else {
+        amostra = { inicio: am.inicio, fim: am.fim };
+        const txt = [am.inicio ? `de ${periodoExtenso(am.inicio)}` : 'desde o início', am.fim ? `a ${periodoExtenso(am.fim)}` : 'até ao fim da série'].join(' ');
+        passo(`Amostra: ${txt}${am.cortadoIni || am.cortadoFim ? ', ajustada às datas disponíveis' : ''}.`);
+      }
+    }
+    // 4) transformações pedidas (logaritmos, taxas de crescimento, diferenças)
+    const nomes = await transformacoesDoPedido(p, cols, passo);
+    // 5) o problema de investigação
+    if (p.pergunta) {
+      $('#inPergunta').value = p.pergunta;
+      if (!S.rel.objectivo) { S.rel.objectivo = p.pergunta; passo('Registei o problema como objectivo do relatório.'); }
+    }
+    for (const x of p.variaveis) if (x.nota) passo(x.nota);
+    // 6) estimar
+    mostrarArea('analise');
+    const pedidos = argumentosDoPedido(p, nomes, amostra);
+    const resultados = [];
+    for (const { metodo, args, nota } of pedidos) {
+      if (nota) passo(nota);
+      const r = await executarMetodo(metodo, args, { origem: 'assistente' });
+      sincronizar(metodo, args);
+      resultados.push(r);
+      passo(`Fiz: ${r.titulo}.`);
+    }
+    escreverBolha(bolha, `${notasHtml}${resultados.map((r) => resumoNaConversa(r)).join('')}`, [
+      { ass: 'ver-resultado', rotulo: 'Ver o resultado completo', principal: true },
+      { ass: 'relatorio', rotulo: 'Extrair relatório' },
+      ...(IA.provedor ? [{ ass: 'interpretar', rotulo: 'Interpretar com IA' }] : []),
+    ]);
+  } catch (e) {
+    escreverBolha(bolha, `${notasHtml}<p>Não consegui concluir o pedido: ${esc(e.message || 'erro desconhecido')}</p>
+      <p>Pode reformular, por exemplo com outras variáveis ou outro período, ou abrir o método no painel de análise.</p>`,
+    p.metodo ? [{ ass: 'abrir-metodo', rotulo: `Abrir ${METODOS[p.metodo] ? METODOS[p.metodo].nome : 'o método'}`, dados: { metodo: p.metodo } }] : []);
+  } finally {
+    S.aMudarFolha = false;
+    S.aExecutar = false;
+    renderCopEstado();
+  }
+}
+const COM_Y = new Set(['mqo', 'binario', 'painel', 'ardl', 'quebras']);
+const maiuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+
+function exemploPara(metodo) {
+  return {
+    var: 'Quero estimar um VAR com a inflação, o câmbio e o M2', vec: 'Estima um VEC com o IPC e a taxa de câmbio em logaritmos',
+    ardl: 'Estima um ARDL do IPC com o câmbio e o M2', mqo: 'Regressão da inflação sobre o M2 e o câmbio',
+    binario: 'Logit da probabilidade de recessão em função do preço do Brent', painel: 'Painel do PIB per capita das províncias com o peso da indústria',
+    acp: 'Componentes principais das taxas de juro', agrupamentos: 'Agrupamentos das províncias pelo PIB per capita e pelo crescimento',
+    inferencia: 'Testa a correlação entre a inflação e a taxa básica do BNA',
+  }[metodo] || 'Testa a estacionaridade da inflação e do câmbio';
+}
+
+// Variáveis da base das variáveis já reconhecidas, para completar o pedido com um clique.
+function sugestoesVariaveis(p) {
+  const x0 = p.variaveis[0];
+  const base = x0 && x0.cand[0] ? S.catalogo.find((e) => e.id === x0.cand[0].id) : null;
+  if (!base) return '';
+  const ja = new Set(p.variaveis.map((x) => x.cand[0] && x.cand[0].v));
+  const id = guardarPlano(p);
+  const lista = variaveisDoConjunto(base).filter((v) => !ja.has(v.nome)).slice(0, 8)
+    .map((v) => ({ ass: 'acrescentar-var', rotulo: partirRotulo(v.rotulo).nome || v.rotulo, dados: { plano: id, base: base.id, v: v.nome } }));
+  return chipsHtml(lista, `Variáveis de «${base.titulo}» que pode juntar`);
+}
+
+// Logaritmos, taxas de crescimento ou diferenças pedidos no texto; só em séries positivas que não são taxas.
+async function transformacoesDoPedido(p, cols, passo) {
+  const o = p.opcoes;
+  const tipo = o.log ? 'log' : o.crescimento ? 'dlog' : o.diferencas ? 'diff' : null;
+  if (!tipo || p.metodo === 'var') return cols;
+  const col = (n) => S.resumo.colunas.find((c) => c.nome === n) || {};
+  const alvo = cols.map((n, i) => ({ n, i })).filter(({ n, i }) => {
+    const x = p.variaveis[i];
+    if (tipo === 'diff') return true;
+    return col(n).min > 0 && !x.taxa && !/(_pct|pct_|cresc|infla|taxa|var_|homologa|luibor|juro|dolariza|racio|_pib$)/i.test(n);
+  });
+  if (!alvo.length) return cols;
+  const r = await alterar('preparar', { pedidos: alvo.map(({ n }) => ({ variavel: n, transf: tipo })) });
+  await aplicarResumo(r);
+  const out = [...cols];
+  alvo.forEach(({ i }, k) => { out[i] = r.nomes[k]; });
+  const nome = { log: 'em logaritmo', dlog: 'em taxa de crescimento (Δln × 100)', diff: 'em primeiras diferenças' }[tipo];
+  passo(`Usei ${listaPt(alvo.map(({ i }) => `«${p.variaveis[i].rotulo}»`))} ${nome}.`);
+  const fora = cols.filter((_, i) => !alvo.some((a) => a.i === i));
+  if (fora.length && tipo !== 'diff') passo(`${listaPt(fora.map((n) => `«${rotuloVariavel(n) || n}»`))} ${fora.length === 1 ? 'fica' : 'ficam'} em nível, por ${fora.length === 1 ? 'ser uma taxa' : 'serem taxas'} ou ter valores não positivos.`);
+  return out;
+}
+
+// Argumentos do motor para cada método; alguns métodos correm várias vezes (raiz unitária de cada série).
+function argumentosDoPedido(p, nomes, amostra) {
+  const o = p.opcoes;
+  const am = amostra ? { amostra } : {};
+  const m = p.metodo;
+  const [, mx] = LIMITES[m];
+  const y = COM_Y.has(m) ? nomes[p.y || 0] : null;
+  const xs = COM_Y.has(m) ? nomes.filter((_, i) => i !== (p.y || 0)) : [];
+  const passos = Math.min(36, Math.max(1, o.passos || 8));
+  const unica = nomes[0];
+  const sobra = (n) => (nomes.length > n ? `Usei só ${n === 1 ? 'a primeira variável' : `as primeiras ${n}`}: ${NOME_METODO[m]} aceita ${n === 1 ? 'uma' : `até ${n}`}.` : null);
+  switch (m) {
+    case 'explorar': return [{ metodo: m, args: { variaveis: nomes.slice(0, mx), ...am } }];
+    case 'raiz': return nomes.slice(0, mx).map((v, i) => ({ metodo: m, args: { variavel: v, regressao: o.tendencia ? 'ct' : 'c', ...am }, nota: i === 0 ? sobra(mx) : null }));
+    case 'arima': return [{ metodo: m, nota: sobra(1), args: o.arima ? { variavel: unica, automatico: false, p: o.arima.p, d: o.arima.d, q: o.arima.q, passos, ...am } : { variavel: unica, automatico: true, passos, ...am } }];
+    case 'medias_moveis': return [{ metodo: m, nota: sobra(1), args: { variavel: unica, janela: 'auto', ponderada: false, passos, ...am } }];
+    case 'alisamento': return [{ metodo: m, nota: sobra(1), args: { variavel: unica, metodo: 'auto', passos, ...am } }];
+    case 'comparar': return [{ metodo: m, nota: sobra(1), args: { variavel: unica, teste: null, passos, ...am } }];
+    case 'ciclo': return [{ metodo: m, nota: sobra(1), args: { variavel: unica, metodo: 'ambos', lamb: null, log: null, ...am } }];
+    case 'arch': return [{ metodo: m, nota: sobra(1), args: { variavel: unica, modelo: o.modeloArch || 'garch', q: 1, distribuicao: o.distribuicao || 'normal', media: 'constante', passos: 10, ...am } }];
+    case 'var': return [{ metodo: m, nota: sobra(mx), args: { variaveis: nomes.slice(0, mx), criterio: o.criterio || 'aic', max_lags: o.lags || null, passos, estacionar: o.estacionar !== false, ...am } }];
+    case 'vec': return [{ metodo: m, nota: sobra(mx), args: { variaveis: nomes.slice(0, mx), deterministico: 'co', rank: null, criterio: o.criterio || 'aic', max_lags: o.lags || null, passos, ...am } }];
+    case 'mqo': return [{ metodo: m, args: { y, xs, constante: true, erros: o.erros || (S.resumo.estrutura === 'painel' ? 'cluster' : 'HC1'), ...am } }];
+    case 'binario': return [{ metodo: m, args: { y, xs, modelo: o.modeloBinario || 'logit', condicao: o.condicao || null, valor: o.valor ?? null, ...am } }];
+    case 'painel': return [{ metodo: m, args: { y, xs, efeitos: o.efeitos || 'auto', tempo: false, erros: 'cluster' } }];
+    case 'ardl': return [{ metodo: m, nota: xs.length > 4 ? 'Usei as primeiras quatro explicativas.' : null, args: { y, xs: xs.slice(0, 4), assimetricas: o.nardl ? xs.slice(0, 1) : [], caso: 3, criterio: o.criterio || 'aic', max_lags: o.lags || null, ...am } }];
+    case 'quebras': {
+      const rot = S.resumo.rotulos || [];
+      const data = o.dataQuebra ? rot.find((r) => String(r).startsWith(String(o.dataQuebra))) || null : null;
+      return [{ metodo: m, args: { y: y || unica, xs: y ? xs : [], data, aparar: 0.15, max_quebras: 5, ...am } }];
+    }
+    case 'acp': return [{ metodo: m, args: { variaveis: nomes, componentes: null, ...am } }];
+    case 'agrupamentos': return [{ metodo: m, args: { variaveis: nomes, k: null, ...am } }];
+    case 'inferencia': {
+      const base = { alternativa: 'bilateral', alfa: 0.05, ...am };
+      if (o.teste === 'normalidade') return [{ metodo: m, args: { ...base, teste: 'normalidade', variavel: unica } }];
+      if (o.teste === 'periodos' && o.corte) {
+        const rot = S.resumo.rotulos || [];
+        const corte = rot.find((r) => String(r).startsWith(String(o.corte))) || String(o.corte);
+        return [{ metodo: m, args: { ...base, teste: 'periodos', variavel: unica, cortes: [corte] } }];
+      }
+      if (nomes.length >= 2 && o.teste === 'medias') return [{ metodo: m, args: { ...base, teste: 'duas_variaveis', variaveis: nomes.slice(0, 2), emparelhado: true } }];
+      if (nomes.length >= 2) return [{ metodo: m, args: { ...base, teste: 'correlacao', variaveis: nomes } }];
+      if (o.teste === 'media') return [{ metodo: m, args: { ...base, teste: 'media', variavel: unica, valor: o.valorMedia || 0 } }];
+      return [{ metodo: m, args: { ...base, teste: 'normalidade', variavel: unica } }];
+    }
+    default: return [{ metodo: 'explorar', args: { variaveis: nomes, ...am } }];
+  }
+}
+
+// O resultado em poucas linhas: título, especificação, medidas principais, síntese e o primeiro problema de qualidade.
+function resumoNaConversa(r) {
+  const L = leituraValida(r) ? r.leitura : null;
+  const esp = linhaEspec(r);
+  const met = (r.metricas || []).slice(0, 4).map((m) => `<div><dt>${esc(m.nome)}</dt><dd>${esc(fmtCel(m.valor, m.fmt))}</dd></div>`).join('');
+  const prep = L && (L.seccoes || []).find((x) => /^Preparação das séries/.test(x.titulo || ''));
+  const prob = L && (L.qualidade || []).find((q) => q.nivel === 'problema');
+  return `<section class="msg-res"><p class="msg-res-tit">${esc(r.titulo)}</p>${esp ? `<p class="msg-res-esp">${esc(esp)}</p>` : ''}
+    ${met ? `<dl class="msg-metricas">${met}</dl>` : ''}
+    ${L && L.sintese ? `<p>${esc(L.sintese)}</p>` : ''}
+    ${prep && (prep.paragrafos || []).length ? `<p class="msg-prep">${esc(prep.paragrafos[0])}</p>` : ''}
+    ${prob ? `<p class="msg-aviso"><strong>${esc(prob.titulo)}.</strong> ${esc(prob.texto || '')}</p>` : ''}</section>`;
+}
+
+// «Explica o resultado»: sem IA, a síntese e a leitura escritas pelo motor para o resultado actual.
+function responderResultado(bolha) {
+  const r = S.resultado;
+  if (!r) { escreverBolha(bolha, '<p>Ainda não há um resultado nesta sessão. Peça uma estimação, por exemplo «Quero estimar um VAR com a inflação e o câmbio».</p>'); return; }
+  const L = leituraValida(r) ? r.leitura : null;
+  const secs = L ? (L.seccoes || []).filter((x) => x && (x.paragrafos || []).length).slice(0, 2) : [];
+  escreverBolha(bolha, `${resumoNaConversa(r)}${secs.map((x) => `<p class="msg-sub">${esc(x.titulo)}</p>${x.paragrafos.slice(0, 2).map((t) => `<p>${esc(t)}</p>`).join('')}`).join('')}
+    <p class="msg-fonte">Leitura escrita pelo motor do Beta a partir dos resultados.</p>`, [{ ass: 'ver-resultado', rotulo: 'Ver o resultado completo', principal: true }]);
+}
+
+// «Acrescenta o Brent à folha»: junta as variáveis à folha activa, sem estimar.
+async function acrescentarPedido(p, bolha) {
+  if (S.aExecutar) return;
+  S.aExecutar = true;
+  renderCopEstado();
+  try {
+    await esperarMotor();
+    if (!S.resumo) throw new Error('Abra primeiro um conjunto de dados.');
+    S.aMudarFolha = true;
+    const feitas = [], ja = [];
+    for (const x of p.variaveis) {
+      if (x.naFolha) { ja.push(x.rotulo); continue; }
+      const f = S.resumo.frequencia;
+      const freqDe = (k) => (S.catalogo.find((e) => e.id === k.id) || {}).frequencia;
+      const k = x.cand.find((c) => freqDe(c) === f) || x.cand[0];
+      if (!k) continue;
+      const existe = estaNaFolha(k.id, k.v);
+      if (existe) { ja.push(x.rotulo); continue; }
+      const ent = S.catalogo.find((e) => e.id === k.id);
+      const rot = (ent && ent.variaveis && ent.variaveis[k.v]) || k.v;
+      const r = await juntarNaFolha(k.id, k.v, agregacaoProvavel(rot, k.v));
+      if (r && r.novas && r.novas.length) { feitas.push(`«${partirRotulo(rot).nome || rot}», de «${ent.titulo}»`); actividade(bolha, `Acrescentei à folha «${partirRotulo(rot).nome || rot}».`); }
+    }
+    mostrarArea('analise');
+    const sem = p.semDados.map((x) => x.sem).join(' ');
+    escreverBolha(bolha, `${feitas.length ? `<p>Acrescentei à folha ${listaPt(feitas)}.</p>` : ''}${ja.length ? `<p>${esc(listaPt(ja.map((n) => `«${n}»`)))} já ${ja.length === 1 ? 'estava' : 'estavam'} na folha.</p>` : ''}${sem ? `<p class="msg-aviso">${esc(sem)}</p>` : ''}
+      <p>Diga agora o que quer estimar com estas variáveis.</p>`, [{ ass: 'ver-folha', rotulo: 'Ver a folha' }]);
+  } catch (e) {
+    escreverBolha(bolha, `<p>Não consegui acrescentar as variáveis: ${esc(e.message)}</p>`);
+  } finally {
+    S.aMudarFolha = false;
+    S.aExecutar = false;
+    renderCopEstado();
+  }
+}
+
+// «Abre a base do PIB trimestral»: procura no catálogo e abre a base, como no painel «Dados».
+async function abrirBasePedido(consulta, bolha) {
+  const achados = pesquisarCatalogo(consulta).filter(({ e }) => e.ficheiro || e.texto);
+  if (!achados.length) {
+    escreverBolha(bolha, `<p>Não encontrei no catálogo uma base para «${esc(consulta)}».</p>`, [{ ass: 'catalogo', rotulo: 'Abrir o catálogo', dados: { consulta } }]);
+    return;
+  }
+  const { e } = achados[0];
+  await esperarMotor();
+  mostrarArea('analise');
+  if (S.conjunto !== e.id) await escolherConjunto(e.id);
+  const outras = achados.slice(1, 4).map(({ e: x }) => ({ ass: 'abrir-base', rotulo: x.titulo, dados: { id: x.id } }));
+  escreverBolha(bolha, `<p>Abri «${esc(e.titulo)}» (${esc(fonteCurta(e))}), com ${nVariaveis(e)} variáveis.</p>
+    ${chipsHtml(outras, 'Outras bases com esse nome')}<p>Diga agora o que quer estimar.</p>`, [{ ass: 'ver-folha', rotulo: 'Ver a folha' }]);
+}
+
+// «Qual é a inflação?»: o último valor da série (ou o do ano pedido), com a fonte.
+async function responderValor(p, bolha) {
+  const x = p.variaveis[0];
+  const ano = p.opcoes.ano || null;
+  const cands = x.cand.length ? x.cand : [];
+  const freq = (k) => (S.catalogo.find((e) => e.id === k.id) || {}).frequencia;
+  const ordem = [...cands].sort((a, b) => (ano ? (freq(b) === 'anual') - (freq(a) === 'anual') : 0));
+  const k = ordem[0];
+  const ent = k && S.catalogo.find((e) => e.id === k.id);
+  if (!ent) { escreverBolha(bolha, `<p>${esc(x.sem || 'Não encontrei esta série no catálogo.')}</p>`); return; }
+  const texto = await textoConjunto(ent);
+  const linhas = texto.split(/\r?\n/).filter((l) => l.trim());
+  const cab = linhas[0].split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+  const iv = cab.indexOf(k.v), it = 0;
+  let achado = null;
+  for (let i = linhas.length - 1; i > 0; i -= 1) {
+    const cel = linhas[i].split(',');
+    const per = (cel[it] || '').replace(/^"|"$/g, '').trim();
+    const v = Number(cel[iv]);
+    if (cel[iv] === undefined || cel[iv] === '' || !Number.isFinite(v)) continue;
+    if (ano && !per.startsWith(String(ano))) continue;
+    achado = { per, v };
+    break;
+  }
+  const rotulo = ent.variaveis[k.v] || x.rotulo;
+  const { nome, unidade } = partirRotulo(rotulo);
+  if (!achado) { escreverBolha(bolha, `<p>Não há valor de «${esc(nome || rotulo)}»${ano ? ` em ${ano}` : ''} em «${esc(ent.titulo)}».</p>`); return; }
+  const u = String(unidade || '').split(';')[0].trim();
+  const casas = /^%/.test(u) ? 1 : Math.min(2, casasPara(achado.v) ?? 2);
+  const valor = `${fmtNum(achado.v, casas)}${/^%/.test(u) ? u : u ? ` ${u}` : ''}`;
+  const id = guardarPlano({ ...p, metodo: 'explorar', metodoNome: NOME_METODO.explorar, faltas: [], completo: true, variaveis: [x] });
+  escreverBolha(bolha, `<p><strong>${esc(nome || rotulo)}</strong>: ${esc(valor)} em ${esc(periodoExtenso(achado.per))}.</p>
+    <p class="msg-fonte">Fonte: ${esc(fonteCurta(ent))}, em «${esc(ent.titulo)}».${ent.preliminar ? ' Os dados mais recentes podem ser preliminares.' : ''}</p>`, [
+    { ass: 'estimar', rotulo: 'Analisar a série', dados: { plano: id } },
+    { ass: 'estimar', rotulo: 'Prever', dados: { plano: guardarPlano({ ...p, metodo: 'arima', metodoNome: NOME_METODO.arima, faltas: [], completo: true, variaveis: [x] }) } },
+  ]);
+}
+
+// Dúvidas sem IA: pedido de estimação em forma de pergunta (proposta), glossário, colecção de desafios.
+async function responderDuvidaLocal(texto, p, bolha) {
+  const { glossario, banco } = await baseConhecimento();
+  const botoesEntrada = (e) => [
+    ...(e.m && METODOS[e.m] ? [{ ass: 'abrir-metodo', rotulo: `Abrir ${METODOS[e.m].nome}`, dados: { metodo: e.m } }] : []),
+    ...(e.mn ? [{ ass: 'manual', rotulo: 'Manual em PDF', dados: { manual: e.mn } }] : []),
+    ...(e.pc ? [{ ass: 'percurso', rotulo: 'Treinar nos Desafios', dados: { pc: e.pc } }] : []),
+  ];
+  if (p && p.completo && p.variaveis.length && p.metodo) {
+    const id = guardarPlano(p);
+    const entrada = p.comoFazer ? glossario.find((e) => e.id === ENTRADA_METODO[p.metodo]) : null;
+    const alternativas = p.inferido && p.metodo === 'mqo' && p.variaveis.length >= 2
+      ? [{ ass: 'metodo-plano', rotulo: 'Com um VAR', dados: { plano: guardarPlano({ ...p }), metodo: 'var' } },
+        { ass: 'metodo-plano', rotulo: 'Com um ARDL', dados: { plano: guardarPlano({ ...p }), metodo: 'ardl' } }] : [];
+    escreverBolha(bolha, `${entrada ? `<p>${esc(entrada.x)}</p>` : ''}
+      <p>${entrada ? 'Se quiser, faço-o já' : 'Posso responder com os dados do Beta'}: ${esc(descreverPlano(p))}.</p>`, [
+      { ass: 'estimar', rotulo: 'Estimar agora', principal: true, dados: { plano: id } }, ...alternativas]);
+    return;
+  }
+  const d = responderDuvida(texto, { glossario, banco });
+  if (d.tipo === 'glossario') {
+    const [e] = d.entradas;
+    escreverBolha(bolha, `${d.entradas.map((x) => `<p class="msg-res-tit">${esc(x.t)}</p><p>${esc(x.x)}</p>`).join('')}
+      <p class="msg-fonte">Da base de conhecimento do Beta.</p>
+      ${chipsHtml(d.relacionadas.map((x) => ({ ass: 'entrada', rotulo: x.t, dados: { id: x.id } })), 'Ver também')}`, botoesEntrada(e));
+    return;
+  }
+  if (d.tipo === 'banco') {
+    const q = d.pergunta;
+    const pc = q.pc;
+    escreverBolha(bolha, `<p class="msg-res-tit">${esc(q.p)}</p><p><strong>Resposta:</strong> ${esc(q.o[0])}</p><p>${esc(q.e)}</p>
+      <p class="msg-fonte">Da colecção de perguntas dos Desafios do Beta${q.c ? `, tema «${esc(q.c)}»` : ''}.</p>
+      ${chipsHtml(d.sugestoes.map((x) => ({ ass: 'entrada', rotulo: x.t, dados: { id: x.id } })), 'Talvez também lhe interesse')}`,
+    [...(pc ? [{ ass: 'percurso', rotulo: 'Treinar nos Desafios', dados: { pc } }] : []), ...(q.mn ? [{ ass: 'manual', rotulo: 'Manual em PDF', dados: { manual: q.mn } }] : [])]);
+    return;
+  }
+  escreverBolha(bolha, `<p>Não encontrei esta dúvida na base de conhecimento do Beta.</p>
+    <p>Experimente escrever o nome do conceito, por exemplo «o que é a cointegração?», ou peça uma estimação com as variáveis.</p>
+    ${chipsHtml(d.sugestoes.map((x) => ({ ass: 'entrada', rotulo: x.t, dados: { id: x.id } })), 'Conceitos próximos')}`);
+}
+
+// Botões e sugestões da conversa.
+async function accaoAssistente(b) {
+  const a = b.dataset.ass;
+  if (a === 'perguntar') { tratarMensagem(b.dataset.texto || b.textContent.trim()); return; }
+  if (a === 'entrada') {
+    const { glossario } = await baseConhecimento();
+    const e = glossario.find((x) => x.id === b.dataset.id);
+    if (e) tratarMensagem(`O que é: ${e.t}?`);
+    return;
+  }
+  if (['estimar', 'metodo-plano', 'acrescentar-var'].includes(a)) {
+    if (S.aPedir || S.aExecutar) return;
+    const p0 = ASS.planos.get(b.dataset.plano);
+    if (!p0) return;
+    const p = { ...p0, variaveis: [...p0.variaveis], faltas: [...p0.faltas] };
+    if (a === 'metodo-plano') {
+      p.metodo = b.dataset.metodo;
+      p.metodoNome = NOME_METODO[p.metodo];
+      p.faltas = p.faltas.filter((x) => x !== 'metodo');
+      if (COM_Y.has(p.metodo) && (p.y === null || p.y === undefined)) p.y = 0;
+      if (p.variaveis.length < LIMITES[p.metodo][0] && !p.faltas.includes('variaveis')) p.faltas.push('variaveis');
+    }
+    if (a === 'acrescentar-var') {
+      const ent = S.catalogo.find((e) => e.id === b.dataset.base);
+      const rot = ent && ent.variaveis ? ent.variaveis[b.dataset.v] : b.dataset.v;
+      p.variaveis.push({ id: `cat:${b.dataset.base}:${b.dataset.v}`, rotulo: partirRotulo(rot).nome || rot, cand: [{ id: b.dataset.base, v: b.dataset.v }], taxa: false, sem: null });
+      if (p.metodo && p.variaveis.length >= LIMITES[p.metodo][0]) p.faltas = p.faltas.filter((x) => x !== 'variaveis');
+      if (p.metodo && COM_Y.has(p.metodo) && (p.y === null || p.y === undefined)) p.y = 0;
+      ASS.planos.set(b.dataset.plano, p);
+      if (p.faltas.length) {
+        b.disabled = true;
+        b.classList.add('escolhido');
+        return;
+      }
+    }
+    p.completo = !p.faltas.length;
+    adicionarMsg('eu', b.textContent.trim());
+    const bolha = adicionarMsg('ia', '');
+    await executarPedido(p, bolha);
+    return;
+  }
+  if (a === 'ver-resultado') {
+    fecharAssistente(false);
+    mostrarArea('analise');
+    mostrarVista('analise');
+    $('#resultado').scrollIntoView({ block: 'start' });
+  } else if (a === 'relatorio') { fecharAssistente(false); mostrarArea('analise'); irParaRelatorio(); }
+  else if (a === 'abrir-base') { tratarMensagem(`Abre a base ${b.textContent.trim()}`); }
+  else if (a === 'catalogo') { fecharAssistente(false); mostrarArea('analise'); abrirCatalogo({ consulta: b.dataset.consulta || '' }); }
+  else if (a === 'ver-folha') { fecharAssistente(false); mostrarArea('analise'); mostrarVista('dados'); $('#pDados').scrollIntoView({ block: 'start' }); }
+  else if (a === 'interpretar') pedirCopiloto('interpretar');
+  else if (a === 'abrir-metodo') {
+    fecharAssistente(false);
+    mostrarArea('analise');
+    if (METODOS[b.dataset.metodo]) { irPara(b.dataset.metodo); mostrarVista('analise'); $('#fMetodo').scrollIntoView({ block: 'start' }); }
+  } else if (a === 'manual') descarregarManual(b.dataset.manual, b);
+  else if (a === 'percurso') { fecharAssistente(false); abrirPercurso(b.dataset.pc); }
+}
+
 // ------------------------------------------------------------ disposição
 // O assistente abre-se numa gaveta lateral, fechada por omissão; não ocupa espaço no ecrã enquanto não é pedido.
-function abrirAssistente() {
-  if (!IA.provedor) return;
+function abrirAssistente({ focarEscrita = false } = {}) {
   const g = $('#pCopiloto');
   if (g.hidden) {
     g.hidden = false;
-    $('#btAssistente').setAttribute('aria-expanded', 'true');
-    $('#tCopiloto').focus({ preventScroll: true });
+    $$('#btAssistente, #btAssistenteBarra').forEach((b) => b.setAttribute('aria-expanded', 'true'));
+    if (focarEscrita && !S.aPedir && !S.aExecutar) $('#inChat').focus({ preventScroll: true });
+    else $('#tCopiloto').focus({ preventScroll: true });
   }
 }
 
@@ -2975,8 +3534,11 @@ function fecharAssistente(devolverFoco = true) {
   if (g.hidden) return;
   const tinhaFoco = g.contains(document.activeElement);
   g.hidden = true;
-  $('#btAssistente').setAttribute('aria-expanded', 'false');
-  if (devolverFoco && tinhaFoco && !$('#btAssistente').hidden) $('#btAssistente').focus();
+  $$('#btAssistente, #btAssistenteBarra').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  if (devolverFoco && tinhaFoco) {
+    const b = [$('#btAssistente'), $('#btAssistenteBarra')].find((x) => x && x.getClientRects().length);
+    if (b) b.focus();
+  }
 }
 
 // ------------------------------------------------------------------ áreas: Início, Análise e Desafios
@@ -3018,6 +3580,7 @@ const API = {
   importar: () => { mostrarArea('analise'); mostrarVista('dados'); $('#inFicheiro').click(); },
   escrever: () => { mostrarArea('analise'); mostrarVista('dados'); $('#btEscrever').click(); },
   relatorio: () => { mostrarArea('analise'); irParaRelatorio(); },
+  assistente: () => abrirAssistente({ focarEscrita: true }),
   irPara: (metodo) => { mostrarArea('analise'); if (METODOS[metodo]) { irPara(metodo); mostrarVista('analise'); } },
   cartaoDia: (el) => renderCartaoDia(el),
   jogarDesafio: (qual) => jogarDoInicio(qual),
@@ -4299,22 +4862,29 @@ function ligarEventos() {
   $('#fChat').addEventListener('submit', (e) => {
     e.preventDefault();
     const t = $('#inChat').value.trim();
-    if (!t) return;
+    if (!t || S.aPedir || S.aExecutar) return;
     $('#inChat').value = '';
-    pedirCopiloto('chat', t);
+    tratarMensagem(t);
+  });
+  $('#pCopiloto').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ass]');
+    if (b && !b.disabled) accaoAssistente(b);
   });
   $('#inChat').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#fChat').requestSubmit(); }
   });
   $('#btParar').addEventListener('click', () => S.controlador && S.controlador.abort());
   $('#btLimpar').addEventListener('click', () => {
-    if (S.aPedir) return;
+    if (S.aPedir || S.aExecutar) return;
     S.conversa = [];
+    ASS.planos.clear();
     $('#conversa').innerHTML = '';
     $('#btLimpar').hidden = true;
+    $('#copBoasVindas').hidden = false;
+    $('#inChat').focus();
   });
 
-  $('#btAssistente').addEventListener('click', () => ($('#pCopiloto').hidden ? abrirAssistente() : fecharAssistente()));
+  $$('#btAssistente, #btAssistenteBarra').forEach((b) => b.addEventListener('click', () => ($('#pCopiloto').hidden ? abrirAssistente({ focarEscrita: true }) : fecharAssistente())));
   $('#btFecharAssistente').addEventListener('click', () => fecharAssistente());
   $('#pCopiloto').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); fecharAssistente(); } });
 

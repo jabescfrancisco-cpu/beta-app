@@ -101,6 +101,19 @@ const CONQUISTAS = [
 const CERTO = ['Certo!', 'Exactamente.', 'Muito bem!', 'Isso mesmo.', 'Boa resposta.'];
 const ERRADO = ['Não desta vez.', 'Quase.', 'Resposta errada.', 'Não é essa.'];
 const LETRAS = ['A', 'B', 'C', 'D'];
+// Manual de apoio de cada percurso (assets/manuais/), para os temas a rever no fim do jogo.
+const MANUAL_PC = { descritiva: 'descritiva', inferencia: 'inferencia', regressao: 'regressao-linear', binario: 'logit-probit', painel: 'dados-em-painel',
+  previsao: 'arima', raiz: 'raiz-unitaria', var: 'var-granger', vec: 'vec-cointegracao', ardl: 'ardl-nardl', arch: 'arch-garch', ciclo: 'filtro-hp-hiato',
+  multivariada: 'componentes-agrupamentos' };
+// Conceito das perguntas geradas com os dados de Angola e dos cálculos do percurso de Angola.
+const CONC_ANGOLA = { 'g-brent-max': 'Petróleo e sector externo', 'g-export-destino': 'Petróleo e sector externo', 'g-dolarizacao': 'Moeda, juros e câmbio',
+  'g-reservas-max': 'Moeda, juros e câmbio', 'g-taxa-bna': 'Moeda, juros e câmbio', 'g-inflacao-max': 'Preços e inflação', 'g-inflacao-ultima': 'Preços e inflação',
+  'g-luanda-max': 'Preços e inflação', 'g-estrutura-max': 'Contas nacionais e crescimento', 'g-pib-anual-max': 'Contas nacionais e crescimento',
+  'g-pib-pc': 'Contas nacionais e crescimento', 'g-pib-queda': 'Contas nacionais e crescimento', 'g-pib-provincia': 'Contas nacionais e crescimento',
+  'g-provincia-max': 'Contas nacionais e crescimento', 'g-provincia-min': 'Contas nacionais e crescimento', 'g-censo-alfabetizacao': 'População e censo',
+  'g-censo-municipio': 'População e censo', 'g-censo-segunda': 'População e censo', 'g-censo-urbana': 'População e censo',
+  'a-taxa-pp': 'Moeda, juros e câmbio', 'a-inflacao-media': 'Preços e inflação', 'a-brent-variacao': 'Petróleo e sector externo', 'a-m2-homologo': 'Moeda, juros e câmbio',
+  'a-deflator': 'Preços e inflação', 'a-taxa-real': 'Moeda, juros e câmbio', 'a-luanda-acumulada': 'Preços e inflação' };
 
 const ICO = {
   estrela: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
@@ -583,7 +596,7 @@ function gerarDados() {
     for (const g of GERADORES) {
       try {
         const q = await g(ctx);
-        if (q && q.o && q.o.length === 4 && new Set(q.o).size === 4) out.push({ tema: 'angola', pc: 'angola', gerada: true, ...q, e: `${q.e} Fonte: ${q.fonte}.` });
+        if (q && q.o && q.o.length === 4 && new Set(q.o).size === 4) out.push({ tema: 'angola', pc: 'angola', gerada: true, c: CONC_ANGOLA[q.id] || 'Economia de Angola', ...q, e: `${q.e} Fonte: ${q.fonte}.` });
       } catch { /* conjunto em falta: a pergunta fica de fora */ }
     }
     geradas = out;
@@ -660,6 +673,7 @@ function calculosPara(pc, n, dif, rnd = Math.random, usos = 1) {
       if (!q || textos.has(q.p + q.o.join('|'))) continue;
       textos.add(q.p + q.o.join('|'));
       out.push({ id: `calc-${g.id}-${volta}-${Math.floor(rnd() * 1e9)}`, tema: PC[pc].tema, pc, nivel: q.nivel, p: q.p, o: q.o, m: PC[pc].metodo, calc: true,
+        c: q.c || CONC_ANGOLA[g.id] || PC[pc].nome, mn: q.mn || MANUAL_PC[pc] || null,
         e: q.fonte ? `${q.e} Fonte: ${q.fonte}.` : q.e, gerada: !!q.fonte });
     }
   }
@@ -1062,19 +1076,31 @@ function responder(escolha) {
   $('#djCartao').classList.add(certa ? 'acertou' : 'errou');
   actualizarMarcador(certa, pontos);
   const veredicto = escolha === null ? 'O tempo acabou.' : certa ? escolherUm(CERTO) : escolherUm(ERRADO);
-  anunciar(`${veredicto} ${certa ? `Mais ${pontos} pontos.` : `A resposta certa é: ${q.o[0]}.`}`);
+  const letraCerta = LETRAS[J.ordem.indexOf(0)];
+  const letraSua = escolha === null ? null : LETRAS[J.ordem.indexOf(escolha)];
+  anunciar(`${veredicto} ${certa ? `Mais ${pontos} pontos.` : `A resposta certa é a ${letraCerta}: ${q.o[0]}.`}`);
   if (J.global) {
-    // No contra-relógio, segue logo para a próxima; as explicações ficam na revisão.
-    setTimeout(() => { if (J && J.modo === 'relogio' && J.estado !== 'fim') proxima(); }, certa ? 550 : 950);
+    // No contra-relógio, um erro mostra a resposta certa por um momento; a explicação fica na revisão, no fim.
+    if (!certa) {
+      const faixa = document.createElement('p');
+      faixa.className = 'dj-faixa-certa';
+      faixa.innerHTML = `${svg('certo')}<span>A certa é a <strong>${letraCerta}</strong>: ${esc(q.o[0])}</span>`;
+      $('#djCartao').append(faixa);
+    }
+    setTimeout(() => { if (J && J.modo === 'relogio' && J.estado !== 'fim') proxima(); }, certa ? 550 : 1800);
     return;
   }
   const ultima = (J.fila && J.i >= J.fila.length - 1) || (J.vidas !== null && J.vidas <= 0);
   const r = $('#djRetorno');
   r.hidden = false;
   r.dataset.certa = String(certa);
+  const sua = escolha === null ? '<p class="dj-sua">O tempo acabou antes de responder.</p>'
+    : certa ? '' : `<p class="dj-sua">A sua resposta, a <strong>${letraSua}</strong> («${esc(q.o[escolha])}»), não é a certa.</p>`;
   r.innerHTML = `<p class="dj-veredicto">${svg(certa ? 'certo' : 'errado')}<strong>${esc(veredicto)}</strong>${certa ? `<span class="dj-ganho">+${fmtInt(pontos)}</span>` : ''}</p>
-    ${!certa ? `<p class="dj-certa">Resposta certa: <strong>${esc(q.o[0])}</strong></p>` : ''}
-    <p class="dj-explicacao">${esc(q.e)}</p>
+    ${certa ? '' : `<div class="dj-resposta-certa"><span class="dj-rc-rotulo">A resposta certa é a ${letraCerta}</span><p>${esc(q.o[0])}</p></div>`}
+    ${sua}
+    <div class="dj-porque"><h3>${certa ? 'Porquê' : 'Porque é esta a resposta certa'}</h3><p class="dj-explicacao">${esc(q.e)}</p></div>
+    ${!certa && q.c ? `<p class="dj-tema-q">Tema a rever: <strong>${esc(q.c)}</strong></p>` : ''}
     <button type="button" class="primario dj-seguinte" data-accao="seguinte">${ultima ? (J.vidas !== null && J.vidas <= 0 ? 'Sem vidas: ver os resultados' : 'Ver os resultados') : 'Seguinte'}</button>`;
   $('.dj-seguinte', r).focus({ preventScroll: true });
   r.scrollIntoView({ block: 'nearest', behavior: menosMovimento() ? 'auto' : 'smooth' });
@@ -1235,12 +1261,13 @@ function renderFim({ n, taxa, est, novasConq, novosNiveis, novoTitulo, notaDia }
     ...(novoTitulo ? [`<li class="df-novo">${svg('medalha')}<span><strong>Novo título: ${esc(novoTitulo)}.</strong> Juntou ${fmtInt(E.pontos)} pontos nos Desafios.</span></li>`] : []),
     ...novasConq.map((c) => `<li class="df-novo">${svg('medalha')}<span><strong>Conquista: ${esc(c.nome)}.</strong> ${esc(c.texto)}</span></li>`),
   ];
+  const temas = temasARever(J.respostas);
   const revisao = J.respostas.map((r, k) => {
     const met = r.q.m || (TEMAS[r.q.tema] || {}).metodo;
     const escolhida = r.escolha === null ? 'Sem resposta: o tempo acabou.' : r.q.o[r.escolha];
     return `<li class="df-item" data-certa="${r.certa}">
       <details${r.certa ? '' : ' open'}>
-        <summary><span class="df-sinal">${svg(r.certa ? 'certo' : 'errado')}</span><span class="df-q"><span class="df-n">${k + 1}.</span> ${esc(r.q.p)}</span>${r.certa ? `<span class="df-pts">+${fmtInt(r.pontos)}</span>` : ''}</summary>
+        <summary><span class="df-sinal">${svg(r.certa ? 'certo' : 'errado')}</span><span class="df-q"><span class="df-n">${k + 1}.</span> ${esc(r.q.p)}${r.q.c ? `<span class="df-conceito">${esc(r.q.c)}</span>` : ''}</span>${r.certa ? `<span class="df-pts">+${fmtInt(r.pontos)}</span>` : ''}</summary>
         <div class="df-corpo">
           ${r.certa ? '' : `<p class="df-sua">A sua resposta: ${esc(escolhida)}</p>`}
           <p class="df-boa">Resposta certa: <strong>${esc(r.q.o[0])}</strong></p>
@@ -1272,6 +1299,7 @@ function renderFim({ n, taxa, est, novasConq, novosNiveis, novoTitulo, notaDia }
       </div>
       ${novidades.length ? `<ul class="df-novidades">${novidades.join('')}</ul>` : ''}
     </div>
+    ${renderTemas(temas, J.respostas.length)}
     <section class="df-revisao" aria-labelledby="tRevisao">
       <h3 id="tRevisao">Revisão das respostas</h3>
       <p class="df-rev-sub">Cada pergunta traz a explicação. As erradas ficam abertas.</p>
@@ -1282,6 +1310,46 @@ function renderFim({ n, taxa, est, novasConq, novosNiveis, novoTitulo, notaDia }
   window.scrollTo({ top: 0, behavior: 'auto' });
   J.repetir = { modo: J.modo, opcoes: { nivel: J.nivel ? J.nivel.id : J.nivelPc ? J.nivelPc.id : undefined, tema: J.tema, percurso: J.percurso } };
 }
+
+// Temas a rever: os conceitos das perguntas erradas, com quantos erros e quantas perguntas de cada um saíram no jogo.
+function temasARever(respostas) {
+  const mapa = new Map();
+  for (const r of respostas) {
+    const c = r.q.c || (PC[r.q.pc] || {}).nome || (TEMAS[r.q.tema] || {}).curto || 'Outros temas';
+    const t = mapa.get(c) || { conceito: c, pc: r.q.pc, manual: r.q.mn || MANUAL_PC[r.q.pc] || null, erros: 0, total: 0 };
+    t.total += 1;
+    if (!r.certa) t.erros += 1;
+    mapa.set(c, t);
+  }
+  return [...mapa.values()].filter((t) => t.erros > 0).sort((a, b) => b.erros - a.erros || b.erros / b.total - a.erros / a.total);
+}
+
+function renderTemas(temas, n) {
+  if (!n) return '';
+  if (!temas.length) {
+    return `<section class="df-temas df-temas-vazio" aria-labelledby="tTemas"><h3 id="tTemas">Temas a rever</h3>
+      <p class="df-temas-sub">Acertou todas as perguntas: não há temas a rever neste jogo. Experimente um nível mais técnico.</p></section>`;
+  }
+  const principais = temas.slice(0, 3).map((t) => t.conceito);
+  const lista = temas.slice(0, 6);
+  const itens = lista.map((t) => `<li class="df-tema">
+      <div class="df-tema-txt"><strong>${esc(t.conceito)}</strong><span>${t.erros} ${t.erros === 1 ? 'erro' : 'erros'} em ${t.total} ${t.total === 1 ? 'pergunta' : 'perguntas'}${PC[t.pc] ? ` · ${esc(PC[t.pc].nome)}` : ''}</span></div>
+      ${t.manual ? `<a class="ligacao" href="assets/manuais/${esc(t.manual)}.pdf" target="_blank" rel="noopener">Manual de apoio (PDF)</a>` : ''}
+    </li>`).join('');
+  // As acções de treino e de abrir o método aparecem uma vez por percurso.
+  const pcs = [...new Set(lista.map((t) => t.pc))].filter((id) => PC[id]).slice(0, 3);
+  const accoes = pcs.map((id) => `<div class="df-temas-pc"><span>${esc(PC[id].nome)}</span>
+      <button type="button" class="mini" data-jogar="treino" data-percurso="${esc(id)}">Treinar este percurso</button>
+      ${PC[id].metodo ? `<button type="button" class="mini" data-accao="metodo" data-metodo="${esc(PC[id].metodo)}">Abrir o método no Beta</button>` : ''}</div>`).join('');
+  return `<section class="df-temas" aria-labelledby="tTemas">
+    <h3 id="tTemas">Temas a rever</h3>
+    <p class="df-temas-sub">A partir das perguntas que errou, reveja sobretudo ${esc(listaPt(principais))}.</p>
+    <ul class="df-temas-lista">${itens}</ul>
+    ${accoes ? `<div class="df-temas-accoes">${accoes}</div>` : ''}
+  </section>`;
+}
+
+const listaPt = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
 
 function sairDoJogo() {
   pararRelogio();
