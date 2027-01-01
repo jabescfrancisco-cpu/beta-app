@@ -1,5 +1,5 @@
 /* Modo sem ligação do Beta no site público. Gerado por ferramentas/gerar_sw.py: não editar à mão. */
-const VERSAO = '0.13.0-fd045ca877';
+const VERSAO = '0.14.0-8648568c66';
 const CASCA = 'beta-casca-' + VERSAO;
 const PYTHON = 'beta-python-0.29.5';
 const FICHEIROS = [
@@ -8,6 +8,7 @@ const FICHEIROS = [
   "css/app.css",
   "js/ai.js",
   "js/app.js",
+  "js/assistente.js",
   "js/calculos.js",
   "js/charts.js",
   "js/comparacao.js",
@@ -68,6 +69,7 @@ const FICHEIROS = [
   "data/catalogo.json",
   "data/desafios.json",
   "data/estudos.json",
+  "data/glossario.json",
   "assets/dk-logo-claro.png",
   "assets/dk-logo-escuro.png",
   "assets/icone-192.png",

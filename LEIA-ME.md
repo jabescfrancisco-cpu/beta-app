@@ -1,6 +1,6 @@
 # Beta · Data Kapital — site para o GitHub Pages
 
-Esta pasta é o site do Beta 0.13.0: a página (`index.html`), os estilos, o código, os dados de Angola, os
+Esta pasta é o site do Beta 0.14.0: a página (`index.html`), os estilos, o código, os dados de Angola, os
 manuais de apoio e o motor de cálculo. Os cálculos correm no navegador de quem visita; os dados só saem dele
 quando a pessoa guarda um projecto no seu perfil. Na primeira visita, o ambiente de cálculo em Python vem da CDN
 oficial do Pyodide.
@@ -15,7 +15,7 @@ história da estatística e da econometria e a economia de Angola. Cada percurso
 (`js/calculos.js`). Há ainda o percurso geral, o desafio do dia, o contra-relógio, a sobrevivência, pontos,
 sequências de acertos e conquistas. As perguntas fixas estão em `data/desafios.json`; as que usam números de Angola
 são geradas no navegador a partir dos ficheiros de dados e citam a fonte. O progresso fica no navegador de cada
-pessoa.
+pessoa. Quando se erra, o jogo mostra a resposta certa e explica porquê; no fim, diz que temas rever.
 
 A área aberta fica no endereço: `?area=analise` abre directamente a Análise e `?area=desafios` os Desafios.
 
@@ -38,7 +38,8 @@ escolhida entra na folha e fica logo no seu papel.
 
 Neste site, o Beta pede uma conta: entrada com e-mail e palavra-passe, registo e recuperação da palavra-passe.
 Cada conta nova fica pendente até um administrador a validar no menu da conta, em «Validação das contas». Com a
-conta validada, a pessoa guarda projectos no perfil e volta a abri-los noutro computador.
+conta validada, a pessoa guarda projectos no perfil e volta a abri-los noutro computador. Em «Os meus dados» pode
+pôr uma fotografia no perfil, que o Beta recorta e reduz a 256 × 256 píxeis no navegador antes de a guardar.
 
 As contas e os projectos ficam no Supabase. A pasta `supabase/` tem as regras da base de dados (`contas.sql`,
 que corre uma vez no editor SQL do projecto) e os testes dessas regras (`testes.sql`, que desfaz tudo no fim).
@@ -75,7 +76,14 @@ também não funciona, porque o navegador bloqueia a leitura de ficheiros locais
 
 ## Assistente Beta
 
-No GitHub Pages o assistente fica inactivo até ligar o servidor da DK: publique `server/copiloto-worker.js`
-(no ficheiro do código completo) como Worker da Cloudflare, com a chave guardada só no Worker, e indique o
-endereço em `js/config.js`, no campo `copilotoEndpoint`. Todo o resto (motor, leituras, estudos, casos prontos,
-relatório, apresentação, imagens, quadros em LaTeX e junção de conjuntos) funciona sem servidor.
+O assistente está sempre activo, também sem servidor: estima a partir do que se escreve (por exemplo, «Quero
+estimar um VAR com a inflação, o câmbio e o M2 de 2016 a 2025 para analisar a transmissão cambial»). Reconhece o
+método, as variáveis do catálogo, a variável dependente, o período e o problema a estudar, monta a folha, corre o
+modelo no motor e resume o resultado na conversa. Responde também a dúvidas pontuais com a base de conhecimento do
+Beta (`data/glossario.json`) e as perguntas explicadas dos Desafios. As regras estão em `js/assistente.js` e tudo
+corre no navegador.
+
+Para juntar uma IA às respostas, ligue o servidor da DK: publique `server/copiloto-worker.js` (no ficheiro do
+código completo) como Worker da Cloudflare, com a chave guardada só no Worker, e indique o endereço em
+`js/config.js`, no campo `copilotoEndpoint`. Com a IA ligada, as dúvidas vão para ela e os pedidos de estimação
+continuam no motor.
