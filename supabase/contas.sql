@@ -212,6 +212,22 @@ create policy "projectos: substituir ficheiros" on storage.objects for update to
 create policy "projectos: apagar ficheiros" on storage.objects for delete to authenticated
   using (bucket_id = 'projectos' and (storage.foldername(name))[1] = (select auth.uid())::text and public.e_aprovado());
 
+-- 0.14: fotografia de perfil. Fica na própria linha do perfil, como imagem WebP, JPEG ou PNG em data URL com menos de
+-- 150 KB (o Beta recorta-a e reduz-a a 256 × 256 no navegador). Só o titular a altera, pela função abaixo; a leitura segue
+-- a regra dos perfis (o próprio ou um administrador).
+alter table public.perfis add column if not exists foto text
+  check (foto is null or (octet_length(foto) <= 150000 and foto ~ '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$'));
+create or replace function public.actualizar_foto(nova_foto text) returns void
+language plpgsql security definer set search_path to '' as $$
+begin
+  if nova_foto is not null and (octet_length(nova_foto) > 150000 or nova_foto !~ '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$') then
+    raise exception 'A fotografia tem de ser uma imagem WebP, JPEG ou PNG com menos de 150 KB.';
+  end if;
+  update public.perfis set foto = nova_foto where id = (select auth.uid());
+end $$;
+revoke all on function public.actualizar_foto(text) from public, anon;
+grant execute on function public.actualizar_foto(text) to authenticated;
+
 -- Verificação final: tabelas, funções e regras criadas.
 select 'perfis' as objecto, count(*)::text as linhas from public.perfis
 union all select 'projectos', count(*)::text from public.projectos
