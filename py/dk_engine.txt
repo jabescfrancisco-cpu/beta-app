@@ -28,7 +28,7 @@ from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.filters.hp_filter import hpfilter
 from statsmodels.tsa.stattools import acf, adfuller, coint, kpss, pacf, zivot_andrews
 
-VERSAO = "0.13.0"
+VERSAO = "0.14.0"
 DADOS = {}  # nome -> {"df": DataFrame, "meta": dict}
 NOMES_TEMPO = {"ano", "year", "data", "date", "periodo", "período", "trimestre",
                "quarter", "mes", "mês", "month", "t", "tempo"}
@@ -2804,7 +2804,130 @@ def _toda_yamamoto(d, vs, p, dmax):
             out[(ca, ef)] = (float(np.squeeze(w.statistic)), float(np.squeeze(w.pvalue)))
     return out
 
-def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, amostra=None):
+def _e_taxa(meta, v):
+    """Verdadeiro para variáveis já em taxa ou percentagem (inflação, juros, crescimento): diferenciam-se sem logaritmo."""
+    dv = _dv(meta, v)
+    rot = ((meta.get("contexto") or {}).get("rotulos") or {}).get(v) or ""
+    if dv.get("tipo") in ESTACIONARIAS or dv.get("unidade") == "%":
+        return True
+    return "%" in rot or bool(re.match(r"(taxa|tx_|inflacao|cresc|var_|vh_|d_|homologa|luibor)", str(v)))
+
+
+DESCR_PASSOS = {(): "em nível", ("dlog",): "em taxa de crescimento (Δln × 100)", ("diff",): "em primeiras diferenças",
+                ("dlog", "diff"): "em diferenças da taxa de crescimento", ("diff", "diff"): "em segundas diferenças"}
+
+
+def estacionaridade(nome, variaveis, amostra=None):
+    """Testa cada variável (ADF e KPSS, com constante) e propõe as transformações que a tornam estacionária.
+
+    Fica em nível se o ADF rejeitar a raiz unitária e o KPSS não rejeitar a estacionariedade; com os dois testes a
+    rejeitar, fica em nível só se o ADF rejeitar a 1%. Se nenhum rejeitar (testes inconclusivos, comum em amostras
+    curtas), as taxas ficam em nível e as outras séries são transformadas. A transformação é a taxa de crescimento
+    (Δln × 100) nas séries positivas que não são taxas e as primeiras diferenças nas outras; diferencia-se mais uma vez
+    só se o ADF continuar sem rejeitar e a segunda diferença melhorar o teste."""
+    df0, meta = _conjunto(nome)
+    if not meta.get("tempo"):
+        raise ErroMotor(_sem_tempo(meta, "Os testes de estacionariedade"))
+    d, rot = _quadro((df0, meta), list(variaveis), amostra)
+    out, niveis = [], {}
+    for v in variaveis:
+        s = d[v].dropna()
+        if len(s) < 16:
+            raise ErroMotor(f"«{v}» tem poucas observações para testar a estacionariedade (são precisas 16 ou mais).")
+        adf, kp, limite = _testes(s, "c")
+        p_adf, p_kpss = float(adf[1]), float(kp[1])
+        taxa = _e_taxa(meta, v)
+        if p_adf < 0.05 and p_kpss >= 0.05:
+            motivo = "estacionaria"
+        elif p_adf < 0.05:
+            motivo = "conflito_nivel" if p_adf < 0.01 else "conflito"
+        elif p_kpss < 0.05:
+            motivo = "raiz"
+        else:
+            motivo = "inconclusivo_taxa" if taxa else "inconclusivo"
+        passos, p_depois = [], None
+        if motivo in ("raiz", "conflito", "inconclusivo"):
+            primeiro = "dlog" if bool((s > 0).all()) and not taxa else "diff"
+            t1 = (100 * np.log(s)).diff().dropna() if primeiro == "dlog" else s.diff().dropna()
+            passos = [primeiro]
+            p_depois = float(adfuller(t1, regression="c", autolag="AIC")[1])
+            if p_depois >= 0.05 and len(t1) >= 20:
+                p2 = float(adfuller(t1.diff().dropna(), regression="c", autolag="AIC")[1])
+                if p2 < 0.05 and p2 < p_depois:
+                    passos.append("diff")
+                    p_depois = p2
+            niveis[v] = np.log(s) if primeiro == "dlog" else s
+        out.append({"variavel": v, "nome": _dv(meta, v)["nome"], "adf_p": p_adf, "kpss_p": p_kpss, "kpss_limite": limite,
+                    "motivo": motivo, "taxa": taxa, "passos": passos, "ordem": len(passos), "adf_p_depois": p_depois,
+                    "descricao": DESCR_PASSOS.get(tuple(passos), "transformada")})
+    coint = None
+    i1 = [x["variavel"] for x in out if x["ordem"] == 1]
+    if len(i1) >= 2:
+        try:
+            from statsmodels.tsa.vector_ar.vecm import coint_johansen
+            lv = pd.concat([niveis[v] for v in i1], axis=1).dropna()
+            if len(lv) >= 30:
+                cj = coint_johansen(lv.values, 0, 1)
+                r = next((i for i in range(len(i1)) if cj.lr1[i] < cj.cvt[i, 1]), len(i1))
+                if r >= 1:
+                    coint = {"variaveis": i1, "r": int(r), "traco": float(cj.lr1[0]), "critico": float(cj.cvt[0, 1])}
+        except Exception:  # noqa: BLE001
+            coint = None
+    return {"variaveis": out, "cointegracao": coint}
+
+
+MOTIVOS_PREP = {"estacionaria": "o ADF rejeita a raiz unitária e o KPSS não rejeita a estacionariedade",
+                "conflito_nivel": "os testes discordam, mas o ADF rejeita a raiz unitária a 1%",
+                "conflito": "os testes discordam e o ADF só rejeita a raiz unitária a 5%",
+                "raiz": "o ADF não rejeita a raiz unitária e o KPSS rejeita a estacionariedade",
+                "inconclusivo_taxa": "os testes são inconclusivos e, por ser uma taxa, não se diferencia",
+                "inconclusivo": "os testes são inconclusivos e, por prudência, diferencia-se"}
+
+
+def _seccao_preparacao(meta, prep, crit, ml):
+    """Quadro, parágrafo e diagnóstico da preparação automática das séries de um VAR."""
+    linhas, mudadas, em_nivel = [], [], []
+    for x in prep.get("variaveis") or []:
+        lim = x.get("kpss_limite")
+        linhas.append([x.get("nome_novo") or x["variavel"], x["variavel"], x["adf_p"],
+                       (">0,10" if lim == ">" else "<0,01" if lim == "<" else x["kpss_p"]), x["descricao"], x.get("adf_p_depois"),
+                       MOTIVOS_PREP.get(x.get("motivo"), "")])
+        (mudadas if x["passos"] else em_nivel).append(x)
+    quadro = {"titulo": "Preparação automática das séries",
+              "colunas": ["Entra no VAR como", "Variável original", "ADF em nível (p)", "KPSS em nível (p)", "Transformação", "ADF depois (p)", "Motivo"],
+              "formatos": ["txt", "txt", "p", "p", "txt", "p", "txt"], "linhas": linhas,
+              "notas": "ADF: H0 de raiz unitária. KPSS: H0 de estacionariedade. As séries positivas que não são taxas entram em taxa de crescimento (Δln × 100); as outras, em diferenças."}
+    txt = "Antes da estimação, o Beta testou a estacionariedade de cada série com os testes ADF e KPSS. "
+    if mudadas:
+        grupos = {}
+        for x in mudadas:
+            grupos.setdefault((x["descricao"], x.get("motivo")), []).append(x)
+        frases = []
+        for (descr, motivo), xs in grupos.items():
+            nomes = _lista([_dv(meta, x["variavel"])["nome"] for x in xs])
+            ps = _lista([_tp(x["adf_p"]) for x in xs])
+            frases.append(f"{nomes} {'entrou' if len(xs) == 1 else 'entraram'} {descr}, porque {MOTIVOS_PREP.get(motivo, 'havia raiz unitária')} (ADF em nível: {ps})")
+        txt += "; ".join(frases) + ". "
+        ainda = [x for x in mudadas if (x.get("adf_p_depois") or 0) >= 0.05]
+        if ainda:
+            txt += (_lista([_dv(meta, x["variavel"])["nome"] for x in ainda]) + (" continua" if len(ainda) == 1 else " continuam")
+                    + " com sinais de raiz unitária depois da transformação: com poucas observações, o teste tem pouca potência e convém ler os resultados com cautela. ")
+    if em_nivel:
+        txt += _lista([f"{_dv(meta, x['variavel'])['nome']} ficou em nível ({MOTIVOS_PREP.get(x.get('motivo'), '')})" for x in em_nivel]) + ". "
+    txt += (f"O número de desfasamentos foi escolhido automaticamente pelo critério {crit.upper()}, entre 1 e {ml}. "
+            + ("Com as séries transformadas, os coeficientes e as respostas a impulsos lêem-se em variações, e não em níveis." if mudadas else ""))
+    diag = None
+    c = prep.get("cointegracao")
+    if c:
+        nomes = _lista([_dv(meta, v)["nome"] for v in c["variaveis"]])
+        diag = {"nome": "Cointegração entre as séries em nível (Johansen)", "estatistica": c.get("traco"), "p": None, "estado": "atencao",
+                "texto": f"{nomes} parecem cointegradas ({c['r']} {'relação' if c['r'] == 1 else 'relações'} de longo prazo pelo teste do traço a 5%). "
+                         "Em diferenças, o VAR perde essa relação; um VEC com as séries em nível aproveita-a."}
+        txt += f" O teste de Johansen sugere que {nomes} partilham uma relação de longo prazo: um VEC com as séries em nível é uma alternativa a considerar."
+    return quadro, {"titulo": "Preparação das séries", "paragrafos": [txt.strip()]}, diag
+
+
+def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, amostra=None, preparacao=None):
     if not variaveis or len(variaveis) < 2:
         raise ErroMotor("Um VAR precisa de pelo menos duas variáveis.")
     if len(variaveis) > 6:
@@ -2819,7 +2942,8 @@ def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, 
     teto = int((n - 1) / (k + 1)) - 1
     if teto < 1:
         raise ErroMotor(f"Com {n} observações e {k} variáveis não há graus de liberdade para um VAR.")
-    padrao = max(1, min(8, n // 10))
+    teto_freq = {"mensal": 12, "trimestral": 8, "anual": 4}.get(meta.get("frequencia"), 8)
+    padrao = max(1, min(teto_freq, n // 8))
     ml = max(1, min(int(max_lags) if max_lags else padrao, teto))
     modelo = VAR(d)
     sel = modelo.select_order(ml)
@@ -3006,6 +3130,15 @@ def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, 
         if r_["resposta"] != r_["choque"] and len(r_["valores"]) > 1:
             irf1.append({"resposta": r_["resposta"], "choque": r_["choque"], "valor": r_["valores"][1], "inf": r_["inf"][1], "sup": r_["sup"][1]})
     rc_off = [abs(rc[i][j]) for i in range(k) for j in range(k) if i != j]
+    sec_prep = None
+    if preparacao:
+        try:
+            q_prep, sec_prep, d_prep = _seccao_preparacao(meta, preparacao, crit, ml)
+            quadros.insert(0, q_prep)
+            if d_prep:
+                diag.insert(0, d_prep)
+        except Exception:  # noqa: BLE001
+            sec_prep = None
     try:
         leitura = _leitura_var(meta, df0, list(variaveis), {
             "p": p, "criterio": crit, "nobs": int(res.nobs), "nparam": nparam, "estavel": estavel, "horizonte": horizonte,
@@ -3016,8 +3149,11 @@ def var(nome, variaveis, max_lags=None, criterio="aic", passos=8, horizonte=10, 
             "resid_corr_max": max(rc_off) if rc_off else None})
     except Exception as e:  # noqa: BLE001
         leitura = {"sintese": "", "seccoes": [], "qualidade": [], "erro": f"{type(e).__name__}: {e}"}
+    if sec_prep and isinstance(leitura.get("seccoes"), list):
+        leitura["seccoes"].insert(0, sec_prep)
     return _limpar({"tipo": "var", "titulo": f"VAR({p}): " + ", ".join(variaveis), "leitura": leitura,
-                    "especificacao": {"variaveis": list(variaveis), "p": p, "criterio": crit, "n": int(res.nobs),
+                    "especificacao": {"variaveis": list(variaveis), "p": p, "criterio": crit, "n": int(res.nobs), "max_lags": ml,
+                                      "automatico": bool(preparacao),
                                       "passos": passos, "horizonte": horizonte, "amostra": [rot[0], rot[-1]]},
                     "metricas": [{"nome": "Desfasamentos", "valor": p, "fmt": "int"},
                                  {"nome": "Observações usadas", "valor": int(res.nobs), "fmt": "int"},
@@ -8448,7 +8584,7 @@ def _leitura_agrupamentos(meta, info):
     return {"sintese": _sintese(qual, "A análise"), "seccoes": seccoes, "qualidade": qual}
 
 
-FUNCOES = {"painel": painel, "ardl": ardl, "quebras": quebras, "ciclo": ciclo, "acp": acp, "agrupamentos": agrupamentos, "carregar_csv": carregar_csv, "combinar": combinar, "resumo": resumo, "resumo_ia": resumo_ia, "transformar": transformar,
+FUNCOES = {"estacionaridade": estacionaridade, "painel": painel, "ardl": ardl, "quebras": quebras, "ciclo": ciclo, "acp": acp, "agrupamentos": agrupamentos, "carregar_csv": carregar_csv, "combinar": combinar, "resumo": resumo, "resumo_ia": resumo_ia, "transformar": transformar,
            "converter_frequencia": converter_frequencia,
            "preparar": preparar, "criar_especial": criar_especial, "exportar_csv": exportar_csv,
            "definir_fonte": definir_fonte, "descrever": descrever, "inferencia": inferencia, "mqo": mqo,
