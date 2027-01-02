@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beta · Data Kapital</title>
-<meta name="claude:search" content="Beta, a aplicação de análise de dados da Data Kapital, com dados de Angola do INE e do BNA (contas nacionais, preços, moeda e crédito, sector externo, PIB por província e censo de 2024) e indicadores internacionais. O Início mostra os últimos dados de Angola em cartões e gráficos interactivos: inflação, crescimento do PIB, taxa básica do BNA, câmbio, Brent e reservas. Reúne análise de dados (estatística descritiva, testes de hipóteses, componentes principais, agrupamentos e hiato do produto), dashboards interactivos, métodos de previsão (médias móveis, alisamento exponencial, ARIMA e comparação de métodos) e modelos econométricos (regressão linear, dados em painel, logit e probit, raiz unitária, quebras estruturais, ARDL e NARDL, VAR com causalidade de Granger, VEC e ARCH/GARCH), com casos prontos sobre a economia angolana. Cada resultado traz uma interpretação em texto corrido, a avaliação da qualidade da amostra com correcções, estudos sobre o tema e manuais de apoio, e pode ser exportado em gráficos editáveis, imagens para as redes sociais, quadros para artigos científicos, apresentação e relatório com as tabelas no formato APA. A folha de variáveis junta séries de várias bases, uma a uma, dados escritos período a período e ficheiros CSV ou Excel. O Assistente Beta estima a partir do que se escreve (por exemplo, «Quero estimar um VAR com a inflação, o câmbio e o M2 para analisar a transmissão cambial»): reconhece o método, as variáveis do catálogo, o período e o problema, monta a folha, corre o modelo e resume o resultado, e responde a dúvidas pontuais de estatística, econometria e do Beta. Cada pessoa entra com uma conta validada pela Data Kapital, pode pôr uma fotografia no perfil e guardar os seus projectos. Nos modelos, as variáveis dependentes e explicativas escolhem-se de todas as bases, sem sair do formulário. Os Desafios ensinam a jogar: um percurso para cada método (estatística descritiva e inferencial, regressão linear, logit e probit, dados em painel, previsão e ARIMA, raízes unitárias, VAR e Granger, cointegração e VEC, ARDL e NARDL, ARCH e GARCH, ciclo e quebras, componentes e agrupamentos, história e economia de Angola), com cinco níveis de 10 a 30 perguntas cada vez mais técnicas, a resposta certa explicada depois de cada erro, os temas a rever no fim e cálculos com números novos em cada jogo, além do percurso geral, do desafio do dia, do contra-relógio, da sobrevivência e das conquistas. Funciona sem ligação depois da primeira visita.">
+<meta name="claude:search" content="Beta, a aplicação de análise de dados e econometria da Data Kapital, com séries de Angola do INE e do BNA. Reúne estatística descritiva, dashboards, previsão e modelos (regressão, painel, VAR, VEC, ARDL, GARCH), com a interpretação em texto e um relatório no formato APA. O Assistente Beta estima a partir do que se escreve, mesmo quando só se diz o problema a estudar, como o efeito crowding out, e os Desafios ensinam a jogar. Cada conta guarda os seus projectos e os dados que introduz.">
 <link rel="icon" href="assets/beta-emblema.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icone-192.png">
 <link rel="manifest" href="manifest.json">
@@ -68,8 +68,8 @@
         <label class="caixa consentimento"><input type="checkbox" name="consentimento"> Li o aviso de privacidade e aceito que a Data Kapital guarde estes dados para gerir o meu acesso ao Beta.</label>
         <details class="aviso-privacidade"><summary>Aviso de privacidade</summary>
           <p>A Data Kapital guarda o nome, a instituição, o perfil e o e-mail que indica no registo, a data do registo e a do último acesso, para validar e gerir o acesso ao Beta. Cada conta fica pendente até ser validada pela Data Kapital.</p>
-          <p>Os projectos só são guardados quando escolhe «Guardar no perfil» e, no Beta, só o titular da conta os pode abrir. As análises continuam a ser calculadas no seu navegador.</p>
-          <p>Os dados das contas e dos projectos ficam no Supabase, em servidores na Irlanda, fora de Angola. Pode pedir à Data Kapital o acesso, a correcção ou a eliminação dos seus dados através de <a href="https://datakapitalz.com">datakapitalz.com</a>.</p>
+          <p>Os projectos e os conjuntos de dados só são guardados no perfil quando escolhe guardá-los e, no Beta, só o titular da conta os pode abrir. As análises continuam a ser calculadas no seu navegador.</p>
+          <p>Os dados das contas e o que guarda no perfil ficam no Supabase, em servidores na Irlanda, fora de Angola. Pode pedir à Data Kapital o acesso, a correcção ou a eliminação dos seus dados através de <a href="https://datakapitalz.com">datakapitalz.com</a>.</p>
         </details>
         <button type="submit" class="primario">Criar conta</button>
         <p class="porta-nota">Depois do registo, a conta fica a aguardar validação pela Data Kapital.</p>
@@ -103,7 +103,7 @@
       </div>
     </section>
   </div>
-  <p class="porta-rodape">Os cálculos correm no seu navegador. Os dados só saem dele quando guarda um projecto no seu perfil.</p>
+  <p class="porta-rodape">Os cálculos correm no seu navegador. Os dados só saem dele quando guarda os seus dados ou um projecto no seu perfil.</p>
 </div>
 <a class="saltar" href="#pInicio">Saltar para o conteúdo</a>
 <header class="topo">
@@ -155,6 +155,7 @@
           <div class="conta-ficha"><span id="contaFichaFoto" class="conta-iniciais conta-ficha-foto" aria-hidden="true"></span><div><p id="contaNome" class="conta-nome"></p><p id="contaEmail" class="conta-email"></p><p id="contaPapel" class="conta-papel"></p></div></div>
           <button id="btContaDados" type="button">Os meus dados</button>
           <button id="btContaProjectos" type="button">Os meus projectos</button>
+          <button id="btContaGuardados" type="button">Dados guardados</button>
           <button id="btAdminContas" type="button" hidden>Validação das contas <span class="conta-pendentes" data-pendentes hidden></span></button>
           <button id="btSair" type="button">Sair</button>
         </div>
@@ -243,8 +244,9 @@
       <button id="btEscrever" type="button" class="ligacao">Escrever dados</button>
       <label class="ligacao carregar">Importar ficheiro<input id="inFicheiro" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>
       <button id="btColar" type="button" class="ligacao">Colar dados</button>
+      <button id="btGuardados" type="button" class="ligacao">Dados guardados</button>
     </div>
-    <p class="ajuda">Junte aqui variáveis de várias bases, uma a uma. Os ficheiros CSV ou Excel, também arrastados para este painel, são lidos neste navegador e não saem dele.</p>
+    <p id="notaDadosPrivacidade" class="ajuda">Junte aqui variáveis de várias bases, uma a uma. Os ficheiros CSV ou Excel, também arrastados para este painel, são lidos neste navegador.</p>
     <div class="var-cabeca">
       <h3 class="sub">Folha de variáveis</h3>
       <label class="oculto" for="inFiltro">Procurar variável</label>
@@ -344,20 +346,20 @@
     </header>
     <div id="copCorpo" class="cop-corpo">
       <div id="copBoasVindas" class="cop-boas-vindas">
-        <p class="cop-intro">Escreva o que quer estimar, com as variáveis e, se quiser, o período e o problema que quer estudar. O Beta procura as variáveis no catálogo, monta a folha, corre o modelo e resume aqui o resultado.</p>
+        <p class="cop-intro">Escreva o que quer estimar, com as variáveis e, se quiser, o período e o problema que quer estudar. Se não souber que variáveis usar, diga só o problema: o Beta explica a teoria, propõe as variáveis e o modelo, corre-o e resume aqui o resultado.</p>
         <p class="cop-grupo">Para estimar</p>
         <div class="cop-chips cop-exemplos">
+          <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Quero um modelo que estude o efeito crowding out">Quero um modelo que estude o efeito crowding out</button>
           <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Quero estimar um VAR com a inflação, o câmbio e o M2 para analisar a transmissão cambial aos preços">Quero estimar um VAR com a inflação, o câmbio e o M2 para analisar a transmissão cambial aos preços</button>
           <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Estima uma regressão do crescimento do PIB não petrolífero sobre o preço do Brent, de 2010 a 2025">Estima uma regressão do crescimento do PIB não petrolífero sobre o preço do Brent, de 2010 a 2025</button>
-          <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Testa a estacionaridade da inflação homóloga e da taxa de câmbio">Testa a estacionaridade da inflação homóloga e da taxa de câmbio</button>
           <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Prevê a inflação para os próximos 12 meses">Prevê a inflação para os próximos 12 meses</button>
         </div>
         <p class="cop-grupo">Para tirar dúvidas</p>
         <div class="cop-chips">
+          <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Que problemas posso estudar?">Que problemas posso estudar?</button>
           <button type="button" class="cop-chip" data-ass="perguntar" data-texto="O que é a cointegração?">O que é a cointegração?</button>
-          <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Qual a diferença entre o AIC e o BIC?">Qual a diferença entre o AIC e o BIC?</button>
           <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Qual é a inflação actual?">Qual é a inflação actual?</button>
-          <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Como acrescento variáveis à folha?">Como acrescento variáveis à folha?</button>
+          <button type="button" class="cop-chip" data-ass="perguntar" data-texto="Como guardo os meus dados?">Como guardo os meus dados?</button>
         </div>
       </div>
       <div id="copTarefasIA" class="cop-tarefas" hidden>
@@ -395,7 +397,7 @@
 <footer class="rodape">
   <img class="logo-rodape logo-claro" src="assets/dk-logo-claro.png" alt="Data Kapital" width="330" height="158">
   <img class="logo-rodape logo-escuro" src="assets/dk-logo-escuro.png" alt="Data Kapital" width="311" height="154">
-  <p>Beta, versão 0.14.0 (pré-visualização). Os cálculos correm neste navegador; os dados só saem dele quando guarda um projecto no seu perfil. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
+  <p>Beta, versão 0.15.0 (pré-visualização). Os cálculos correm neste navegador; os dados só saem dele quando escolhe guardá-los no seu perfil ou na sua conta. <a href="https://datakapitalz.com">datakapitalz.com</a></p>
   <p class="assinatura"><em>We measure it!</em></p>
 </footer>
 <script type="module" src="js/app.js"></script>
@@ -416,7 +418,7 @@
   <section class="cat-lista" aria-labelledby="tCatalogo">
     <p id="catResumo" class="cat-resumo" role="status"></p>
     <div id="catLista"></div>
-    <p class="cat-seus">Tem os seus dados? <label class="ligacao carregar">Importar ficheiro<input id="inFicheiroCat" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>, <button id="btEscreverCat" type="button" class="ligacao">escrever dados</button> ou <button id="btColarCat" type="button" class="ligacao">colar dados</button>.</p>
+    <p class="cat-seus">Tem os seus dados? <label class="ligacao carregar">Importar ficheiro<input id="inFicheiroCat" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>, <button id="btEscreverCat" type="button" class="ligacao">escrever dados</button> ou <button id="btColarCat" type="button" class="ligacao">colar dados</button>. Os dados que guardou aparecem em «Os meus dados».</p>
   </section>
   <footer class="cat-rodape">
     <p id="catFolha" aria-live="polite"></p>
@@ -450,8 +452,23 @@
   <div id="listaProjectos" class="lista-projectos" aria-live="polite"></div>
 </dialog>
 
-<dialog id="dlgDados" class="dialogo dlg-dados" aria-labelledby="tDados">
-  <div class="gaveta-topo"><h2 id="tDados">Os meus dados</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<dialog id="dlgGuardados" class="dialogo dlg-projectos dlg-guardados" aria-labelledby="tGuardados">
+  <div class="gaveta-topo"><h2 id="tGuardados">Dados guardados</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <form id="fGuardarDados" class="guardar-perfil guardar-dados" novalidate>
+    <p id="guardarDadosInfo" class="ajuda" aria-live="polite"></p>
+    <div id="guardarDadosCampos" hidden>
+      <label class="rot">Nome dos dados<input id="inGuardarTitulo" type="text" name="titulo" maxlength="160" required autocomplete="off"></label>
+      <label class="rot"><span>Descrição <span class="opcional">(opcional)</span></span><input id="inGuardarDescricao" type="text" name="descricao" maxlength="300" autocomplete="off" placeholder="Por exemplo, a origem dos dados ou o trabalho a que se destinam"></label>
+      <fieldset id="guardarOnde" class="guardar-onde" hidden><legend>Onde guardar</legend><div id="guardarOndeOpcoes"></div></fieldset>
+      <div class="linha-accoes"><button id="btGuardarDadosAgora" type="submit" class="primario">Guardar dados</button><button id="btGuardarDadosNovo" type="button" class="secundario" hidden>Guardar como novos</button></div>
+    </div>
+    <p id="guardarDadosErro" class="guardar-erro" role="alert" hidden></p>
+  </form>
+  <div id="listaGuardados" class="lista-projectos" aria-live="polite"></div>
+</dialog>
+
+<dialog id="dlgDados" class="dialogo dlg-dados" aria-labelledby="tMeusDados">
+  <div class="gaveta-topo"><h2 id="tMeusDados">Os meus dados</h2><button type="button" class="fechar" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
   <p id="dadosTexto" class="ajuda"></p>
   <form id="fDados">
     <div class="foto-perfil">
@@ -585,5 +602,6 @@
   <div id="escLista" class="esc-lista" aria-live="polite"></div>
   <footer class="esc-rodape"><span id="escEstado"></span><button type="button" class="primario" data-fechar>Concluir</button></footer>
 </dialog>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
