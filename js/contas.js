@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { criarCliente, ErroContas } from './supabase.js';
 import { esc, fmtInt } from './formato.js';
+import { registarPerfil } from './dados-guardados.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -45,6 +46,14 @@ function tamanhoTexto(b) {
   if (!b) return '0 kB';
   if (b < 1024 * 1024) return `${fmtInt(Math.max(1, Math.round(b / 1024)))} kB`;
   return `${(b / 1024 / 1024).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} MB`;
+}
+
+// «2 projectos e 1 conjunto de dados, 1,2 MB» (o espaço soma projectos e dados guardados).
+function guardadoNoPerfil(c) {
+  const np = Number(c.n_projectos) || 0, nd = Number(c.n_dados) || 0, esp = Number(c.espaco) || 0;
+  const partes = [np === 1 ? '1 projecto' : `${fmtInt(np)} projectos`];
+  if (nd) partes.push(nd === 1 ? '1 conjunto de dados' : `${fmtInt(nd)} conjuntos de dados`);
+  return `${partes.join(' e ')}${esp ? `, ${tamanhoTexto(esp)}` : ''}`;
 }
 
 function iniciais(p) {
@@ -416,6 +425,44 @@ async function apagarDoPerfil(id) {
   if (actual && actual.id === id) actual = null;
 }
 
+// ------------------------------------------------------------------ dados guardados no perfil (0.15)
+// Cada conjunto de dados guardado tem uma linha na tabela «dados» e o conteúdo, comprimido, no armazenamento privado,
+// em <id da conta>/dados/<id>.json.gz (as regras de acesso dos projectos valem para esta pasta).
+const caminhoDados = (id) => `${perfil.id}/dados/${id}.json.gz`;
+const linhaDados = (d) => ({ ...d, criado: d.criado_em, actualizado: d.actualizado_em });
+
+const dadosNoPerfil = {
+  activo: () => !!(cli && sessaoActiva()),
+  async listar() {
+    const l = await cli.selecionar('dados', 'select=id,titulo,descricao,n_variaveis,n_linhas,tamanho,resumo,criado_em,actualizado_em&order=actualizado_em.desc');
+    return (l || []).map(linhaDados);
+  },
+  async guardar({ id, meta, blob }) {
+    const linha = { titulo: String(meta.titulo || '').slice(0, 160), descricao: String(meta.descricao || '').slice(0, 300),
+      n_variaveis: meta.n_variaveis || 0, n_linhas: meta.n_linhas || 0, tamanho: blob.size, resumo: meta.resumo || {} };
+    const tipo = blob.type || 'application/gzip';
+    if (id) {
+      await cli.carregarFicheiro(BALDE, caminhoDados(id), blob, tipo);
+      const [l] = await cli.actualizar('dados', `id=eq.${id}`, linha);
+      if (!l) throw new ErroContas('Estes dados já não estão no seu perfil. Guarde-os como novos.');
+      return linhaDados(l);
+    }
+    const [l] = await cli.inserir('dados', linha);
+    try {
+      await cli.carregarFicheiro(BALDE, caminhoDados(l.id), blob, tipo);
+    } catch (e) {
+      try { await cli.apagar('dados', `id=eq.${l.id}`); } catch { /* fica para limpar */ }
+      throw e;
+    }
+    return linhaDados(l);
+  },
+  ler(id) { return cli.lerFicheiro(BALDE, caminhoDados(id)); },
+  async apagar(id) {
+    try { await cli.apagarFicheiro(BALDE, caminhoDados(id)); } catch (e) { if (e.codigo !== 'nao_encontrado' && e.estado !== 404 && e.estado !== 400) throw e; }
+    await cli.apagar('dados', `id=eq.${id}`);
+  },
+};
+
 function prepararGuardar() {
   const f = $('#fGuardarPerfil');
   const temDados = app.temProjecto();
@@ -566,7 +613,7 @@ function renderAdmin() {
       <dl class="admin-dados"><div><dt>Estado</dt><dd><span class="estado-conta" data-estado="${esc(c.estado)}">${esc(ESTADOS[c.estado] || c.estado)}</span></dd></div>
         <div><dt>Registo</dt><dd>${esc(dataHora(c.criado_em, false))}</dd></div>
         <div><dt>Último acesso</dt><dd>${esc(c.ultimo_acesso ? dataHora(c.ultimo_acesso) : 'nunca entrou')}</dd></div>
-        <div><dt>Projectos</dt><dd>${fmtInt(Number(c.n_projectos) || 0)}${Number(c.espaco) ? `, ${esc(tamanhoTexto(Number(c.espaco)))}` : ''}</dd></div></dl>
+        <div><dt>No perfil</dt><dd>${esc(guardadoNoPerfil(c))}</dd></div></dl>
       <div class="admin-accoes">${accoes}</div></li>`;
   }).join('')}</ul>`;
 }
@@ -610,6 +657,7 @@ function ligarAdmin() {
 export async function iniciarContas(api) {
   app = api;
   cli = criarCliente(CONFIG.supabase);
+  registarPerfil(dadosNoPerfil);
   document.body.classList.add('contas-activas');
   ligarPorta();
   ligarProjectos();

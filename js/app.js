@@ -7,7 +7,8 @@ import { lerXlsx, tabelaDaFolha, tabelaParaCsv } from './lerxlsx.js';
 import { criarDashboard } from './dashboard.js';
 import { IA, detectarIA, perguntarIA, textoParaHtml } from './ai.js';
 import { PEDIDOS, FERRAMENTAS } from './copiloto-regras.js';
-import { interpretar, planearBases, amostraNosRotulos, responderDuvida, NOME_METODO, LIMITES, ENTRADA_METODO, EXEMPLOS } from './assistente.js';
+import { interpretar, planearBases, amostraNosRotulos, responderDuvida, candidato, NOME_METODO, LIMITES, ENTRADA_METODO, EXEMPLOS } from './assistente.js';
+import { LUGARES, lugaresDisponiveis, listarGuardados, guardarDados, lerGuardado, apagarGuardado, ordemLugares } from './dados-guardados.js';
 import { contasActivas, iniciarContas, esquecerProjectoDoPerfil } from './contas.js';
 import { carregarEstudos, escolherEstudos, temasDe, variaveisDoResultado, htmlEstudos, referenciaApa, citacao, TEMAS } from './estudos.js';
 import { iniciarInicio, catalogoPronto, mostrouInicio, renderRecentes } from './inicio.js';
@@ -471,7 +472,7 @@ function pesquisarCasos(consulta) {
   if (!termos.length) return CASOS;
   return CASOS.filter((c) => { const t = semAcentos(`${c.titulo} ${c.pergunta} ${c.texto} ${METODOS[c.metodo].nome}`); return termos.every((x) => temTermo(t, x)); });
 }
-const classeDe = (e) => ([GRUPO_FOLHAS, 'Conjuntos combinados', 'Ficheiros carregados', 'Conjuntos convertidos'].includes(e.grupo) ? MEUS_DADOS : e.grupo || 'Outros');
+const classeDe = (e) => (e.guardado || [GRUPO_FOLHAS, 'Conjuntos combinados', 'Ficheiros carregados', 'Conjuntos convertidos'].includes(e.grupo) ? MEUS_DADOS : e.grupo || 'Outros');
 const termosDe = (t) => semAcentos(t).split(/[^a-z0-9]+/).filter(Boolean);
 // Um termo corresponde se aparecer no texto, também sem o plural (juros, taxas, reservas).
 const temTermo = (texto, t) => texto.includes(t) || (t.length > 3 && t.endsWith('s') && texto.includes(t.slice(0, -1)));
@@ -641,7 +642,8 @@ function itemCatalogo({ e, vars }, termos) {
   const freq = e.frequencia ? e.frequencia[0].toUpperCase() + e.frequencia.slice(1) : '';
   const todas = variaveisDoConjunto(e);
   const n = todas.length || nVariaveis(e);
-  const meta = [fonteCurta(e), freq, n ? `${fmtInt(n)} ${n === 1 ? 'variável' : 'variáveis'}` : '', e.ultimo ? `último dado: ${e.ultimo}` : ''].filter(Boolean);
+  const meta = [fonteCurta(e), freq, n ? `${fmtInt(n)} ${n === 1 ? 'variável' : 'variáveis'}` : '', e.ultimo ? `último dado: ${e.ultimo}` : '',
+    e.guardado && LUGARES[e.guardado.lugar] ? `guardados ${LUGARES[e.guardado.lugar].texto}` : ''].filter(Boolean);
   const actual = e.id === S.conjunto;
   const aberto = CAT.abertos.has(e.id) || (termos.length > 0 && vars.length > 0 && !CAT.fechados.has(e.id));
   let corpo = '';
@@ -769,6 +771,11 @@ function escolherDoCatalogo(id, variavel) {
 function abrirConjunto(id) {
   const ent = S.catalogo.find((x) => x.id === id);
   if (!ent) return;
+  // Conjunto guardado ainda por ler: lê-se do sítio onde está guardado e abre-se a seguir.
+  if (ent.guardado && !ent.texto) {
+    materializarGuardado(ent).then(() => { if (ent.texto) abrirConjunto(id); }).catch((e) => aviso(e.message, 'erro'));
+    return;
+  }
   if (ent.texto) {
     S.conjunto = ent.id;
     S.entrada = { ...ent };
@@ -1177,6 +1184,427 @@ function escolherFolha(tabelas, nome) {
   });
 }
 
+// ---------------------------------------------------------------- dados guardados
+// Os conjuntos que a pessoa introduz (ficheiros, dados colados ou escritos, folhas de trabalho) guardam-se no perfil da
+// conta, na conta da página ou no navegador (dados-guardados.js). Os guardados entram no catálogo, em «Os meus dados»,
+// antes de serem lidos (só com o resumo); ao abrir um, lê-se o conteúdo e repetem-se as operações sobre os dados. Um
+// conjunto aberto de lá fica ligado ao que está guardado: «Guardar alterações» substitui a versão guardada.
+const GUARD = { lugares: null, itens: new Map(), ocupado: false };
+const eDadosDoUtilizador = (e) => !!(e && e.texto && (e.guardado || classeDe(e) === MEUS_DADOS));
+const opsTexto = (id) => JSON.stringify(S.operacoes[id] || []);
+const idGuardado = (lugar, id) => `guardado-${lugar[0]}-${String(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 12)}`;
+const ligadoA = (lugar, id) => S.catalogo.find((e) => e.guardado && e.guardado.lugar === lugar && e.guardado.id === id) || null;
+
+function dataHoraCurta(iso) {
+  const d = new Date(iso || '');
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getDate()} de ${MESES_NOME[d.getMonth()]} de ${d.getFullYear()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function tamanhoLegivel(b) {
+  if (!b) return '';
+  if (b < 1024 * 1024) return `${fmtInt(Math.max(1, Math.round(b / 1024)))} kB`;
+  return `${fmtNum(b / 1024 / 1024, 1)} MB`;
+}
+
+// 'nao' (não guardado), 'guardado' (igual ao que está guardado) ou 'alterado'.
+function estadoGuardado(ent) {
+  const g = ent && ent.guardado;
+  if (!g) return 'nao';
+  if (!ent.texto) return 'guardado';
+  return g.texto === ent.texto && g.ops === opsTexto(ent.id) ? 'guardado' : 'alterado';
+}
+
+// Por baixo do nome do conjunto, no painel «Dados».
+function htmlGuardarConjunto(e) {
+  const ent = S.catalogo.find((x) => x.id === e.id) || e;
+  if (!eDadosDoUtilizador(ent)) return '';
+  const est = estadoGuardado(ent);
+  if (est === 'nao') {
+    return `<div class="conj-guardar"><p>Estes dados só existem nesta sessão.</p><button type="button" class="secundario mini" data-guardar-dados>Guardar dados</button></div>`;
+  }
+  const g = ent.guardado;
+  const onde = (LUGARES[g.lugar] || {}).texto || '';
+  if (est === 'alterado') {
+    return `<div class="conj-guardar alterado"><p>Tem alterações por guardar ${esc(onde)}.</p><button type="button" class="primario mini" data-guardar-dados>Guardar alterações</button></div>`;
+  }
+  const quando = dataHoraCurta(g.em);
+  return `<div class="conj-guardar guardado"><p>Guardados ${esc(onde)}${quando ? `, em ${esc(quando)}` : ''}.</p><button type="button" class="ligacao" data-ver-guardados>Dados guardados</button></div>`;
+}
+
+// Resumo que acompanha cada conjunto guardado: deixa listá-lo e pesquisá-lo no catálogo antes de o ler.
+function resumoDados(ent) {
+  const vs = variaveisDoConjunto(ent).slice(0, 300);
+  const variaveis = {}, periodos = {};
+  for (const v of vs) {
+    variaveis[v.nome] = String(v.rotulo || v.nome).slice(0, 120);
+    if (v.periodo) periodos[v.nome] = v.periodo;
+  }
+  const activo = S.conjunto === ent.id && S.resumo;
+  let r = { frequencia: ent.frequencia || (activo ? S.resumo.frequencia : null) || null,
+    fonte: String((activo && S.entrada.fonte) || ent.fonte || '').slice(0, 300), variaveis, periodos };
+  if (JSON.stringify(r).length > 50000) r = { ...r, periodos: {} };
+  if (JSON.stringify(r).length > 50000) r = { ...r, variaveis: {} };
+  return r;
+}
+
+function conteudoDados(ent, { titulo, descricao }) {
+  const { _periodos, guardado, periodos, id, ...resto } = ent;
+  const act = S.entrada && S.entrada.id === ent.id ? S.entrada : {};
+  const conjunto = { ...resto, titulo, fonte: act.fonte || ent.fonte || '', variaveis: { ...(ent.variaveis || {}), ...(act.variaveis || {}) } };
+  const activo = S.conjunto === ent.id && S.resumo;
+  const nNum = activo ? S.resumo.colunas.filter((c) => c.tipo === 'numérica').length : variaveisDoConjunto(ent).length;
+  const nLin = activo ? S.resumo.linhas : Math.max(0, ent.texto.split('\n').filter((l) => l.trim()).length - 1);
+  return {
+    conteudo: { formato: 'beta-dados', versao: 1, app: CONFIG.versao, guardado: new Date().toISOString(), titulo, descricao, conjunto,
+      operacoes: JSON.parse(JSON.stringify(S.operacoes[ent.id] || [])) },
+    meta: { titulo, descricao, n_variaveis: nNum, n_linhas: nLin, resumo: resumoDados(ent) },
+  };
+}
+
+// Entrada do catálogo de um conjunto guardado que ainda não foi lido.
+function marcadorGuardado(item) {
+  const r = item.resumo || {};
+  return { id: idGuardado(item.lugar, item.id), titulo: item.titulo, grupo: 'Dados guardados', origem: 'guardado', texto: null, ficheiro: null,
+    fonte: r.fonte || 'Dados guardados pelo utilizador', variaveis: r.variaveis || {}, periodos: r.periodos || {}, frequencia: r.frequencia || null,
+    nota: item.descricao || null, guardado: { lugar: item.lugar, id: item.id, em: item.actualizado || null, descricao: item.descricao || '' } };
+}
+
+// Acerta o catálogo com a lista de um lugar: entram os que faltam, saem os marcadores dos que já não estão guardados.
+function juntarGuardadosAoCatalogo(lugar, itens) {
+  const vistos = new Set(itens.map((x) => x.id));
+  S.catalogo = S.catalogo.filter((e) => !(e.guardado && e.guardado.lugar === lugar && !e.texto && !vistos.has(e.guardado.id)));
+  for (const e of S.catalogo) {
+    if (e.guardado && e.guardado.lugar === lugar && e.texto && !vistos.has(e.guardado.id)) {
+      delete e.guardado;
+      if (S.entrada && S.entrada.id === e.id) delete S.entrada.guardado;
+    }
+  }
+  for (const it of itens) {
+    const ja = ligadoA(lugar, it.id);
+    if (!ja) { S.catalogo.push(marcadorGuardado({ ...it, lugar })); continue; }
+    if (!ja.texto) { const id = ja.id; Object.assign(ja, marcadorGuardado({ ...it, lugar }), { id }); }
+  }
+}
+
+async function recarregarLugar(lugar) {
+  try {
+    const itens = await listarGuardados(lugar);
+    GUARD.itens.set(lugar, itens);
+    juntarGuardadosAoCatalogo(lugar, itens);
+  } catch (e) {
+    console.warn(e);
+    return e;
+  }
+  return null;
+}
+
+// Arranque e mudança de conta: lista os dados guardados em cada lugar que esta vista consegue ler.
+async function carregarGuardados() {
+  const lugares = await lugaresDisponiveis({ espera: 60000, paraLer: true });
+  GUARD.lugares = lugares.filter((l) => l !== 'navegador' || !lugares.includes('conta'));
+  for (const l of lugares) await recarregarLugar(l);
+  actualizarNotaDados();
+  if ($('#dlgCatalogo').open) redesenharBases();
+  if ($('#dlgGuardados').open) renderListaGuardados(false);
+  if (S.resumo && S.entrada) renderDados();
+}
+
+// O texto do painel «Dados» diz para onde podem ir os dados, conforme a vista.
+function actualizarNotaDados() {
+  const el = $('#notaDadosPrivacidade');
+  if (!el) return;
+  const l = GUARD.lugares || [];
+  const fora = l.includes('perfil') ? 'no seu perfil' : l.includes('conta') ? 'na sua conta' : null;
+  el.textContent = `Junte aqui variáveis de várias bases, uma a uma. Os ficheiros CSV ou Excel, também arrastados para este painel, são lidos neste navegador${fora ? ` e só saem dele se os guardar ${fora}` : ' e não saem dele'}.`;
+}
+
+// Lê o conteúdo de um conjunto guardado e prepara a entrada do catálogo para abrir (com as operações sobre os dados).
+async function materializarGuardado(ent) {
+  if (ent.texto) return ent;
+  const g = ent.guardado;
+  if (!g) throw new Error('Estes dados não estão guardados.');
+  if (!ent.aLer) {
+    ent.aLer = (async () => {
+      const c = await lerGuardado(g.lugar, g.id);
+      const base = c.conjunto;
+      const ops = Array.isArray(c.operacoes) ? c.operacoes : [];
+      const id = ent.id;
+      for (const k of Object.keys(ent)) delete ent[k];
+      Object.assign(ent, { ...base, id, titulo: c.titulo || base.titulo || 'Dados guardados', ficheiro: null, ficheiroBase: base.ficheiroBase || `${id}.csv` });
+      if (!ent.grupo || ent.grupo === 'Dados guardados') ent.grupo = 'Ficheiros carregados';
+      S.operacoes[id] = JSON.parse(JSON.stringify(ops));
+      ent.guardado = { lugar: g.lugar, id: g.id, em: g.em || c.guardado || null, descricao: c.descricao || '', texto: ent.texto, ops: opsTexto(id) };
+      delete S.partes[id];
+      return ent;
+    })();
+  }
+  const p = ent.aLer;
+  try { return await p; } finally { if (ent.aLer === p) delete ent.aLer; }
+}
+
+// Abre um conjunto do catálogo e espera que fique na folha.
+async function abrirConjuntoEsperar(id) {
+  const ent = S.catalogo.find((x) => x.id === id);
+  if (!ent) return;
+  if (ent.guardado && !ent.texto) await materializarGuardado(ent);
+  if (ent.texto) {
+    S.conjunto = ent.id;
+    S.entrada = { ...ent };
+    S.resultado = null;
+    await carregarNoMotor(ent.id, { texto: ent.texto, fonte: ent.fonte, ficheiro: ent.ficheiroBase });
+  } else await escolherConjunto(id);
+}
+
+async function guardarConjunto(ent, { titulo, descricao = '', lugar, id = null }) {
+  if (GUARD.ocupado) throw new Error('Já está a guardar dados. Espere um momento.');
+  GUARD.ocupado = true;
+  try {
+    const texto = ent.texto;
+    const ops = opsTexto(ent.id);
+    const { conteudo, meta } = conteudoDados(ent, { titulo, descricao });
+    const item = await guardarDados(lugar, { id, conteudo, meta });
+    ent.titulo = titulo;
+    ent.guardado = { lugar, id: item.id, em: item.actualizado || new Date().toISOString(), descricao, texto, ops };
+    if (S.entrada && S.entrada.id === ent.id) { S.entrada.titulo = titulo; S.entrada.guardado = ent.guardado; }
+    return item;
+  } finally {
+    GUARD.ocupado = false;
+  }
+}
+
+// «Guardar dados» (primeira vez: pergunta o nome e o lugar) ou «Guardar alterações» (substitui a versão guardada).
+async function guardarDadosActivos(botao = null) {
+  const ent = S.catalogo.find((e) => e.id === S.conjunto);
+  if (!eDadosDoUtilizador(ent)) { abrirGuardados(); return null; }
+  if (estadoGuardado(ent) !== 'alterado') { abrirGuardados({ guardar: true }); return null; }
+  const g = ent.guardado;
+  const antes = botao ? botao.textContent : '';
+  if (botao) { botao.disabled = true; botao.textContent = 'A guardar…'; }
+  try {
+    const item = await guardarConjunto(ent, { titulo: ent.titulo, descricao: g.descricao || '', lugar: g.lugar, id: g.id });
+    aviso(`Alterações guardadas ${LUGARES[g.lugar].texto}: «${ent.titulo}».`);
+    await recarregarLugar(g.lugar);
+    return item;
+  } catch (e) {
+    aviso(e.message, 'erro');
+    return null;
+  } finally {
+    if (botao && botao.isConnected) { botao.disabled = false; botao.textContent = antes; }
+    renderDados();
+  }
+}
+
+async function abrirGuardados({ guardar = false } = {}) {
+  const dlg = $('#dlgGuardados');
+  if (!dlg.open) dlg.showModal();
+  const pronto = prepararFormGuardados();
+  renderListaGuardados(true);
+  await pronto;
+  const f = $('#fGuardarDados');
+  if (guardar && !$('#guardarDadosCampos').hidden) { f.elements.titulo.focus(); f.elements.titulo.select(); }
+}
+
+async function prepararFormGuardados() {
+  const f = $('#fGuardarDados');
+  const campos = $('#guardarDadosCampos');
+  const info = $('#guardarDadosInfo');
+  const ent = S.catalogo.find((e) => e.id === S.conjunto);
+  $('#guardarDadosErro').hidden = true;
+  if (!eDadosDoUtilizador(ent)) {
+    campos.hidden = true;
+    info.textContent = ent
+      ? `«${ent.titulo}» é uma base do catálogo, sempre disponível no Beta. Guardam-se os dados que introduz: ficheiros importados, dados colados ou escritos e folhas de trabalho, onde pode juntar variáveis de várias bases.`
+      : 'Abra ou introduza dados para os guardar.';
+    return;
+  }
+  const g = ent.guardado;
+  campos.hidden = false;
+  // Um ficheiro importado sugere o nome sem a extensão («inquerito.csv» → «inquerito»).
+  f.elements.titulo.value = g ? ent.titulo || '' : String(ent.titulo || '').replace(/\.(csv|tsv|txt|xlsx|xlsm|xls)$/i, '');
+  f.elements.descricao.value = g ? g.descricao || '' : '';
+  $('#guardarOnde').hidden = true;
+  $('#btGuardarDadosAgora').textContent = g ? 'Guardar alterações' : 'Guardar dados';
+  $('#btGuardarDadosNovo').hidden = !g;
+  info.textContent = 'A verificar onde pode guardar…';
+  const lugares = await lugaresDisponiveis();
+  GUARD.lugares = lugares;
+  if (!lugares.length && !g) {
+    campos.hidden = true;
+    info.textContent = 'Esta vista não permite guardar dados. Guarde um projecto em ficheiro, no menu «Projecto», para levar os dados consigo.';
+    return;
+  }
+  if (g) {
+    const quando = dataHoraCurta(g.em);
+    info.textContent = `Estes dados estão guardados ${LUGARES[g.lugar].texto}${quando ? ` desde ${quando}` : ''}. «Guardar alterações» substitui a versão guardada; «Guardar como novos» deixa-a como está.`;
+    return;
+  }
+  $('#guardarOndeOpcoes').innerHTML = lugares.map((l, i) => `<label class="opcao-lugar"><input type="radio" name="lugar" value="${esc(l)}"${i === 0 ? ' checked' : ''}>
+    <span><strong>${esc(LUGARES[l].nome)}</strong><span>${esc(LUGARES[l].desc)}</span></span></label>`).join('');
+  $('#guardarOnde').hidden = lugares.length < 2;
+  info.textContent = lugares.length === 1
+    ? `Dê um nome aos dados. Guardam-se ${LUGARES[lugares[0]].texto}, com as variáveis criadas e a fonte indicada. ${LUGARES[lugares[0]].desc}`
+    : 'Dê um nome aos dados e escolha onde os guardar. Guardam-se com as variáveis criadas e a fonte indicada.';
+}
+
+async function enviarGuardarDados(novo) {
+  const f = $('#fGuardarDados');
+  const ent = S.catalogo.find((x) => x.id === S.conjunto);
+  if (!eDadosDoUtilizador(ent)) return;
+  const titulo = f.elements.titulo.value.trim().slice(0, 160);
+  if (!titulo) { f.elements.titulo.focus(); return; }
+  const descricao = f.elements.descricao.value.trim().slice(0, 300);
+  const g = ent.guardado;
+  const escolhido = (f.querySelector('input[name=lugar]:checked') || {}).value || (GUARD.lugares || [])[0];
+  const lugar = g ? g.lugar : escolhido;
+  if (!lugar) return;
+  const b = novo ? $('#btGuardarDadosNovo') : $('#btGuardarDadosAgora');
+  const antes = b.textContent;
+  b.disabled = true;
+  b.textContent = 'A guardar…';
+  $('#guardarDadosErro').hidden = true;
+  try {
+    await guardarConjunto(ent, { titulo, descricao, lugar, id: g && !novo ? g.id : null });
+    aviso(`Dados «${titulo}» ${g && !novo ? 'actualizados' : 'guardados'} ${LUGARES[lugar].texto}.`);
+    renderDados();
+    await recarregarLugar(lugar);
+    if ($('#dlgCatalogo').open) redesenharBases();
+    await prepararFormGuardados();
+    await renderListaGuardados(false);
+  } catch (err) {
+    const el = $('#guardarDadosErro');
+    el.textContent = err.message || 'Não foi possível guardar os dados.';
+    el.hidden = false;
+  } finally {
+    b.disabled = false;
+    if (b.textContent === 'A guardar…') b.textContent = antes;
+  }
+}
+
+function itemGuardadoHtml(lugar, it) {
+  const ent = ligadoA(lugar, it.id);
+  const aberto = !!ent && ent.id === S.conjunto;
+  const alterado = !!ent && estadoGuardado(ent) === 'alterado';
+  const nv = Number(it.n_variaveis) || 0, nl = Number(it.n_linhas) || 0;
+  const freq = it.resumo && it.resumo.frequencia;
+  const meta = [nv ? `${fmtInt(nv)} ${nv === 1 ? 'variável' : 'variáveis'}` : '', nl ? `${fmtInt(nl)} ${nl === 1 ? 'observação' : 'observações'}` : '',
+    freq ? maiuscula(freq) : '', tamanhoLegivel(it.tamanho)].filter(Boolean);
+  const quando = dataHoraCurta(it.actualizado);
+  return `<li class="proj-item${aberto ? ' actual' : ''}">
+    <div class="proj-texto"><h3>${esc(it.titulo)}${aberto ? ' <span class="proj-aberto">na folha</span>' : ''}${alterado ? ' <span class="proj-aberto alterado">com alterações</span>' : ''}</h3>
+      ${it.descricao ? `<p class="guard-desc">${esc(it.descricao)}</p>` : ''}
+      <p class="proj-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join('')}</p>
+      ${quando ? `<p class="proj-datas">Guardados em ${esc(quando)}</p>` : ''}</div>
+    <div class="proj-accoes">${aberto ? '' : `<button type="button" class="secundario" data-abrir-guardado="${esc(it.id)}" data-lugar="${esc(lugar)}">Abrir</button>`}
+      <button type="button" class="mini perigo" data-apagar-guardado="${esc(it.id)}" data-lugar="${esc(lugar)}">Apagar</button></div></li>`;
+}
+
+async function renderListaGuardados(recarregar = true) {
+  const caixa = $('#listaGuardados');
+  const erros = [];
+  if (recarregar) {
+    caixa.innerHTML = '<p class="ajuda">A carregar os dados guardados…</p>';
+    const lugares = await lugaresDisponiveis({ paraLer: true });
+    for (const l of lugares) {
+      const e = await recarregarLugar(l);
+      if (e) erros.push(`${LUGARES[l].nome}: ${e.message}`);
+    }
+    if ($('#dlgCatalogo').open) redesenharBases();
+  }
+  const grupos = [...GUARD.itens.entries()].filter(([, l]) => l.length).sort(([a], [b]) => ordemLugares(a, b));
+  const errosHtml = erros.map((t) => `<p class="guardar-erro">${esc(t)}</p>`).join('');
+  if (!grupos.length) {
+    caixa.innerHTML = `${errosHtml}<p class="vazio-projectos">Ainda não guardou dados. Importe um ficheiro, cole ou escreva dados e use «Guardar dados», no painel «Dados», para os voltar a abrir noutra sessão.</p>`;
+    return;
+  }
+  const total = grupos.reduce((s, [, l]) => s + l.length, 0);
+  caixa.innerHTML = `${errosHtml}<p class="proj-total">${total === 1 ? 'Um conjunto de dados guardado' : `${fmtInt(total)} conjuntos de dados guardados`}</p>
+    ${grupos.map(([lugar, itens]) => `${grupos.length > 1 ? `<h3 class="guard-lugar">${esc(LUGARES[lugar].nome)}</h3>` : ''}<ul class="proj-lista">${itens.map((it) => itemGuardadoHtml(lugar, it)).join('')}</ul>`).join('')}`;
+}
+
+async function abrirItemGuardado(lugar, id, botao) {
+  let ent = ligadoA(lugar, id);
+  if (!ent) {
+    const it = (GUARD.itens.get(lugar) || []).find((x) => x.id === id);
+    if (!it) return;
+    ent = marcadorGuardado({ ...it, lugar });
+    S.catalogo.push(ent);
+  }
+  if (botao) { botao.disabled = true; botao.textContent = 'A abrir…'; }
+  try {
+    await materializarGuardado(ent);
+    $('#dlgGuardados').close();
+    fecharCatalogo();
+    mostrarArea('analise');
+    mostrarVista('dados');
+    if (S.conjunto !== ent.id) await abrirConjuntoEsperar(ent.id);
+    aviso(`Dados «${ent.titulo}» abertos, com ${S.resumo ? fmtInt(S.resumo.colunas.filter((c) => c.tipo === 'numérica').length) : '0'} variáveis.`);
+  } catch (e) {
+    aviso(e.message, 'erro');
+    if (botao && botao.isConnected) { botao.disabled = false; botao.textContent = 'Abrir'; }
+  }
+}
+
+async function apagarItemGuardado(lugar, id) {
+  await apagarGuardado(lugar, id);
+  const ent = ligadoA(lugar, id);
+  if (ent) {
+    if (!ent.texto) S.catalogo = S.catalogo.filter((e) => e !== ent);
+    else {
+      delete ent.guardado;
+      if (S.entrada && S.entrada.id === ent.id) delete S.entrada.guardado;
+    }
+  }
+  GUARD.itens.set(lugar, (GUARD.itens.get(lugar) || []).filter((x) => x.id !== id));
+  if (S.resumo && S.entrada) renderDados();
+  if ($('#dlgCatalogo').open) redesenharBases();
+}
+
+function ligarGuardados() {
+  $('#infoConjunto').addEventListener('click', (e) => {
+    const g = e.target.closest('[data-guardar-dados]');
+    if (g) { guardarDadosActivos(g); return; }
+    if (e.target.closest('[data-ver-guardados]')) abrirGuardados();
+  });
+  $('#btGuardados').addEventListener('click', () => abrirGuardados());
+  const bc = $('#btContaGuardados');
+  if (bc) bc.addEventListener('click', () => { $('#menuConta').open = false; abrirGuardados(); });
+  $('#fGuardarDados').addEventListener('submit', (e) => { e.preventDefault(); enviarGuardarDados(false); });
+  $('#btGuardarDadosNovo').addEventListener('click', () => enviarGuardarDados(true));
+  $('#listaGuardados').addEventListener('click', async (e) => {
+    const ab = e.target.closest('[data-abrir-guardado]');
+    if (ab) { abrirItemGuardado(ab.dataset.lugar, ab.dataset.abrirGuardado, ab); return; }
+    const ap = e.target.closest('[data-apagar-guardado]');
+    if (!ap) return;
+    if (ap.dataset.confirmar !== '1') {
+      ap.dataset.confirmar = '1';
+      ap.textContent = 'Apagar de vez?';
+      ap.classList.add('confirmar');
+      setTimeout(() => { if (ap.isConnected) { ap.dataset.confirmar = ''; ap.textContent = 'Apagar'; ap.classList.remove('confirmar'); } }, 4000);
+      return;
+    }
+    ap.disabled = true;
+    ap.textContent = 'A apagar…';
+    try {
+      await apagarItemGuardado(ap.dataset.lugar, ap.dataset.apagarGuardado);
+      aviso('Dados guardados apagados.');
+      await prepararFormGuardados();
+      await renderListaGuardados(false);
+    } catch (err) {
+      aviso(err.message, 'erro');
+      ap.disabled = false;
+      ap.textContent = 'Apagar';
+      ap.dataset.confirmar = '';
+      ap.classList.remove('confirmar');
+    }
+  });
+  // Entrar noutra conta, ou sair, muda os dados guardados no perfil.
+  window.addEventListener('beta:conta', (e) => {
+    if (e.detail && e.detail.id) carregarGuardados();
+    else { GUARD.itens.delete('perfil'); juntarGuardadosAoCatalogo('perfil', []); }
+  });
+}
+
 // ---------------------------------------------------------------- projectos
 // Um projecto guarda os dados do utilizador, as operações sobre os dados, as escolhas dos formulários, o registo das
 // análises (com os resultados) e os campos do relatório, num ficheiro que se volta a abrir aqui ou noutro computador.
@@ -1185,7 +1613,7 @@ function projectoActual() {
   return {
     formato: 'beta-projecto', versao: 1, app: CONFIG.versao, guardado: new Date().toISOString(),
     activo: S.conjunto, titulo: S.entrada ? S.entrada.titulo : '',
-    conjuntos: S.catalogo.filter((e) => e.texto).map(({ _periodos, ...resto }) => resto),
+    conjuntos: S.catalogo.filter((e) => e.texto).map(({ _periodos, guardado, ...resto }) => resto),
     operacoes: S.operacoes, sel: S.sel, metodo: S.metodo, ultimo: S.ultimo || null, amostra: S.amostra,
     historico: S.historico,
     rel: { titulo: R.titulo, autor: R.autor, instituicao: R.instituicao, objectivo: R.objectivo, figuras: R.figuras, detalhe: R.detalhe, estudos: R.estudos, fora: [...R.fora] },
@@ -1262,12 +1690,13 @@ function renderDados() {
   }
   $('#infoConjunto').innerHTML = `
     <h3 class="conj-titulo">${esc(e.titulo)}</h3>
+    ${htmlGuardarConjunto(e)}
     <dl class="ficha">${ficha.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
     ${htmlFontes(r.fonte || e.fonte || 'por indicar')}
     ${e.nota ? `<details class="conj-nota"><summary>Notas sobre os dados</summary><p>${esc(e.nota)}</p></details>` : ''}
     ${e.origem === 'ficheiro' ? `<form class="form-fonte" id="fFonte"><label for="inFonte">Indique a fonte dos dados</label>
       <div class="linha"><input id="inFonte" name="fonte" maxlength="300" placeholder="Instituição, publicação, quadro" value="${esc(r.fonte && !r.fonte.startsWith('Ficheiro «') ? r.fonte : '')}">
-      <button type="submit" class="secundario">Guardar</button></div></form>` : ''}`;
+      <button type="submit" class="secundario">Registar</button></div></form>` : ''}`;
   renderListaVariaveis();
   const series = variaveisSeries();
   const fc = $('#fCriar');
@@ -2990,7 +3419,7 @@ async function pedirCopiloto(tarefa, textoLivre) {
 // ---------------------------------------------------------------- assistente: pedidos escritos
 // O assistente lê o pedido (assistente.js), monta a folha com as variáveis do catálogo, corre o método no motor e resume
 // o resultado na conversa. As dúvidas respondem-se pela base de conhecimento do Beta ou, quando existe, pela IA.
-const ASS = { glossario: null, banco: null, planos: new Map(), n: 0 };
+const ASS = { glossario: null, banco: null, problemas: null, planos: new Map(), n: 0 };
 const rolarConversa = () => { const c = $('#copCorpo'); if (c) c.scrollTop = c.scrollHeight; };
 const MESES_NOME = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const periodoExtenso = (r) => {
@@ -3010,6 +3439,15 @@ async function baseConhecimento() {
     try { ASS.banco = (await (await fetch('data/desafios.json')).json()).perguntas || []; } catch { ASS.banco = null; }
   }
   return { glossario: ASS.glossario || [], banco: ASS.banco || [] };
+}
+
+// Problemas de investigação que o assistente reconhece pelo nome (crowding out, pass-through…), com as propostas de
+// variáveis e de modelo feitas com as séries do catálogo (data/problemas.json).
+async function problemasConhecidos() {
+  if (!ASS.problemas) {
+    try { ASS.problemas = (await (await fetch('data/problemas.json')).json()).problemas || []; } catch { ASS.problemas = null; }
+  }
+  return ASS.problemas || [];
 }
 
 // A folha activa, como o assistente a vê: colunas numéricas com os rótulos e a origem de cada uma.
@@ -3061,13 +3499,16 @@ const listaPt = (l) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', '
 
 async function tratarMensagem(texto) {
   if (S.aPedir || S.aExecutar) return;
+  const problemas = await problemasConhecidos();
   let r;
-  try { r = interpretar(texto, { folha: folhaParaAssistente(), pesquisar: pesquisarParaAssistente }); } catch (e) { console.error(e); r = { tipo: 'duvida', plano: null }; }
+  try { r = interpretar(texto, { folha: folhaParaAssistente(), pesquisar: pesquisarParaAssistente, problemas }); } catch (e) { console.error(e); r = { tipo: 'duvida', plano: null }; }
   const p = r.plano;
   const propor = p && p.completo && p.variaveis.length && p.metodo;
   // Com IA, as dúvidas que não são um pedido de estimação vão para ela; a interpretação do resultado também.
   if (IA.provedor && r.tipo === 'duvida' && !propor) { pedirCopiloto('chat', texto); return; }
   if (IA.provedor && r.tipo === 'resultado' && S.resultado) { pedirCopiloto('interpretar'); return; }
+  // Um problema que a base do Beta não conhece: com IA, ela propõe as variáveis; sem IA, a lista dos problemas conhecidos.
+  if (IA.provedor && r.tipo === 'problema-desconhecido') { pedirCopiloto('chat', texto); return; }
   abrirAssistente();
   adicionarMsg('eu', texto);
   const bolha = adicionarMsg('ia', '');
@@ -3079,6 +3520,11 @@ async function tratarMensagem(texto) {
       [{ ass: 'relatorio', rotulo: 'Abrir o relatório', principal: true }]);
     else if (r.tipo === 'folha') await acrescentarPedido(p, bolha);
     else if (r.tipo === 'abrir') await abrirBasePedido(r.consulta, bolha);
+    else if (r.tipo === 'problema') await responderProblema(r, bolha);
+    else if (r.tipo === 'problemas') responderListaProblemas(bolha, problemas);
+    else if (r.tipo === 'problema-desconhecido') responderProblemaDesconhecido(bolha, problemas, r.notas || []);
+    else if (r.tipo === 'guardar') await responderGuardar(bolha);
+    else if (r.tipo === 'guardados') await responderGuardados(bolha);
     else if (r.tipo === 'saudacao' || r.tipo === 'ajuda') responderAjuda(bolha, r.tipo);
     else if (r.tipo === 'obrigado') escreverBolha(bolha, '<p>Às ordens. Quando quiser, escreva o próximo pedido ou a próxima dúvida.</p>');
     else await responderDuvidaLocal(texto, p, bolha);
@@ -3091,6 +3537,7 @@ function responderAjuda(bolha, tipo) {
   const ola = tipo === 'saudacao' ? '<p>Olá. ' : '<p>';
   escreverBolha(bolha, `${ola}Posso estimar o que me escrever e responder às suas dúvidas.</p>
     <p>Para estimar, diga o método, as variáveis e, se quiser, o período e o problema que quer estudar. Eu procuro as variáveis no catálogo, monto a folha, corro o modelo e resumo aqui o resultado.</p>
+    <p>Se não souber que variáveis usar, escreva só o problema, por exemplo «quero um modelo que estude o efeito crowding out»: explico a teoria, proponho as variáveis e o modelo e estimo a proposta principal.</p>
     ${chipsHtml(EXEMPLOS.estimar.map((t) => ({ rotulo: t, dados: { texto: t } })), 'Experimente, por exemplo')}
     ${chipsHtml(EXEMPLOS.duvidas.map((t) => ({ rotulo: t, dados: { texto: t } })), 'Ou pergunte')}`);
 }
@@ -3105,7 +3552,8 @@ function descreverPlano(p) {
 }
 
 // Executa um plano de estimação completo, ou pergunta o que falta.
-async function executarPedido(p, bolha) {
+// extra: { antes, sucesso, leitura, depois } — HTML posto à volta do resultado (propostas dos problemas de investigação).
+async function executarPedido(p, bolha, extra = {}) {
   const notas = [];
   for (const x of p.semDados) notas.push(x.sem);
   if (p.naoEncontradas.length) notas.push(`Não encontrei no catálogo ${listaPt(p.naoEncontradas.map((t) => `«${t}»`))}.`);
@@ -3190,14 +3638,15 @@ async function executarPedido(p, bolha) {
       resultados.push(r);
       passo(`Fiz: ${r.titulo}.`);
     }
-    escreverBolha(bolha, `${notasHtml}${resultados.map((r) => resumoNaConversa(r)).join('')}`, [
+    const veredicto = extra.veredicto ? extra.veredicto(resultados, nomes, p) : '';
+    escreverBolha(bolha, `${notasHtml}${extra.antes || ''}${extra.sucesso || ''}${resultados.map((r) => resumoNaConversa(r)).join('')}${veredicto}${extra.leitura || ''}${extra.depois || ''}`, [
       { ass: 'ver-resultado', rotulo: 'Ver o resultado completo', principal: true },
       { ass: 'relatorio', rotulo: 'Extrair relatório' },
       ...(IA.provedor ? [{ ass: 'interpretar', rotulo: 'Interpretar com IA' }] : []),
     ]);
   } catch (e) {
-    escreverBolha(bolha, `${notasHtml}<p>Não consegui concluir o pedido: ${esc(e.message || 'erro desconhecido')}</p>
-      <p>Pode reformular, por exemplo com outras variáveis ou outro período, ou abrir o método no painel de análise.</p>`,
+    escreverBolha(bolha, `${notasHtml}${extra.antes || ''}<p>Não consegui concluir o pedido: ${esc(e.message || 'erro desconhecido')}</p>
+      <p>Pode reformular, por exemplo com outras variáveis ou outro período, ou abrir o método no painel de análise.</p>${extra.depois || ''}`,
     p.metodo ? [{ ass: 'abrir-metodo', rotulo: `Abrir ${METODOS[p.metodo] ? METODOS[p.metodo].nome : 'o método'}`, dados: { metodo: p.metodo } }] : []);
   } finally {
     S.aMudarFolha = false;
@@ -3231,7 +3680,10 @@ function sugestoesVariaveis(p) {
 }
 
 // Logaritmos, taxas de crescimento ou diferenças pedidos no texto; só em séries positivas que não são taxas.
+const NOME_TRANSF_PEDIDO = { log: 'em logaritmo', dlog: 'em taxa de crescimento (Δln × 100)', diff: 'em primeiras diferenças',
+  homologa: 'em variação homóloga (%)', hiato: 'em hiato do produto (filtro HP)' };
 async function transformacoesDoPedido(p, cols, passo) {
+  if (p.variaveis.some((x) => x.transf)) return transformacoesProprias(p, cols, passo);
   const o = p.opcoes;
   const tipo = o.log ? 'log' : o.crescimento ? 'dlog' : o.diferencas ? 'diff' : null;
   if (!tipo || p.metodo === 'var') return cols;
@@ -3250,6 +3702,25 @@ async function transformacoesDoPedido(p, cols, passo) {
   passo(`Usei ${listaPt(alvo.map(({ i }) => `«${p.variaveis[i].rotulo}»`))} ${nome}.`);
   const fora = cols.filter((_, i) => !alvo.some((a) => a.i === i));
   if (fora.length && tipo !== 'diff') passo(`${listaPt(fora.map((n) => `«${rotuloVariavel(n) || n}»`))} ${fora.length === 1 ? 'fica' : 'ficam'} em nível, por ${fora.length === 1 ? 'ser uma taxa' : 'serem taxas'} ou ter valores não positivos.`);
+  return out;
+}
+
+// Cada variável com a sua transformação (as propostas dos problemas dizem-na): logaritmos só em séries positivas.
+async function transformacoesProprias(p, cols, passo) {
+  const col = (n) => S.resumo.colunas.find((c) => c.nome === n) || {};
+  const alvo = cols.map((n, i) => ({ n, i, t: p.variaveis[i].transf })).filter((a) => a.t && NOME_TRANSF_PEDIDO[a.t]);
+  const validos = alvo.filter(({ n, t }) => !['log', 'dlog'].includes(t) || col(n).min > 0);
+  const fora = alvo.filter((a) => !validos.includes(a));
+  const out = [...cols];
+  if (validos.length) {
+    const r = await alterar('preparar', { pedidos: validos.map(({ n, t }) => ({ variavel: n, transf: t })) });
+    await aplicarResumo(r);
+    validos.forEach(({ i }, k) => { out[i] = r.nomes[k]; });
+    const grupos = new Map();
+    for (const a of validos) grupos.set(a.t, [...(grupos.get(a.t) || []), a.i]);
+    for (const [t, is] of grupos) passo(`Usei ${listaPt(is.map((i) => `«${p.variaveis[i].rotulo}»`))} ${NOME_TRANSF_PEDIDO[t]}.`);
+  }
+  if (fora.length) passo(`${listaPt(fora.map(({ i }) => `«${p.variaveis[i].rotulo}»`))} ${fora.length === 1 ? 'fica' : 'ficam'} em nível, por ter valores não positivos.`);
   return out;
 }
 
@@ -3365,7 +3836,7 @@ async function acrescentarPedido(p, bolha) {
 
 // «Abre a base do PIB trimestral»: procura no catálogo e abre a base, como no painel «Dados».
 async function abrirBasePedido(consulta, bolha) {
-  const achados = pesquisarCatalogo(consulta).filter(({ e }) => e.ficheiro || e.texto);
+  const achados = pesquisarCatalogo(consulta).filter(({ e }) => e.ficheiro || e.texto || e.guardado);
   if (!achados.length) {
     escreverBolha(bolha, `<p>Não encontrei no catálogo uma base para «${esc(consulta)}».</p>`, [{ ass: 'catalogo', rotulo: 'Abrir o catálogo', dados: { consulta } }]);
     return;
@@ -3373,7 +3844,7 @@ async function abrirBasePedido(consulta, bolha) {
   const { e } = achados[0];
   await esperarMotor();
   mostrarArea('analise');
-  if (S.conjunto !== e.id) await escolherConjunto(e.id);
+  if (S.conjunto !== e.id) await abrirConjuntoEsperar(e.id);
   const outras = achados.slice(1, 4).map(({ e: x }) => ({ ass: 'abrir-base', rotulo: x.titulo, dados: { id: x.id } }));
   escreverBolha(bolha, `<p>Abri «${esc(e.titulo)}» (${esc(fonteCurta(e))}), com ${nVariaveis(e)} variáveis.</p>
     ${chipsHtml(outras, 'Outras bases com esse nome')}<p>Diga agora o que quer estimar.</p>`, [{ ass: 'ver-folha', rotulo: 'Ver a folha' }]);
@@ -3458,10 +3929,196 @@ async function responderDuvidaLocal(texto, p, bolha) {
     ${chipsHtml(d.sugestoes.map((x) => ({ ass: 'entrada', rotulo: x.t, dados: { id: x.id } })), 'Conceitos próximos')}`);
 }
 
+// ---------------------------------------------------------------- assistente: problemas de investigação
+// «Quero um modelo que estude o efeito crowding out»: o assistente explica o problema, propõe as variáveis e o modelo com
+// as séries do catálogo e, num pedido (não numa pergunta), estima logo a proposta principal.
+const rotuloVar = (v) => {
+  const k = candidato(v.c);
+  const ent = S.catalogo.find((e) => e.id === k.id);
+  const rot = (ent && ent.variaveis && ent.variaveis[k.v]) || v.r || k.v;
+  return { k, ent, nome: v.r || partirRotulo(rot).nome || rot };
+};
+const NOME_T = { log: 'em logaritmo', dlog: 'em taxa de crescimento', diff: 'em diferenças', homologa: 'em variação homóloga', hiato: 'em hiato' };
+
+function htmlPropostas(pb) {
+  return `<ol class="msg-propostas">${(pb.propostas || []).map((pr) => {
+    let vars = '';
+    if (pr.vars) {
+      const y = pr.vars.find((v) => v.papel === 'y');
+      const nomes = (lista) => lista.map((v) => `${rotuloVar(v).nome}${v.t && NOME_T[v.t] ? ` (${NOME_T[v.t]})` : ''}`);
+      const xs = pr.vars.filter((v) => v !== y);
+      const fontes = [...new Set(pr.vars.map((v) => rotuloVar(v).ent).filter(Boolean).map((e) => fonteCurta(e)))];
+      vars = `<span class="msg-vars">${y ? `Dependente: ${esc(nomes([y])[0])}. ${xs.length ? `Explicativas: ${esc(listaPt(nomes(xs)))}.` : ''}` : `Variáveis: ${esc(listaPt(nomes(xs)))}.`} Fonte: ${esc(listaPt(fontes))}.</span>`;
+    }
+    const caso = pr.caso ? CASOS.find((c) => c.id === pr.caso) : null;
+    const metodo = caso ? (METODOS[caso.metodo] || {}).nome || '' : NOME_METODO[pr.metodo] || pr.metodo;
+    return `<li><strong>${esc(pr.rotulo)}</strong> <span class="msg-metodo">${esc(metodo)}</span><span class="msg-desc">${esc(maiuscula(pr.desc))}.</span>${vars}</li>`;
+  }).join('')}</ol>`;
+}
+
+function planoDaProposta(pb, pr, periodo = null) {
+  const variaveis = pr.vars.map((v) => {
+    const { k, ent, nome } = rotuloVar(v);
+    return { id: `pb:${v.c}`, rotulo: nome, cand: ent ? [k] : [], taxa: false, sem: null, transf: v.t || null };
+  });
+  const iy = pr.vars.findIndex((v) => v.papel === 'y');
+  return { comoFazer: false, metodo: pr.metodo, inferido: false, metodoNome: NOME_METODO[pr.metodo], variaveis, semDados: [], naoEncontradas: [],
+    y: COM_Y.has(pr.metodo) ? Math.max(0, iy) : null, opcoes: { ...(pr.op || {}) }, periodo, pergunta: pb.q || pb.t, contexto: null,
+    faltas: [], completo: true, problema: pb };
+}
+
+function textosProblema(pb, i) {
+  const alternativas = (pb.propostas || []).map((x, k) => ({ x, k })).filter(({ k }) => k !== i);
+  return {
+    antes: `<p class="msg-res-tit">${esc(pb.t)}</p><p>${esc(pb.x)}</p>`,
+    leitura: `<p class="msg-sub">Como ler o resultado</p><p>${esc(pb.sinal)}</p>`,
+    depois: chipsHtml(alternativas.map(({ x, k }) => ({ ass: 'proposta', rotulo: x.rotulo, dados: { pb: pb.id, i: k } })), 'Outras formas de estudar este problema'),
+  };
+}
+
+// O que o resultado diz da hipótese: o coeficiente de cada variável-chave da proposta, o sinal e a significância a 5%.
+function veredictoProposta(pr, resultados, nomes, p) {
+  const r = resultados[0];
+  if (!r || !r.factos || !Array.isArray(pr.chave)) return '';
+  const linhas = [];
+  for (const ch of pr.chave) {
+    const i = pr.vars.findIndex((v) => v.c === ch.c);
+    const nome = i >= 0 ? nomes[i] : null;
+    const coef = nome ? r.factos[`coef.${nome}`] : undefined;
+    const pv = nome ? r.factos[`p.${nome}`] : undefined;
+    if (!Number.isFinite(coef) || !Number.isFinite(pv)) continue;
+    const esperado = ch.s === '-' ? coef < 0 : coef > 0;
+    const sig = pv < 0.05;
+    linhas.push({ apoia: esperado && sig, html: `<li><strong>${esc(p.variaveis[i].rotulo)}</strong>: coeficiente de ${esc(fmtNum(coef))} (p\u00a0=\u00a0${esc(fmtP(pv))}), ${esperado ? 'com o sinal esperado' : 'com o sinal contrário ao esperado'}${sig ? ' e significativo a 5%' : esperado ? ', mas sem significância a 5%' : ' e sem significância a 5%'}.</li>` });
+  }
+  if (!linhas.length) return '';
+  const todos = linhas.every((x) => x.apoia), nenhum = !linhas.some((x) => x.apoia);
+  const conclusao = todos ? 'Nesta especificação, os resultados são compatíveis com a hipótese.'
+    : nenhum ? 'Nesta especificação, os resultados não confirmam a hipótese.' : 'Nesta especificação, os resultados apoiam a hipótese só em parte.';
+  return `<p class="msg-sub">O que o resultado diz</p><ul class="msg-veredicto">${linhas.map((x) => x.html).join('')}</ul>
+    <p><strong>${conclusao}</strong> Uma só regressão não prova a relação: compare com as outras propostas e veja a avaliação da qualidade no resultado completo.</p>`;
+}
+
+async function executarProposta(pb, i, bolha, { periodo = null, nota = '' } = {}) {
+  const pr = (pb.propostas || [])[i];
+  if (!pr) return;
+  const t = textosProblema(pb, i);
+  const sucesso = `<p>${nota ? `${esc(nota)} ` : ''}Estimei ${i === 0 ? 'a proposta principal' : `a proposta «${esc(pr.rotulo)}»`}: ${esc(pr.desc)}.</p>`;
+  if (pr.caso) { await executarCasoDoProblema(pb, pr, bolha, { ...t, sucesso }); return; }
+  await executarPedido(planoDaProposta(pb, pr, periodo), bolha, { ...t, sucesso, veredicto: (res, nomes, p) => veredictoProposta(pr, res, nomes, p) });
+}
+
+async function executarCasoDoProblema(pb, pr, bolha, extra) {
+  const caso = CASOS.find((c) => c.id === pr.caso);
+  if (!caso) { escreverBolha(bolha, `${extra.antes}<p>O caso pronto desta proposta não existe nesta versão do Beta.</p>${extra.depois}`); return; }
+  S.aExecutar = true;
+  renderCopEstado();
+  try {
+    $('.msg-corpo', bolha).innerHTML = `<p class="a-pensar">A preparar o caso pronto «${esc(caso.titulo)}»…</p>`;
+    await esperarMotor();
+    mostrarArea('analise');
+    const antes = S.resultado;
+    S.aMudarFolha = true;
+    try { await abrirCaso(caso.id); } finally { S.aMudarFolha = false; }
+    const r = S.resultado;
+    if (!r || r === antes) throw new Error('o caso pronto não chegou ao resultado.');
+    if (!S.rel.objectivo && pb.q) S.rel.objectivo = pb.q;
+    escreverBolha(bolha, `${extra.antes}${extra.sucesso}${resumoNaConversa(r)}${extra.leitura}${extra.depois}`, [
+      { ass: 'ver-resultado', rotulo: 'Ver o resultado completo', principal: true },
+      { ass: 'relatorio', rotulo: 'Extrair relatório' },
+      ...(IA.provedor ? [{ ass: 'interpretar', rotulo: 'Interpretar com IA' }] : []),
+    ]);
+  } catch (e) {
+    escreverBolha(bolha, `${extra.antes}<p>Não consegui concluir o caso pronto: ${esc(e.message || 'erro desconhecido')}</p>${extra.depois}`);
+  } finally {
+    S.aExecutar = false;
+    renderCopEstado();
+  }
+}
+
+async function responderProblema(r, bolha) {
+  const pb = r.problema;
+  const props = pb.propostas || [];
+  let i0 = 0;
+  let nota = '';
+  if (r.metodo) {
+    const k = props.findIndex((x) => x.metodo === r.metodo);
+    if (k >= 0) i0 = k;
+    else nota = `Para este problema não tenho uma proposta com ${NOME_METODO[r.metodo] || 'esse método'}.`;
+  }
+  if (!r.executar) {
+    escreverBolha(bolha, `<p class="msg-res-tit">${esc(pb.t)}</p><p>${esc(pb.x)}</p><p><strong>O que procurar.</strong> ${esc(pb.sinal)}</p>
+      <p class="msg-sub">Como estudar com os dados do Beta</p>${htmlPropostas(pb)}${nota ? `<p class="msg-aviso">${esc(nota)}</p>` : ''}`,
+    props.map((pr, i) => ({ ass: 'proposta', rotulo: i === i0 ? `Estimar: ${pr.rotulo}` : pr.rotulo, principal: i === i0, dados: { pb: pb.id, i } })));
+    return;
+  }
+  await executarProposta(pb, i0, bolha, { periodo: r.periodo || null, nota });
+}
+
+function responderListaProblemas(bolha, problemas) {
+  if (!problemas.length) { escreverBolha(bolha, '<p>Não consegui ler a lista de problemas do Beta. Recarregue a página e tente de novo.</p>'); return; }
+  const grupos = new Map();
+  for (const pb of problemas) grupos.set(pb.g || 'Outros', [...(grupos.get(pb.g || 'Outros') || []), pb]);
+  escreverBolha(bolha, `<p>Estes são os problemas de investigação que sei montar com os dados do Beta. Escolha um: explico a teoria, proponho as variáveis e o modelo e estimo quando quiser.</p>
+    ${[...grupos].map(([g, l]) => chipsHtml(l.map((pb) => ({ ass: 'problema', rotulo: pb.t, dados: { pb: pb.id } })), g)).join('')}
+    <p class="msg-fonte">Também pode escrever o problema por palavras suas, por exemplo «quero um modelo que estude o efeito crowding out».</p>`);
+}
+
+function responderProblemaDesconhecido(bolha, problemas, notas = []) {
+  const sugeridos = problemas.slice(0, 10).map((pb) => ({ ass: 'problema', rotulo: pb.t, dados: { pb: pb.id } }));
+  escreverBolha(bolha, `${notas.length ? `<p class="msg-aviso">${esc(notas.join(' '))}</p>` : ''}<p>Ainda não conheço esse problema pelo nome, por isso não sei que variáveis propor.</p>
+    <p>Se souber as variáveis, escreva-as no pedido, por exemplo «Regressão da inflação sobre o M2 e o câmbio». Ou escolha um dos problemas que sei montar com os dados do Beta:</p>
+    ${chipsHtml(sugeridos)}`, [{ ass: 'perguntar', rotulo: 'Ver todos os problemas', dados: { texto: 'Que problemas posso estudar?' } }]);
+}
+
+// «Guarda os dados»: guarda (ou pede o nome e o lugar) os dados da folha activa.
+async function responderGuardar(bolha) {
+  const ent = S.catalogo.find((e) => e.id === S.conjunto);
+  if (!eDadosDoUtilizador(ent)) {
+    escreverBolha(bolha, `<p>${ent ? `«${esc(ent.titulo)}» é uma base do catálogo, sempre disponível no Beta: não precisa de a guardar.` : 'Ainda não há dados abertos.'} Guardam-se os dados que introduz: ficheiros importados, dados colados ou escritos e folhas de trabalho.</p>`,
+      [{ ass: 'ver-guardados', rotulo: 'Ver os dados guardados' }]);
+    return;
+  }
+  const est = estadoGuardado(ent);
+  if (est === 'guardado') {
+    escreverBolha(bolha, `<p>«${esc(ent.titulo)}» já está guardado ${esc(LUGARES[ent.guardado.lugar].texto)}, sem alterações por guardar.</p>`, [{ ass: 'ver-guardados', rotulo: 'Ver os dados guardados' }]);
+    return;
+  }
+  if (est === 'alterado') {
+    const item = await guardarDadosActivos();
+    escreverBolha(bolha, item ? `<p>Guardei as alterações de «${esc(ent.titulo)}» ${esc(LUGARES[ent.guardado.lugar].texto)}.</p>` : '<p>Não consegui guardar as alterações. Veja o aviso no fundo da página.</p>',
+      [{ ass: 'ver-guardados', rotulo: 'Ver os dados guardados' }]);
+    return;
+  }
+  fecharAssistente(false);
+  await abrirGuardados({ guardar: true });
+  escreverBolha(bolha, `<p>Abri «Dados guardados» com «${esc(ent.titulo)}»: dê um nome aos dados${(GUARD.lugares || []).length > 1 ? ', escolha onde ficam' : ''} e carregue em «Guardar dados».</p>`);
+}
+
+async function responderGuardados(bolha) {
+  fecharAssistente(false);
+  await abrirGuardados();
+  const n = [...GUARD.itens.values()].reduce((s, l) => s + l.length, 0);
+  escreverBolha(bolha, n ? `<p>Abri «Dados guardados»: ${n === 1 ? 'tem um conjunto de dados guardado' : `tem ${fmtInt(n)} conjuntos de dados guardados`}. Também os encontra no catálogo, em «Os meus dados».</p>`
+    : '<p>Abri «Dados guardados». Ainda não guardou dados: importe um ficheiro, cole ou escreva dados e use «Guardar dados», no painel «Dados».</p>');
+}
+
 // Botões e sugestões da conversa.
 async function accaoAssistente(b) {
   const a = b.dataset.ass;
   if (a === 'perguntar') { tratarMensagem(b.dataset.texto || b.textContent.trim()); return; }
+  if (a === 'proposta' || a === 'problema') {
+    if (S.aPedir || S.aExecutar) return;
+    const pb = (await problemasConhecidos()).find((x) => x.id === b.dataset.pb);
+    if (!pb) return;
+    abrirAssistente();
+    adicionarMsg('eu', b.textContent.trim());
+    const bolha = adicionarMsg('ia', '');
+    if (a === 'problema') await responderProblema({ problema: pb, executar: false, metodo: null }, bolha);
+    else await executarProposta(pb, Number(b.dataset.i) || 0, bolha);
+    return;
+  }
+  if (a === 'ver-guardados') { fecharAssistente(false); abrirGuardados(); return; }
   if (a === 'entrada') {
     const { glossario } = await baseConhecimento();
     const e = glossario.find((x) => x.id === b.dataset.id);
@@ -3613,6 +4270,7 @@ function descreverEstrutura(r, ent) {
 }
 
 async function textoConjunto(ent) {
+  if (ent.guardado && !ent.texto) await materializarGuardado(ent);
   if (ent.texto) return ent.texto;
   return (await fetch(ent.ficheiro)).text();
 }
@@ -3693,13 +4351,14 @@ function origensIniciais(base) {
 async function mudarFolha(fazer, { acrescentar = null, escrever = null, retirar = null, ajustarOps = null } = {}) {
   const base = S.entrada;
   if (!base || !S.resumo) throw new Error('Abra primeiro um conjunto de dados.');
-  const eFolha = base.grupo === GRUPO_FOLHAS && S.catalogo.some((e) => e.id === base.id);
+  const eFolha = (base.grupo === GRUPO_FOLHAS || !!base.guardado) && S.catalogo.some((e) => e.id === base.id);
+  const guardadoAntes = eFolha ? (S.catalogo.find((e) => e.id === base.id) || {}).guardado || null : null;
   const numero = eFolha ? null : proximoNumeroFolha();
   const destino = eFolha ? base.id : `folha-${numero}`;
   const res = await fazer(destino);
   if (!eFolha) S.folhas = numero;
   const rotulos = { ...(base.variaveis || {}) };
-  const origens = eFolha ? { ...(base.origens || {}) } : origensIniciais(base);
+  const origens = eFolha ? (base.grupo === GRUPO_FOLHAS ? { ...(base.origens || {}) } : { ...origensIniciais(base), ...(base.origens || {}) }) : origensIniciais(base);
   let fonte = base.fonte || '';
   let partes = [...(base.partes || [base.id])];
   let nota = eFolha ? (base.nota || '') : `Folha de trabalho que começou com «${base.titulo}».`;
@@ -3729,6 +4388,7 @@ async function mudarFolha(fazer, { acrescentar = null, escrever = null, retirar 
     texto: res.texto, ficheiro: null, ficheiroBase: `${destino}.csv`, fonte, variaveis: rotulos, origens,
     unidade: base.unidade || null, pais: base.pais || null, quebra: base.quebra || null, preliminar: base.preliminar || null,
     frequencia: (res.resumo && res.resumo.frequencia) || null, partes, nota, sugestoes: base.sugestoes || null,
+    ...(guardadoAntes ? { guardado: guardadoAntes } : {}),
   };
   const antiga = S.catalogo.find((e) => e.id === destino);
   if (antiga) { for (const k of Object.keys(antiga)) delete antiga[k]; Object.assign(antiga, ent); } else S.catalogo.push(ent);
@@ -4923,6 +5583,7 @@ async function arrancar() {
   });
   mostrarVista('analise');
   ligarEventos();
+  ligarGuardados();
   iniciarDesafios(API);
   iniciarInicio(API);
   $$('#areas [data-area]').forEach((b) => b.addEventListener('click', () => mostrarArea(b.dataset.area)));
@@ -4953,6 +5614,8 @@ async function arrancar() {
   }
   catalogoPronto();
   catalogoDisponivel();
+  // Os dados guardados entram no catálogo quando a lista chega (sem atrasar o primeiro conjunto).
+  carregarGuardados().catch((e) => console.warn(e));
   await escolherConjunto(CONFIG.conjuntoInicial);
 }
 

@@ -28,9 +28,11 @@ const B = {
   IPC: 'ine-ipc-provincias', LUA: 'ine-ipc-luanda-longo', PET: 'petroleo-mensal', EXT: 'bna-indicadores-externos',
   DEX: 'bna-divida-externa', TJ: 'bna-taxas-juro', AGR: 'bna-agregados-monetarios', RES: 'bna-reservas-internacionais',
   BM: 'bna-base-monetaria', SM: 'bna-sintese-monetaria', CT: 'angola-crescimento-trimestral', CA: 'angola-crescimento-actividade',
-  PP: 'ine-pib-provincias-painel', EUA: 'macro-eua', PR: 'ine-pib-trimestral-real',
+  PP: 'ine-pib-provincias-painel', EUA: 'macro-eua', PR: 'ine-pib-trimestral-real', ICD: 'ine-contas-anuais-despesa',
 };
 const c = (lista) => lista.map((x) => { const [b, v] = x.split(':'); return { id: B[b], v }; });
+// «SM:cred_privado» → { id: 'bna-sintese-monetaria', v: 'cred_privado' } (usado pelos problemas de data/problemas.json).
+export const candidato = (codigo) => c([codigo])[0];
 
 const SECTORES = [
   ['agropecuaria', 'agropecuari[ao]s?|agricultura|sector agricola', 'Agropecuária e silvicultura'],
@@ -167,6 +169,12 @@ const RX_RESULTADO = /\b(interpreta|interpretar|interprete|explica|explique|expl
 const RX_RELATORIO = /\b(gera|gere|gerar|extrai|extraia|extrair|faz|faca|fazer|cria|crie|criar|prepara|prepare|preparar|abre|abrir|quero)\b.{0,30}\brelatorio\b/;
 const RX_FOLHA = /\b(acrescenta|acrescente|acrescentar|adiciona|adicione|adicionar|junta|junte|juntar|poe|ponha|por|carrega|carregue|carregar|traz|traga|trazer|mete|meta)\b.{0,60}\b(folha|na folha|a folha)\b/;
 const RX_ABRIR = /\b(abre|abra|abrir|carrega|carregue|carregar|mostra|mostre)\s+(a base|o conjunto|a serie|os dados|a folha)\s+(d[eoa]s?\s+|com\s+)?(.{3,})$/;
+// Guardar os dados da folha e ver os dados guardados (0.15). «Como guardo os meus dados?» é uma dúvida: responde o glossário.
+const RX_VER_GUARDADOS = /\b(os )?(meus )?dados (guardados|salvos|gravados)\b|\bdados que (guardei|salvei|gravei)\b|\bonde (estao|ficam|ficaram|guardei|salvei) os (meus )?dados\b/;
+const RX_GUARDAR_DADOS = /^(por favor,? )?(quero |queria |podes |pode |consegues |preciso de |vamos )?(guard(a|e|ar|o)|salv(a|e|ar|o)|grav(a|e|ar|o))\b.{0,40}\b(dados|folha|conjunto|tabela|ficheiro|series?|variaveis)\b/;
+const RX_LISTA_PROBLEMAS = /\b(que|quais) (problemas|temas|assuntos|trabalhos|modelos|estudos)\b.{0,40}\b(posso|pode|podemos|da para|consigo|se podem)\b|\b(ideias|sugestoes|temas|exemplos) (de|para) (investigacao|tese|teses|trabalho|trabalhos|monografia|monografias|estudo|estudos|projecto|projectos|projeto|pesquisa)\b|\bque (posso|pode|podemos) (estudar|investigar|analisar)\b|\blista (de|dos) (problemas|temas)\b/;
+const RX_EXECUTAR_PROBLEMA = /\b(estima|estime|estimar|corre|corra|correr|faz|faca|fazer|calcula|calcule|testa|teste|testar|aplica|aplique|quero (estimar|testar|um modelo|uma regressao|um var|uma analise|analisar|estudar|medir|ver|perceber)|queria (estimar|testar|um modelo|uma analise|estudar)|preciso de (estimar|um modelo|testar|estudar)|gostaria de (estimar|testar|um modelo|estudar))\b/;
+const RX_MODELO_PARA = /\b(modelo|estudo|trabalho|analise|investigacao|tese|monografia|regressao|pesquisa)\b.{0,60}\b(estud\w*|analis\w*|sobre|efeito|efeitos|impacto|impactos|relacao|determinantes|explicar)\b/;
 const RX_PREVER = /\bprev(er|e|eja|ejam|isao|isoes)\b|projec?c(ao|oes)|\bprojec?ta(r)?\b|\bforecast/;
 
 const PROPOSITO = /\b(para|de modo a|a fim de|com o (objec?tivo|fim|proposito) de|no sentido de|por forma a)\s+(analisar|estudar|perceber|compreender|avaliar|explicar|ver|medir|testar|verificar|investigar|examinar|entender|responder|identificar|quantificar|saber|mostrar|aferir|determinar|discutir|explorar|captar|descrever|apurar|medirmos|percebermos|analisarmos)\b/;
@@ -359,7 +367,7 @@ function detectarMetodo(t, n) {
 }
 
 // Lê o pedido. Devolve { tipo, ... }: «estimar» com o plano, «duvida», «saudacao», «obrigado» ou «ajuda».
-export function interpretar(texto, { folha = null, pesquisar = null } = {}) {
+export function interpretar(texto, { folha = null, pesquisar = null, problemas = [] } = {}) {
   const N = normalizar(texto);
   const t = N.txt;
   if (!t) return { tipo: 'vazio' };
@@ -367,6 +375,11 @@ export function interpretar(texto, { folha = null, pesquisar = null } = {}) {
   if (RX_SAUDACAO.test(t) && palavras <= 6 && !RX_ACCAO.test(t)) return { tipo: 'saudacao' };
   if (RX_OBRIGADO.test(t) && palavras <= 8) return { tipo: 'obrigado' };
   if (RX_AJUDA.test(t)) return { tipo: 'ajuda' };
+  if (RX_LISTA_PROBLEMAS.test(t)) return { tipo: 'problemas' };
+  if (!/^(como|posso|e possivel|da para|consigo)\b/.test(t)) {
+    if (RX_GUARDAR_DADOS.test(t) && !/\b(guardados|salvos|gravados)\b/.test(t)) return { tipo: 'guardar' };
+    if (RX_VER_GUARDADOS.test(t) && !detectarMetodo(t, 0)) return { tipo: 'guardados' };
+  }
 
   const contexto = { eua: /\beua\b|estados unidos|norte[- ]americana?o?s?|\bamericana?o?s?\b/.test(t), prov: /\bprovincia/.test(t) };
   const { inicio: iProp, pergunta } = lerPergunta(N);
@@ -420,6 +433,18 @@ export function interpretar(texto, { folha = null, pesquisar = null } = {}) {
   const temPedido = (metodo || vars.length || semDados.length) && (accao || metodo);
   const saberSe = /\bsaber se\b/.test(t) && vars.length;
   const duvidaDentro = RX_DUVIDA_DENTRO.test(t) && !saberSe;
+  // Um problema de investigação pelo nome, sem as variáveis que o medem: o assistente propõe-nas.
+  const problema = acharProblema(t, problemas);
+  const minimoPb = metodo ? LIMITES[metodo][0] : 2;
+  if (problema && vars.filter((x) => !x.sem).length < minimoPb) {
+    const duvida = RX_DUVIDA_DENTRO.test(t) || (RX_PERGUNTA.test(t) && !RX_PEDIDO_EDUCADO.test(t));
+    return { tipo: 'problema', problema, metodo, periodo, pergunta, executar: !duvida && RX_EXECUTAR_PROBLEMA.test(t) };
+  }
+  // Com as variáveis dadas e um problema conhecido, o método vem da proposta principal do problema.
+  if (problema && !metodo && vars.length >= 2) {
+    const prop = (problema.propostas || []).find((x) => x.metodo);
+    metodo = prop ? prop.metodo : 'mqo';
+  }
   let tipo;
   const abrir = RX_ABRIR.exec(t);
   if (abrir && !metodo) return { tipo: 'abrir', consulta: trecho(N, abrir.index + abrir[0].length - abrir[4].length, t.length).replace(/[.?!]+$/, ''), plano: null };
@@ -432,6 +457,9 @@ export function interpretar(texto, { folha = null, pesquisar = null } = {}) {
   else if (temPedido || vars.length || semDados.length) tipo = 'estimar';
   else tipo = 'duvida';
 
+  if (!vars.length && !metodo && RX_MODELO_PARA.test(t) && (accao || RX_PERGUNTA.test(t))) {
+    return { tipo: 'problema-desconhecido', pergunta, tema: N.orig, notas: semDados.map((x) => x.sem) };
+  }
   const plano = {
     comoFazer, metodo, inferido, metodoNome: metodo ? NOME_METODO[metodo] : null, variaveis: vars, semDados, naoEncontradas,
     y: null, opcoes, periodo, pergunta, contexto, faltas: [],
@@ -440,6 +468,13 @@ export function interpretar(texto, { folha = null, pesquisar = null } = {}) {
     const iy = escolherDependente(N, vars, 0, N.txt.length);
     plano.y = iy === null || iy < 0 ? 0 : iy;
   }
+  // A dependente do problema: a variável do pedido que é dependente numa das propostas do problema.
+  if (problema && metodo && COM_DEPENDENTE.has(metodo)) {
+    const ys = new Set((problema.propostas || []).flatMap((x) => (x.vars || []).filter((v) => v.papel === 'y').map((v) => v.c)).map((k) => { const q = candidato(k); return `${q.id}:${q.v}`; }));
+    const iy = vars.findIndex((x) => x.cand.some((k) => ys.has(`${k.id}:${k.v}`)));
+    if (iy >= 0) plano.y = iy;
+  }
+  if (problema) plano.problema = problema;
   if (metodo === 'binario' && opcoes.recessao) {
     let iCresc = vars.findIndex((x) => /^cresc/.test(x.id));
     if (iCresc < 0) {
@@ -461,6 +496,32 @@ export function interpretar(texto, { folha = null, pesquisar = null } = {}) {
   } else if (!vars.length) plano.faltas.push('variaveis');
   plano.completo = !plano.faltas.length;
   return { tipo, plano };
+}
+
+// ------------------------------------------------------------------ problemas de investigação
+// O problema que o texto nomeia (crowding out, pass-through, curva de Phillips…), pelas suas chaves. Uma chave que só
+// junta duas variáveis («câmbio e inflação») não chega para ler um problema: «inflação e câmbio» é um par de variáveis,
+// não um pedido de investigação. Essa chave só conta com uma intenção de estudo no texto (estudar, efeito, impacto…).
+const RX_INTENCAO = /\b(estud\w*|analis\w*|efeitos?|impactos?|test\w*|hipotese|problema|investig\w*|teoria|relacao|explic\w*|determinantes|transmissao|repercussao|influencia)\b/;
+export function acharProblema(texto, problemas = []) {
+  if (!problemas.length) return null;
+  const t = ` ${semAcento(texto).replace(/[^a-z0-9]+/g, ' ')} `;
+  const tk = new Set(tokens(texto));
+  const intencao = RX_INTENCAO.test(t);
+  let melhor = null;
+  for (const pb of problemas) {
+    let p = 0;
+    for (const k of pb.k || []) {
+      const kk = ` ${semAcento(k).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+      const kt = tokens(k);
+      const par = / e /.test(kk);
+      if (par && !intencao) continue;
+      const achou = t.includes(kk) || (kt.length >= 2 && kt.every((w) => temParecida(tk, w)));
+      if (achou) p = Math.max(p, 6 + 2 * (Math.max(kt.length, 1) - 1));
+    }
+    if (p && (!melhor || p > melhor.p)) melhor = { pb, p };
+  }
+  return melhor && melhor.p >= 6 ? melhor.pb : null;
 }
 
 // ------------------------------------------------------------------ bases e frequências
@@ -493,8 +554,13 @@ export function planearBases(vars, { catalogo, folha = null, freqPedida = null }
     if (!b.cobre.has(i)) { b.cobre.set(i, k.v); b.ordem += ordem; }
     bases.set(k.id, b);
   }));
+  // Frequência comum: a mais alta que todas as variáveis têm (uma série só anual puxa tudo para anual). Entre bases que
+  // cobrem o mesmo número de variáveis, ganha a que já tem essa frequência: junta-se o resto sem converter a folha toda.
+  const rankMax = (x) => Math.max(...x.cand.map((k) => RANK[freqDe(k.id)] || 0));
+  const comum = Math.min(...todas.map(({ x }) => rankMax(x)));
   const lista = [...bases.values()].sort((a, b) => (b.cobre.size - a.cobre.size)
     || ((b.freq === freqPedida) - (a.freq === freqPedida))
+    || (((RANK[b.freq] || 0) === comum) - ((RANK[a.freq] || 0) === comum))
     || ((RANK[b.freq] || 0) - (RANK[a.freq] || 0))
     || (a.ordem - b.ordem));
   // uma base com todas as variáveis ganha à folha com junções; sem ela, a folha activa, se o resto tiver a mesma frequência
@@ -616,10 +682,11 @@ export const ENTRADA_METODO = {
 // Sugestões de pedidos a partir do catálogo (para o ecrã inicial do assistente).
 export const EXEMPLOS = {
   estimar: [
+    'Quero um modelo que estude o efeito crowding out',
     'Quero estimar um VAR com a inflação, o câmbio e o M2 para analisar a transmissão cambial aos preços',
     'Estima uma regressão do crescimento do PIB não petrolífero sobre o preço do Brent, de 2010 a 2025',
     'Testa a estacionaridade da inflação homóloga e da taxa de câmbio',
     'Prevê a inflação para os próximos 12 meses',
   ],
-  duvidas: ['O que é a cointegração?', 'Qual a diferença entre o AIC e o BIC?', 'Como acrescento variáveis à folha?'],
+  duvidas: ['Que problemas posso estudar?', 'O que é a cointegração?', 'Qual a diferença entre o AIC e o BIC?', 'Como guardo os meus dados?'],
 };
