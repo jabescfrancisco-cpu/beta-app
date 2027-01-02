@@ -1,4 +1,4 @@
--- Beta · Data Kapital: contas, validação do acesso pelo administrador e projectos guardados no perfil.
+-- Beta · Data Kapital: contas, validação do acesso pelo administrador, projectos e dados guardados no perfil.
 -- Corre-se no editor SQL do Supabase. Pode correr-se de novo: não apaga dados e repõe as regras.
 --
 -- Modelo:
@@ -6,9 +6,11 @@
 --                    (pendente, aprovado ou bloqueado) e o papel (utilizador ou admin);
 --   projectos        os projectos que cada pessoa guarda no seu perfil (o conteúdo, comprimido,
 --                    fica no armazenamento privado «projectos», na pasta com o id da conta);
+--   dados            os conjuntos de dados que cada pessoa guarda no perfil (o conteúdo, comprimido, fica no
+--                    mesmo armazenamento, na subpasta «dados» da pasta da conta);
 --   administradores_iniciais
 --                    e-mails que entram logo como administradores validados (o primeiro administrador).
--- Só contas aprovadas guardam e abrem projectos; só administradores vêem as contas e mudam o seu estado.
+-- Só contas aprovadas guardam e abrem projectos e dados; só administradores vêem as contas e mudam o seu estado.
 
 -- 1. Perfis ------------------------------------------------------------------------------------------
 create table if not exists public.perfis (
@@ -167,7 +169,9 @@ create policy "projectos: apagar os proprios" on public.projectos for delete to 
   using (utilizador = (select auth.uid()) and public.e_aprovado());
 
 -- Lista das contas para o painel do administrador, com o número de projectos e o espaço ocupado.
-create or replace function public.lista_contas() returns table (
+-- (Em 0.15 a função ganha uma coluna: apaga-se antes de a criar, para o guião poder correr de novo.)
+drop function if exists public.lista_contas();
+create function public.lista_contas() returns table (
   id uuid, email text, nome text, instituicao text, tipo text, estado text, papel text,
   criado_em timestamptz, validado_em timestamptz, ultimo_acesso timestamptz, n_projectos bigint, espaco bigint)
 language plpgsql stable security definer set search_path = '' as $$
@@ -228,9 +232,87 @@ end $$;
 revoke all on function public.actualizar_foto(text) from public, anon;
 grant execute on function public.actualizar_foto(text) to authenticated;
 
+-- 0.15: dados guardados no perfil. Os conjuntos que a pessoa introduz (ficheiros, dados colados ou escritos, folhas de
+-- trabalho) guardam-se à parte dos projectos, para voltarem a aparecer no catálogo em «Os meus dados». O conteúdo,
+-- comprimido, fica no armazenamento privado «projectos», em <id da conta>/dados/<id>.json.gz, com as regras de acesso
+-- dos projectos (a primeira pasta é a da conta). «resumo» guarda a frequência, a fonte e os nomes das variáveis.
+create table if not exists public.dados (
+  id uuid primary key default gen_random_uuid(),
+  utilizador uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  titulo text not null,
+  descricao text not null default '',
+  n_variaveis integer not null default 0,
+  n_linhas integer not null default 0,
+  tamanho integer not null default 0,
+  resumo jsonb not null default '{}'::jsonb,
+  criado_em timestamptz not null default now(),
+  actualizado_em timestamptz not null default now(),
+  constraint dados_titulo_ck check (char_length(btrim(titulo)) between 1 and 160),
+  constraint dados_descricao_ck check (char_length(descricao) <= 300),
+  constraint dados_contagens_ck check (n_variaveis between 0 and 100000 and n_linhas between 0 and 10000000),
+  constraint dados_tamanho_ck check (tamanho between 0 and 20971520),
+  constraint dados_resumo_ck check (jsonb_typeof(resumo) = 'object' and octet_length(resumo::text) <= 60000)
+);
+create index if not exists dados_utilizador_idx on public.dados (utilizador, actualizado_em desc);
+alter table public.dados enable row level security;
+
+create or replace function public.dados_antes() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    new.criado_em := now();
+    new.actualizado_em := now();
+    if (select count(*) from public.dados d where d.utilizador = new.utilizador) >= 200 then
+      raise exception 'Chegou ao limite de 200 conjuntos de dados guardados. Apague algum para guardar outro.';
+    end if;
+  else
+    new.utilizador := old.utilizador;
+    new.criado_em := old.criado_em;
+    new.actualizado_em := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists dados_antes on public.dados;
+create trigger dados_antes before insert or update on public.dados for each row execute function public.dados_antes();
+
+drop policy if exists "dados: ver os proprios" on public.dados;
+drop policy if exists "dados: criar" on public.dados;
+drop policy if exists "dados: alterar os proprios" on public.dados;
+drop policy if exists "dados: apagar os proprios" on public.dados;
+create policy "dados: ver os proprios" on public.dados for select to authenticated
+  using (utilizador = (select auth.uid()) and public.e_aprovado());
+create policy "dados: criar" on public.dados for insert to authenticated
+  with check (utilizador = (select auth.uid()) and public.e_aprovado());
+create policy "dados: alterar os proprios" on public.dados for update to authenticated
+  using (utilizador = (select auth.uid()) and public.e_aprovado())
+  with check (utilizador = (select auth.uid()));
+create policy "dados: apagar os proprios" on public.dados for delete to authenticated
+  using (utilizador = (select auth.uid()) and public.e_aprovado());
+
+-- A lista das contas passa a contar também os conjuntos de dados guardados; o espaço soma projectos e dados.
+drop function if exists public.lista_contas();
+create function public.lista_contas() returns table (
+  id uuid, email text, nome text, instituicao text, tipo text, estado text, papel text,
+  criado_em timestamptz, validado_em timestamptz, ultimo_acesso timestamptz, n_projectos bigint, espaco bigint, n_dados bigint)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.e_admin() then raise exception 'Só um administrador pode ver as contas.' using errcode = '42501'; end if;
+  return query
+    select p.id, p.email, p.nome, p.instituicao, p.tipo, p.estado, p.papel, p.criado_em, p.validado_em, p.ultimo_acesso,
+           (select count(*) from public.projectos j where j.utilizador = p.id),
+           ((select coalesce(sum(j.tamanho), 0) from public.projectos j where j.utilizador = p.id)
+             + (select coalesce(sum(d.tamanho), 0) from public.dados d where d.utilizador = p.id))::bigint,
+           (select count(*) from public.dados d where d.utilizador = p.id)
+    from public.perfis p
+    order by (p.estado = 'pendente') desc, p.criado_em desc;
+end $$;
+revoke all on function public.lista_contas() from anon, public;
+grant execute on function public.lista_contas() to authenticated;
+
 -- Verificação final: tabelas, funções e regras criadas.
 select 'perfis' as objecto, count(*)::text as linhas from public.perfis
 union all select 'projectos', count(*)::text from public.projectos
+union all select 'dados', count(*)::text from public.dados
 union all select 'administradores_iniciais', count(*)::text from public.administradores_iniciais
-union all select 'regras', count(*)::text from pg_policies where (schemaname = 'public' and tablename in ('perfis', 'projectos'))
+union all select 'regras', count(*)::text from pg_policies where (schemaname = 'public' and tablename in ('perfis', 'projectos', 'dados'))
   or (schemaname = 'storage' and tablename = 'objects' and policyname like 'projectos:%');
