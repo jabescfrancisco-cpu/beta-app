@@ -28,7 +28,7 @@ from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.filters.hp_filter import hpfilter
 from statsmodels.tsa.stattools import acf, adfuller, coint, kpss, pacf, zivot_andrews
 
-VERSAO = "0.14.0"
+VERSAO = "0.15.0"
 DADOS = {}  # nome -> {"df": DataFrame, "meta": dict}
 NOMES_TEMPO = {"ano", "year", "data", "date", "periodo", "período", "trimestre",
                "quarter", "mes", "mês", "month", "t", "tempo"}
