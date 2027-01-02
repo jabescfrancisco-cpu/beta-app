@@ -1380,9 +1380,12 @@
     "chat bot",
     "o que consegues fazer",
     "o que sabes fazer",
-    "o que podes fazer"
+    "o que podes fazer",
+    "nao sei que variaveis usar",
+    "que variaveis uso",
+    "problema de investigacao"
    ],
-   "x": "Escreva o método, as variáveis e, se quiser, o período e o problema que quer estudar. Por exemplo: «Quero estimar um VAR com a inflação, o câmbio e o M2 de 2016 a 2025 para analisar a transmissão cambial». O assistente procura as variáveis no catálogo, monta a folha, corre o modelo e resume o resultado aqui; a análise completa fica no painel de análise e no registo, pronta para o relatório.",
+   "x": "Escreva o método, as variáveis e, se quiser, o período e o problema que quer estudar. Por exemplo: «Quero estimar um VAR com a inflação, o câmbio e o M2 de 2016 a 2025 para analisar a transmissão cambial». Se não souber que variáveis usar, escreva só o problema, por exemplo «quero um modelo que estude o efeito crowding out»: o assistente explica a teoria, propõe as variáveis e o modelo e estima a proposta principal. O assistente procura as variáveis no catálogo, monta a folha, corre o modelo e resume o resultado aqui; a análise completa fica no painel de análise e no registo, pronta para o relatório.",
    "r": [
     "h-acrescentar",
     "h-relatorio"
@@ -1423,9 +1426,37 @@
     "colar dados",
     "escrever dados"
    ],
-   "x": "No painel «Dados», «Importar ficheiro» lê tabelas em CSV ou Excel (xlsx e xls), que também pode arrastar para o painel; «Colar dados» e «Escrever dados» servem para tabelas pequenas. Os ficheiros são lidos neste navegador e não saem dele, excepto quando guarda um projecto no seu perfil.",
+   "x": "No painel «Dados», «Importar ficheiro» lê tabelas em CSV ou Excel (xlsx e xls), que também pode arrastar para o painel; «Colar dados» e «Escrever dados» servem para tabelas pequenas. Os ficheiros são lidos neste navegador e só saem dele quando escolhe guardá-los, ou a um projecto, no seu perfil ou na sua conta.",
    "r": [
+    "h-guardar-dados",
     "h-acrescentar",
+    "h-projecto"
+   ]
+  },
+  {
+   "id": "h-guardar-dados",
+   "t": "Guardar os seus dados",
+   "k": [
+    "guardar dados",
+    "guardar os dados",
+    "guardar os meus dados",
+    "guardo os meus dados",
+    "guardo os dados",
+    "salvar dados",
+    "salvar os dados",
+    "salvo os dados",
+    "gravar dados",
+    "dados guardados",
+    "dados salvos",
+    "guardar a folha",
+    "guardar folha",
+    "guardar ficheiro importado",
+    "perder os dados",
+    "voltar a abrir os dados"
+   ],
+   "x": "Os dados que introduz (ficheiros importados, dados colados ou escritos e folhas de trabalho) podem guardar-se com as variáveis criadas: use «Guardar dados», por baixo do nome do conjunto, no painel «Dados», dê-lhes um nome e escolha onde ficam. Com uma conta no site, ficam no seu perfil, disponíveis em qualquer computador onde entre; também podem ficar só neste navegador. Os dados guardados aparecem no catálogo, em «Os meus dados», e em «Dados guardados»; depois de mudar um conjunto guardado, «Guardar alterações» substitui a versão guardada.",
+   "r": [
+    "h-importar",
     "h-projecto"
    ]
   },
@@ -1516,8 +1547,9 @@
     "os meus projectos",
     "continuar mais tarde"
    ],
-   "x": "O menu «Projecto» guarda num ficheiro os seus dados, as variáveis criadas, o registo das análises e o relatório, para continuar mais tarde, neste ou noutro computador. Com uma conta no site, «Guardar no perfil» deixa o projecto disponível em qualquer computador onde entre; «Os meus projectos» lista-os.",
+   "x": "O menu «Projecto» guarda num ficheiro os seus dados, as variáveis criadas, o registo das análises e o relatório, para continuar mais tarde, neste ou noutro computador. Com uma conta no site, «Guardar no perfil» deixa o projecto disponível em qualquer computador onde entre; «Os meus projectos» lista-os. Para guardar só os dados, sem as análises, use «Guardar dados», no painel «Dados».",
    "r": [
+    "h-guardar-dados",
     "h-conta",
     "h-importar"
    ]
@@ -1577,7 +1609,8 @@
    ],
    "x": "No site, cada pessoa entra com uma conta validada pela Data Kapital. Em «Os meus dados», no menu da conta, pode corrigir o nome, a instituição e o perfil e escolher uma fotografia, que o Beta recorta e reduz no seu navegador. Para recuperar a palavra-passe, use «Esqueci-me da palavra-passe» na entrada.",
    "r": [
-    "h-projecto"
+    "h-projecto",
+    "h-guardar-dados"
    ]
   },
   {

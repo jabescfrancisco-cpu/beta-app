@@ -1,0 +1,1305 @@
+{
+ "versao": 1,
+ "nota": "Problemas de investigação que o assistente reconhece pelo nome. Cada proposta usa só séries do catálogo do Beta (código da base:variável, com as abreviaturas de js/assistente.js); «t» é a transformação da variável e «papel» diz qual é a dependente.",
+ "problemas": [
+  {
+   "id": "crowding-out",
+   "t": "Efeito crowding out (evicção)",
+   "q": "O financiamento do Estado reduz o crédito e o investimento do sector privado em Angola?",
+   "k": [
+    "crowding out",
+    "crowding-out",
+    "efeito de eviccao",
+    "efeito eviccao",
+    "efeito de exclusao",
+    "efeito expulsao",
+    "expulsao do investimento privado",
+    "exclusao do investimento privado",
+    "financiamento do estado e credito privado",
+    "divida publica e credito privado",
+    "despesa publica e investimento privado"
+   ],
+   "x": "Há crowding out quando o Estado, ao financiar-se no mercado interno, absorve crédito e poupança e faz subir as taxas de juro, o que reduz o crédito e o investimento do sector privado.",
+   "sinal": "Um coeficiente negativo e significativo do crédito ao Estado (ou da despesa e da dívida públicas) é compatível com crowding out; um coeficiente nulo ou positivo não o confirma.",
+   "propostas": [
+    {
+     "rotulo": "Crédito mensal do BNA",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão do crescimento mensal do crédito ao sector privado sobre o crescimento do crédito à administração central e a taxa dos Bilhetes do Tesouro a 364 dias",
+     "vars": [
+      {
+       "c": "SM:cred_privado",
+       "r": "Crédito ao sector privado",
+       "papel": "y",
+       "t": "dlog"
+      },
+      {
+       "c": "SM:cred_adm_central",
+       "r": "Crédito à administração central",
+       "t": "dlog"
+      },
+      {
+       "c": "TJ:bt_364",
+       "r": "Bilhetes do Tesouro a 364 dias"
+      }
+     ],
+     "chave": [
+      {
+       "c": "SM:cred_adm_central",
+       "s": "-"
+      }
+     ]
+    },
+    {
+     "rotulo": "Investimento e finanças públicas, anual",
+     "metodo": "mqo",
+     "desc": "regressão da taxa de investimento (FBCF em % do PIB) sobre a despesa e a dívida públicas em % do PIB, com o crescimento real do PIB como controlo",
+     "vars": [
+      {
+       "c": "PA:taxa_investimento",
+       "r": "Taxa de investimento (FBCF em % do PIB)",
+       "papel": "y"
+      },
+      {
+       "c": "AI:despesa_publica",
+       "r": "Despesa pública (% do PIB)"
+      },
+      {
+       "c": "AI:divida_publica",
+       "r": "Dívida pública (% do PIB)"
+      },
+      {
+       "c": "PA:cresc_pib_real",
+       "r": "Crescimento real do PIB"
+      }
+     ],
+     "chave": [
+      {
+       "c": "AI:despesa_publica",
+       "s": "-"
+      },
+      {
+       "c": "AI:divida_publica",
+       "s": "-"
+      }
+     ]
+    },
+    {
+     "rotulo": "Dinâmica num VAR",
+     "metodo": "var",
+     "desc": "VAR com o crédito à administração central, a taxa dos Bilhetes do Tesouro e o crédito ao sector privado, com as respostas a impulsos e a causalidade de Granger",
+     "vars": [
+      {
+       "c": "SM:cred_adm_central",
+       "r": "Crédito à administração central"
+      },
+      {
+       "c": "TJ:bt_364",
+       "r": "Bilhetes do Tesouro a 364 dias"
+      },
+      {
+       "c": "SM:cred_privado",
+       "r": "Crédito ao sector privado"
+      }
+     ]
+    }
+   ],
+   "g": "Finanças públicas"
+  },
+  {
+   "id": "pass-through",
+   "t": "Passagem do câmbio para os preços (pass-through)",
+   "q": "Quanto de uma depreciação do kwanza passa para os preços no consumidor, e a que ritmo?",
+   "k": [
+    "pass-through",
+    "pass through",
+    "passagem do cambio",
+    "transmissao cambial",
+    "repercussao cambial",
+    "efeito do cambio nos precos",
+    "efeito do cambio na inflacao",
+    "depreciacao e inflacao",
+    "desvalorizacao e inflacao",
+    "cambio e inflacao",
+    "cambio e precos"
+   ],
+   "x": "O pass-through mede quanto de uma depreciação da moeda passa para os preços no consumidor e a que ritmo. Numa economia muito importadora, a passagem tende a ser alta e rápida.",
+   "sinal": "A elasticidade de longo prazo dos preços ao câmbio diz a fracção da depreciação que chega aos preços: perto de 1, a passagem é completa; perto de 0, é fraca.",
+   "propostas": [
+    {
+     "caso": "cambio-precos",
+     "rotulo": "Caso pronto: ARDL dos preços e do câmbio",
+     "desc": "modelo ARDL do índice de preços e do câmbio em logaritmos, com o teste dos limites e a elasticidade de longo prazo"
+    },
+    {
+     "rotulo": "VAR com a inflação, o câmbio e o M2",
+     "metodo": "var",
+     "desc": "VAR mensal com a inflação homóloga, a taxa de câmbio e o M2, com as respostas da inflação a um choque cambial",
+     "vars": [
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)"
+      },
+      {
+       "c": "PM:m2",
+       "r": "M2"
+      },
+      {
+       "c": "PM:inflacao_homologa",
+       "r": "Inflação homóloga"
+      }
+     ]
+    },
+    {
+     "rotulo": "Subidas e descidas do câmbio (NARDL)",
+     "metodo": "ardl",
+     "op": {
+      "nardl": true
+     },
+     "desc": "modelo NARDL que separa o efeito das depreciações do efeito das apreciações do kwanza sobre o índice de preços",
+     "vars": [
+      {
+       "c": "PM:ipc",
+       "r": "Índice de preços no consumidor",
+       "papel": "y",
+       "t": "log"
+      },
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)",
+       "t": "log"
+      }
+     ]
+    }
+   ],
+   "g": "Moeda, preços e câmbio"
+  },
+  {
+   "id": "transmissao-monetaria",
+   "t": "Transmissão da política monetária",
+   "q": "As mudanças da taxa básica do BNA chegam ao crédito e à inflação?",
+   "k": [
+    "transmissao da politica monetaria",
+    "mecanismo de transmissao",
+    "eficacia da politica monetaria",
+    "canal do credito",
+    "canal da taxa de juro",
+    "politica monetaria e inflacao",
+    "taxa bna e inflacao",
+    "efeito da taxa basica",
+    "aperto monetario"
+   ],
+   "x": "A transmissão da política monetária descreve como uma mudança da taxa básica do banco central chega ao crédito, à actividade e aos preços, em geral com desfasamentos de vários meses.",
+   "sinal": "Se a política é eficaz, um choque de subida da taxa básica reduz o crescimento do crédito e, com atraso, a inflação, nas respostas a impulsos do VAR.",
+   "propostas": [
+    {
+     "rotulo": "VAR da taxa básica, do crédito e da inflação",
+     "metodo": "var",
+     "desc": "VAR mensal com a taxa básica do BNA, o crédito ao sector privado e a inflação homóloga, com as respostas a impulsos",
+     "vars": [
+      {
+       "c": "PM:taxa_bna",
+       "r": "Taxa básica do BNA"
+      },
+      {
+       "c": "PM:credito_privado",
+       "r": "Crédito ao sector privado"
+      },
+      {
+       "c": "PM:inflacao_homologa",
+       "r": "Inflação homóloga"
+      }
+     ]
+    },
+    {
+     "rotulo": "Crédito e taxa básica",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão do crescimento homólogo do crédito ao sector privado sobre a taxa básica do BNA e a inflação homóloga",
+     "vars": [
+      {
+       "c": "PM:credito_privado",
+       "r": "Crédito ao sector privado",
+       "papel": "y",
+       "t": "homologa"
+      },
+      {
+       "c": "PM:taxa_bna",
+       "r": "Taxa básica do BNA"
+      },
+      {
+       "c": "PM:inflacao_homologa",
+       "r": "Inflação homóloga"
+      }
+     ],
+     "chave": [
+      {
+       "c": "PM:taxa_bna",
+       "s": "-"
+      }
+     ]
+    }
+   ],
+   "g": "Moeda, preços e câmbio"
+  },
+  {
+   "id": "teoria-quantitativa",
+   "t": "Moeda e inflação (teoria quantitativa)",
+   "q": "O crescimento da massa monetária explica a inflação em Angola?",
+   "k": [
+    "teoria quantitativa",
+    "teoria quantitativa da moeda",
+    "moeda e inflacao",
+    "massa monetaria e inflacao",
+    "m2 e inflacao",
+    "expansao monetaria e inflacao",
+    "emissao de moeda e inflacao",
+    "monetarismo",
+    "inflacao e um fenomeno monetario"
+   ],
+   "x": "Pela teoria quantitativa, com a velocidade da moeda e o produto estáveis, um crescimento mais rápido da massa monetária acaba por se traduzir em mais inflação.",
+   "sinal": "Um coeficiente positivo e significativo do crescimento do M2 apoia a ligação entre moeda e inflação; no VAR, a causalidade de Granger do M2 para a inflação vai no mesmo sentido.",
+   "propostas": [
+    {
+     "rotulo": "Inflação e crescimento do M2",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão da inflação homóloga sobre o crescimento homólogo do M2 e a variação homóloga do câmbio",
+     "vars": [
+      {
+       "c": "PM:inflacao_homologa",
+       "r": "Inflação homóloga",
+       "papel": "y"
+      },
+      {
+       "c": "PM:m2",
+       "r": "M2",
+       "t": "homologa"
+      },
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)",
+       "t": "homologa"
+      }
+     ],
+     "chave": [
+      {
+       "c": "PM:m2",
+       "s": "+"
+      }
+     ]
+    },
+    {
+     "rotulo": "VAR do M2 e da inflação",
+     "metodo": "var",
+     "desc": "VAR mensal com o M2 e a inflação homóloga, com a causalidade de Granger nos dois sentidos",
+     "vars": [
+      {
+       "c": "PM:m2",
+       "r": "M2"
+      },
+      {
+       "c": "PM:inflacao_homologa",
+       "r": "Inflação homóloga"
+      }
+     ]
+    }
+   ],
+   "g": "Moeda, preços e câmbio"
+  },
+  {
+   "id": "phillips",
+   "t": "Curva de Phillips",
+   "q": "A inflação sobe quando a economia produz acima do potencial?",
+   "k": [
+    "curva de phillips",
+    "phillips",
+    "inflacao e hiato",
+    "hiato e inflacao",
+    "trade-off entre inflacao e desemprego",
+    "inflacao e desemprego"
+   ],
+   "x": "A curva de Phillips relaciona a inflação com a folga da economia: quando a economia produz acima do potencial (ou o desemprego é baixo), a inflação tende a subir.",
+   "sinal": "Na versão com o hiato do produto, espera-se um coeficiente positivo do hiato; na versão com o desemprego, um coeficiente negativo do desemprego.",
+   "propostas": [
+    {
+     "caso": "phillips",
+     "rotulo": "Caso pronto: inflação e hiato do produto",
+     "desc": "regressão trimestral da inflação homóloga sobre o hiato do produto (filtro HP) e a inflação do trimestre anterior"
+    },
+    {
+     "rotulo": "Versão clássica com o desemprego dos EUA",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão da inflação dos EUA sobre a taxa de desemprego, de 1959 a 2009 (o catálogo não tem desemprego de Angola)",
+     "vars": [
+      {
+       "c": "EUA:infl",
+       "r": "Inflação anualizada dos EUA",
+       "papel": "y"
+      },
+      {
+       "c": "EUA:unemp",
+       "r": "Taxa de desemprego dos EUA"
+      }
+     ],
+     "chave": [
+      {
+       "c": "EUA:unemp",
+       "s": "-"
+      }
+     ]
+    }
+   ],
+   "g": "Moeda, preços e câmbio"
+  },
+  {
+   "id": "procura-moeda",
+   "t": "Procura de moeda",
+   "q": "Como depende a procura de moeda real do rendimento e da taxa de juro?",
+   "k": [
+    "procura de moeda",
+    "demanda por moeda",
+    "demanda de moeda",
+    "funcao procura de moeda",
+    "procura de moeda real",
+    "velocidade da moeda"
+   ],
+   "x": "A procura de moeda real sobe com o rendimento, porque há mais transacções, e desce com a taxa de juro, que é o custo de guardar moeda em vez de aplicar o dinheiro.",
+   "sinal": "Espera-se uma elasticidade positiva ao PIB real, perto de 1, e um efeito negativo da taxa de juro na relação de longo prazo.",
+   "propostas": [
+    {
+     "caso": "procura-moeda",
+     "rotulo": "Caso pronto: ARDL da moeda real",
+     "desc": "modelo ARDL trimestral do M2 real sobre o PIB real e a taxa básica do BNA, com o teste dos limites"
+    }
+   ],
+   "g": "Moeda, preços e câmbio"
+  },
+  {
+   "id": "petroleo-crescimento",
+   "t": "Petróleo e crescimento económico",
+   "q": "O preço do petróleo explica o crescimento da economia angolana?",
+   "k": [
+    "petroleo e crescimento",
+    "choque petrolifero",
+    "choques do petroleo",
+    "choque do preco do petroleo",
+    "preco do petroleo e a economia",
+    "dependencia do petroleo",
+    "efeito do petroleo no crescimento"
+   ],
+   "x": "Numa economia exportadora de petróleo, o preço do crude afecta as receitas externas e públicas, o câmbio e, por essas vias, o crescimento da actividade não petrolífera.",
+   "sinal": "Um efeito positivo e significativo da variação do Brent sobre o crescimento, ou a causalidade de Granger do Brent para o PIB, indica dependência do petróleo.",
+   "propostas": [
+    {
+     "caso": "petroleo-crescimento",
+     "rotulo": "Caso pronto: VAR do Brent e do PIB",
+     "desc": "VAR trimestral com a variação homóloga do Brent e o crescimento real homólogo do PIB, com a causalidade de Granger"
+    },
+    {
+     "rotulo": "PIB não petrolífero e Brent",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão do crescimento real homólogo do PIB não petrolífero sobre a variação homóloga do Brent",
+     "vars": [
+      {
+       "c": "PT:cresc_nao_petrolifero",
+       "r": "Crescimento do PIB não petrolífero",
+       "papel": "y"
+      },
+      {
+       "c": "PT:brent",
+       "r": "Preço do petróleo Brent",
+       "t": "homologa"
+      }
+     ],
+     "chave": [
+      {
+       "c": "PT:brent",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Petróleo e sector externo"
+  },
+  {
+   "id": "doenca-holandesa",
+   "t": "Doença holandesa",
+   "q": "A subida do preço do petróleo prejudica a indústria transformadora angolana?",
+   "k": [
+    "doenca holandesa",
+    "dutch disease",
+    "maldicao dos recursos",
+    "maldicao dos recursos naturais",
+    "desindustrializacao",
+    "petroleo e industria"
+   ],
+   "x": "A doença holandesa descreve a perda de competitividade dos sectores que produzem bens transaccionáveis, como a indústria e a agricultura, quando as receitas de um recurso natural apreciam a moeda e atraem recursos.",
+   "sinal": "Um efeito negativo da subida do Brent ou da expansão petrolífera sobre o crescimento da indústria transformadora é compatível com a doença holandesa.",
+   "propostas": [
+    {
+     "rotulo": "Indústria, Brent e sector petrolífero",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão do crescimento real homólogo da indústria transformadora sobre a variação homóloga do Brent e o crescimento do PIB petrolífero (trimestral)",
+     "vars": [
+      {
+       "c": "CT:industria",
+       "r": "Crescimento real da indústria transformadora",
+       "papel": "y"
+      },
+      {
+       "c": "PT:brent",
+       "r": "Preço do petróleo Brent",
+       "t": "homologa"
+      },
+      {
+       "c": "PT:cresc_petrolifero",
+       "r": "Crescimento do PIB petrolífero"
+      }
+     ],
+     "chave": [
+      {
+       "c": "PT:brent",
+       "s": "-"
+      }
+     ]
+    }
+   ],
+   "g": "Petróleo e sector externo"
+  },
+  {
+   "id": "ppc",
+   "t": "Paridade do poder de compra",
+   "q": "O câmbio do kwanza acompanha os preços no longo prazo?",
+   "k": [
+    "paridade do poder de compra",
+    "ppc",
+    "ppp",
+    "lei do preco unico",
+    "cambio de equilibrio",
+    "cambio real de equilibrio"
+   ],
+   "x": "Pela paridade do poder de compra, no longo prazo o câmbio acompanha a diferença de preços entre países: se os preços internos sobem mais, a moeda deprecia na mesma proporção.",
+   "sinal": "Se o IPC e o câmbio, em logaritmos, estiverem cointegrados com um coeficiente perto de 1, a paridade verifica-se no longo prazo.",
+   "propostas": [
+    {
+     "rotulo": "Cointegração do IPC e do câmbio (VEC)",
+     "metodo": "vec",
+     "desc": "teste de Johansen e modelo VEC com o índice de preços e a taxa de câmbio em logaritmos (mensal)",
+     "vars": [
+      {
+       "c": "PM:ipc",
+       "r": "Índice de preços no consumidor",
+       "t": "log"
+      },
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)",
+       "t": "log"
+      }
+     ]
+    },
+    {
+     "rotulo": "Relação em logaritmos",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão do logaritmo do câmbio sobre o logaritmo do índice de preços",
+     "vars": [
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)",
+       "papel": "y",
+       "t": "log"
+      },
+      {
+       "c": "PM:ipc",
+       "r": "Índice de preços no consumidor",
+       "t": "log"
+      }
+     ],
+     "chave": [
+      {
+       "c": "PM:ipc",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Moeda, preços e câmbio"
+  },
+  {
+   "id": "funcao-consumo",
+   "t": "Função consumo keynesiana",
+   "q": "Como responde o consumo das famílias ao rendimento?",
+   "k": [
+    "funcao consumo",
+    "funcao de consumo",
+    "propensao marginal a consumir",
+    "propensao marginal ao consumo",
+    "consumo keynesiano",
+    "consumo e rendimento",
+    "multiplicador keynesiano"
+   ],
+   "x": "A função consumo keynesiana liga o consumo das famílias ao rendimento: quando o rendimento sobe, o consumo sobe, mas em regra menos do que o rendimento.",
+   "sinal": "Em logaritmos, o coeficiente do PIB é a elasticidade do consumo ao rendimento; com taxas de crescimento reais, um coeficiente entre 0 e 1 está de acordo com a teoria.",
+   "propostas": [
+    {
+     "rotulo": "Consumo e PIB em logaritmos",
+     "metodo": "mqo",
+     "desc": "regressão do logaritmo do consumo das famílias sobre o logaritmo do PIB (anual, a preços correntes)",
+     "vars": [
+      {
+       "c": "PA:consumo_familias",
+       "r": "Consumo das famílias",
+       "papel": "y",
+       "t": "log"
+      },
+      {
+       "c": "PA:pib",
+       "r": "PIB",
+       "t": "log"
+      }
+     ],
+     "chave": [
+      {
+       "c": "PA:pib",
+       "s": "+"
+      }
+     ]
+    },
+    {
+     "rotulo": "Crescimentos reais",
+     "metodo": "mqo",
+     "desc": "regressão da variação real do consumo das famílias sobre a variação real do PIB (anual)",
+     "vars": [
+      {
+       "c": "ICD:cresc_real_consumo_familias",
+       "r": "Variação real do consumo das famílias",
+       "papel": "y"
+      },
+      {
+       "c": "ICD:cresc_real_pib",
+       "r": "Variação real do PIB"
+      }
+     ],
+     "chave": [
+      {
+       "c": "ICD:cresc_real_pib",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Actividade e crescimento"
+  },
+  {
+   "id": "acelerador",
+   "t": "Acelerador do investimento",
+   "q": "O investimento reage de forma amplificada ao crescimento do produto?",
+   "k": [
+    "acelerador do investimento",
+    "principio do acelerador",
+    "modelo do acelerador",
+    "investimento e crescimento",
+    "determinantes do investimento"
+   ],
+   "x": "Pelo princípio do acelerador, o investimento responde à variação da procura e do produto: quando a economia acelera, as empresas investem mais para aumentar a capacidade.",
+   "sinal": "Um coeficiente positivo e maior do que 1 do crescimento do PIB mostra que o investimento reage de forma amplificada ao ciclo.",
+   "propostas": [
+    {
+     "rotulo": "Investimento e PIB, crescimentos reais",
+     "metodo": "mqo",
+     "desc": "regressão da variação real da formação bruta de capital fixo sobre a variação real do PIB (anual)",
+     "vars": [
+      {
+       "c": "ICD:cresc_real_fbcf",
+       "r": "Variação real da FBCF",
+       "papel": "y"
+      },
+      {
+       "c": "ICD:cresc_real_pib",
+       "r": "Variação real do PIB"
+      }
+     ],
+     "chave": [
+      {
+       "c": "ICD:cresc_real_pib",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Actividade e crescimento"
+  },
+  {
+   "id": "defices-gemeos",
+   "t": "Défices gémeos",
+   "q": "Os défices orçamentais agravam o saldo da conta corrente?",
+   "k": [
+    "defices gemeos",
+    "deficits gemeos",
+    "twin deficits",
+    "defice orcamental e conta corrente",
+    "saldo orcamental e conta corrente",
+    "defice publico e defice externo"
+   ],
+   "x": "A hipótese dos défices gémeos diz que um défice orçamental maior, ao aumentar a procura interna e as importações, agrava o défice da conta corrente.",
+   "sinal": "Um coeficiente positivo e significativo do saldo orçamental sobre o saldo da conta corrente (ambos em % do PIB) é compatível com a hipótese.",
+   "propostas": [
+    {
+     "rotulo": "Conta corrente e saldo orçamental",
+     "metodo": "mqo",
+     "desc": "regressão do saldo da conta corrente sobre o saldo orçamental, em % do PIB, com a variação do Brent como controlo (anual)",
+     "vars": [
+      {
+       "c": "AI:conta_corrente",
+       "r": "Saldo da conta corrente (% do PIB)",
+       "papel": "y"
+      },
+      {
+       "c": "AI:saldo_orcamental",
+       "r": "Saldo orçamental (% do PIB)"
+      },
+      {
+       "c": "AI:brent",
+       "r": "Preço do petróleo Brent",
+       "t": "dlog"
+      }
+     ],
+     "chave": [
+      {
+       "c": "AI:saldo_orcamental",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Finanças públicas"
+  },
+  {
+   "id": "divida-publica",
+   "t": "Dinâmica e sustentabilidade da dívida pública",
+   "q": "O que explica a variação da dívida pública em percentagem do PIB?",
+   "k": [
+    "sustentabilidade da divida",
+    "divida publica sustentavel",
+    "dinamica da divida",
+    "dinamica da divida publica",
+    "endividamento publico",
+    "determinantes da divida publica"
+   ],
+   "x": "A dívida pública em % do PIB sobe com os défices orçamentais e desce com o crescimento económico; a sua dinâmica diz se o endividamento é sustentável.",
+   "sinal": "Espera-se que um saldo orçamental melhor e um crescimento mais forte reduzam a variação da dívida: coeficientes negativos.",
+   "propostas": [
+    {
+     "rotulo": "Variação da dívida, saldo e crescimento",
+     "metodo": "mqo",
+     "desc": "regressão da variação anual da dívida pública (% do PIB) sobre o saldo orçamental e o crescimento real do PIB",
+     "vars": [
+      {
+       "c": "AI:divida_publica",
+       "r": "Dívida pública (% do PIB)",
+       "papel": "y",
+       "t": "diff"
+      },
+      {
+       "c": "AI:saldo_orcamental",
+       "r": "Saldo orçamental (% do PIB)"
+      },
+      {
+       "c": "PA:cresc_pib_real",
+       "r": "Crescimento real do PIB"
+      }
+     ],
+     "chave": [
+      {
+       "c": "AI:saldo_orcamental",
+       "s": "-"
+      },
+      {
+       "c": "PA:cresc_pib_real",
+       "s": "-"
+      }
+     ]
+    },
+    {
+     "rotulo": "Quebras na trajectória da dívida",
+     "metodo": "quebras",
+     "desc": "procura de quebras estruturais na dívida pública em % do PIB",
+     "vars": [
+      {
+       "c": "AI:divida_publica",
+       "r": "Dívida pública (% do PIB)",
+       "papel": "y"
+      }
+     ]
+    }
+   ],
+   "g": "Finanças públicas"
+  },
+  {
+   "id": "cambio-balanca",
+   "t": "Câmbio e balança comercial",
+   "q": "A depreciação do kwanza melhora a balança comercial?",
+   "k": [
+    "curva j",
+    "condicao de marshall-lerner",
+    "marshall-lerner",
+    "marshall lerner",
+    "cambio e balanca comercial",
+    "cambio e exportacoes",
+    "competitividade cambial",
+    "depreciacao e exportacoes"
+   ],
+   "x": "Uma depreciação torna as exportações mais baratas e as importações mais caras; pela condição de Marshall-Lerner, melhora a balança comercial se as exportações e as importações forem suficientemente sensíveis aos preços.",
+   "sinal": "Um coeficiente positivo da depreciação sobre a cobertura das importações pelas exportações é compatível com a melhoria da balança; no curto prazo pode haver o efeito da curva J.",
+   "propostas": [
+    {
+     "rotulo": "Cobertura externa, câmbio e Brent",
+     "metodo": "mqo",
+     "desc": "regressão das exportações em % das importações sobre a depreciação do kwanza e a variação do Brent (anual)",
+     "vars": [
+      {
+       "c": "EXT:cobertura_bs",
+       "r": "Exportações em % das importações",
+       "papel": "y"
+      },
+      {
+       "c": "EXT:cambio_medio",
+       "r": "Taxa de câmbio média (Kz por USD)",
+       "t": "dlog"
+      },
+      {
+       "c": "AI:brent",
+       "r": "Preço do petróleo Brent",
+       "t": "dlog"
+      }
+     ],
+     "chave": [
+      {
+       "c": "EXT:cambio_medio",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Petróleo e sector externo"
+  },
+  {
+   "id": "dolarizacao",
+   "t": "Dolarização da economia",
+   "q": "A inflação e a depreciação aumentam a dolarização dos depósitos?",
+   "k": [
+    "dolarizacao",
+    "substituicao de moeda",
+    "substituicao monetaria",
+    "desdolarizacao",
+    "moeda estrangeira e inflacao"
+   ],
+   "x": "A dolarização sobe quando as famílias e as empresas perdem confiança na moeda nacional, por causa da inflação alta ou da depreciação, e procuram protecção na moeda estrangeira.",
+   "sinal": "Coeficientes positivos da inflação e da depreciação sobre a dolarização dos depósitos estão de acordo com a hipótese de substituição de moeda.",
+   "propostas": [
+    {
+     "rotulo": "Dolarização, inflação e câmbio",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão da dolarização dos depósitos sobre a inflação homóloga e a variação homóloga do câmbio (mensal)",
+     "vars": [
+      {
+       "c": "PM:dolarizacao",
+       "r": "Dolarização dos depósitos",
+       "papel": "y"
+      },
+      {
+       "c": "PM:inflacao_homologa",
+       "r": "Inflação homóloga"
+      },
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)",
+       "t": "homologa"
+      }
+     ],
+     "chave": [
+      {
+       "c": "PM:inflacao_homologa",
+       "s": "+"
+      },
+      {
+       "c": "PM:cambio_kz_usd",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Moeda, preços e câmbio"
+  },
+  {
+   "id": "volatilidade-cambial",
+   "t": "Volatilidade cambial",
+   "q": "Quão persistente é a volatilidade do câmbio do kwanza?",
+   "k": [
+    "volatilidade cambial",
+    "volatilidade do cambio",
+    "volatilidade da taxa de cambio",
+    "risco cambial",
+    "instabilidade cambial"
+   ],
+   "x": "A volatilidade cambial mede a incerteza sobre as variações do câmbio. Os modelos GARCH captam os períodos calmos e agitados e a persistência dos choques.",
+   "sinal": "A soma dos coeficientes do GARCH perto de 1 indica choques de volatilidade muito persistentes; no GJR, um coeficiente de assimetria significativo indica que os choques de um sinal pesam mais.",
+   "propostas": [
+    {
+     "rotulo": "GARCH das variações do câmbio",
+     "metodo": "arch",
+     "desc": "modelo GARCH(1,1) das variações mensais da taxa de câmbio (Δln × 100)",
+     "vars": [
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)",
+       "t": "dlog"
+      }
+     ]
+    },
+    {
+     "rotulo": "Com assimetria (GJR)",
+     "metodo": "arch",
+     "op": {
+      "modeloArch": "gjr"
+     },
+     "desc": "modelo GJR-GARCH, que deixa os choques positivos e negativos ter efeitos diferentes na volatilidade",
+     "vars": [
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)",
+       "t": "dlog"
+      }
+     ]
+    }
+   ],
+   "g": "Moeda, preços e câmbio"
+  },
+  {
+   "id": "volatilidade-petroleo",
+   "t": "Volatilidade do preço do petróleo",
+   "q": "Quão persistente é a volatilidade do preço do petróleo?",
+   "k": [
+    "volatilidade do petroleo",
+    "volatilidade do brent",
+    "volatilidade do preco do petroleo",
+    "risco do petroleo"
+   ],
+   "x": "O preço do petróleo alterna períodos calmos e agitados; a sua volatilidade importa para as receitas públicas e externas dos países exportadores.",
+   "sinal": "A soma dos coeficientes do GARCH perto de 1 indica choques persistentes na volatilidade do Brent.",
+   "propostas": [
+    {
+     "rotulo": "GARCH do Brent",
+     "metodo": "arch",
+     "desc": "modelo GARCH(1,1) das variações mensais do preço do Brent (Δln × 100), desde 1986",
+     "vars": [
+      {
+       "c": "PET:brent",
+       "r": "Preço do petróleo Brent",
+       "t": "dlog"
+      }
+     ]
+    }
+   ],
+   "g": "Petróleo e sector externo"
+  },
+  {
+   "id": "previsao-inflacao",
+   "t": "Previsão da inflação",
+   "q": "Que método prevê melhor a inflação em Angola?",
+   "k": [
+    "previsao da inflacao",
+    "prever a inflacao",
+    "inflacao futura",
+    "projeccao da inflacao",
+    "projecao da inflacao"
+   ],
+   "x": "Para prever a inflação, compare métodos fora da amostra e use o que erra menos; os modelos simples são muitas vezes difíceis de bater.",
+   "sinal": "Escolha o método com o menor erro (RMSE ou MAE) na amostra de teste e leia as previsões com os intervalos de confiança.",
+   "propostas": [
+    {
+     "rotulo": "Comparar métodos de previsão",
+     "metodo": "comparar",
+     "op": {
+      "passos": 12
+     },
+     "desc": "comparação fora da amostra de seis métodos para a inflação homóloga, com a previsão a 12 meses do melhor",
+     "vars": [
+      {
+       "c": "PM:inflacao_homologa",
+       "r": "Inflação homóloga"
+      }
+     ]
+    },
+    {
+     "rotulo": "ARIMA automático",
+     "metodo": "arima",
+     "op": {
+      "passos": 12
+     },
+     "desc": "modelo ARIMA escolhido pelos critérios de informação, com a previsão a 12 meses",
+     "vars": [
+      {
+       "c": "PM:inflacao_homologa",
+       "r": "Inflação homóloga"
+      }
+     ]
+    }
+   ],
+   "g": "Previsão"
+  },
+  {
+   "id": "hiato-produto",
+   "t": "Hiato do produto e ciclo económico",
+   "q": "A economia angolana está a produzir acima ou abaixo do seu potencial?",
+   "k": [
+    "hiato do produto",
+    "produto potencial",
+    "ciclo economico",
+    "ciclos economicos",
+    "output gap",
+    "ciclo da economia angolana"
+   ],
+   "x": "O hiato do produto é a distância entre o PIB e o produto potencial: positivo quando a economia produz acima do potencial, negativo em recessão.",
+   "sinal": "Leia o ciclo e compare os dois filtros: períodos longos de hiato negativo indicam capacidade por usar.",
+   "propostas": [
+    {
+     "caso": "hiato-produto",
+     "rotulo": "Caso pronto: hiato do PIB trimestral",
+     "desc": "filtros de Hodrick e Prescott e de Hamilton sobre o PIB trimestral em volume"
+    }
+   ],
+   "g": "Actividade e crescimento"
+  },
+  {
+   "id": "quebras-crescimento",
+   "t": "Mudanças de regime no crescimento",
+   "q": "Quando mudou o ritmo de crescimento da economia angolana, e quanto?",
+   "k": [
+    "mudanca de regime",
+    "mudancas de regime",
+    "quebra estrutural no crescimento",
+    "o crescimento mudou de patamar",
+    "patamar de crescimento",
+    "fim do boom petrolifero"
+   ],
+   "x": "Uma quebra estrutural é uma mudança duradoura do ritmo médio de crescimento, por exemplo depois de uma crise ou do fim de um ciclo de preços do petróleo.",
+   "sinal": "As datas das quebras e as médias antes e depois dizem quando e quanto mudou o crescimento.",
+   "propostas": [
+    {
+     "caso": "quebra-crescimento",
+     "rotulo": "Caso pronto: quebras no crescimento do PIB",
+     "desc": "sup-F, CUSUM e Bai e Perron sobre o crescimento real homólogo do PIB trimestral"
+    }
+   ],
+   "g": "Actividade e crescimento"
+  },
+  {
+   "id": "convergencia-regional",
+   "t": "Convergência entre províncias",
+   "q": "As províncias mais pobres crescem mais depressa do que as mais ricas?",
+   "k": [
+    "convergencia regional",
+    "convergencia entre provincias",
+    "convergencia beta",
+    "beta convergencia",
+    "desigualdade regional",
+    "assimetrias regionais"
+   ],
+   "x": "Há convergência beta quando as províncias mais pobres crescem mais depressa do que as mais ricas, o que reduz as diferenças de rendimento ao longo do tempo.",
+   "sinal": "Um coeficiente negativo e significativo do logaritmo do PIB per capita sobre o crescimento real indica convergência.",
+   "propostas": [
+    {
+     "rotulo": "Painel das províncias",
+     "metodo": "painel",
+     "desc": "modelo de dados em painel do crescimento real das províncias sobre o logaritmo do PIB per capita (2015 a 2025)",
+     "vars": [
+      {
+       "c": "PP:cresc_real",
+       "r": "Crescimento real do PIB da província",
+       "papel": "y"
+      },
+      {
+       "c": "PP:pib_pc",
+       "r": "PIB per capita",
+       "t": "log"
+      }
+     ],
+     "chave": [
+      {
+       "c": "PP:pib_pc",
+       "s": "-"
+      }
+     ]
+    },
+    {
+     "caso": "provincias-estrutura",
+     "rotulo": "Caso pronto: estrutura produtiva das províncias",
+     "desc": "painel do PIB per capita das províncias sobre o peso da indústria e dos serviços nacionais"
+    }
+   ],
+   "g": "Províncias"
+  },
+  {
+   "id": "tipologia-provincias",
+   "t": "Tipologia das províncias",
+   "q": "Que províncias se parecem na urbanização, na educação e no acesso a serviços?",
+   "k": [
+    "tipologia das provincias",
+    "grupos de provincias",
+    "provincias parecidas",
+    "clusters de provincias",
+    "agrupar provincias"
+   ],
+   "x": "Uma tipologia junta as províncias parecidas em indicadores como a urbanização, a educação e o acesso a serviços.",
+   "sinal": "A silhueta diz se os grupos estão bem separados; os perfis médios de cada grupo dizem em que diferem.",
+   "propostas": [
+    {
+     "caso": "provincias-tipologia",
+     "rotulo": "Caso pronto: k-médias com o Censo 2024",
+     "desc": "agrupamentos das províncias pelas k-médias, com cinco indicadores do Censo 2024"
+    }
+   ],
+   "g": "Províncias"
+  },
+  {
+   "id": "reservas-cambio",
+   "t": "Reservas internacionais e câmbio",
+   "q": "Como se relacionam as reservas internacionais, o câmbio e o preço do petróleo?",
+   "k": [
+    "reservas e cambio",
+    "reservas internacionais e cambio",
+    "defesa do kwanza",
+    "intervencao cambial",
+    "reservas e petroleo"
+   ],
+   "x": "As reservas internacionais sobem com as receitas do petróleo e descem quando o banco central vende divisas para travar a depreciação da moeda.",
+   "sinal": "Nas respostas a impulsos, uma queda das reservas seguida de depreciação, ou a causalidade de Granger entre as duas, ajuda a ler a política cambial.",
+   "propostas": [
+    {
+     "rotulo": "VAR das reservas, do câmbio e do Brent",
+     "metodo": "var",
+     "desc": "VAR mensal com o preço do Brent, as reservas internacionais e a taxa de câmbio",
+     "vars": [
+      {
+       "c": "PM:brent",
+       "r": "Preço do petróleo Brent"
+      },
+      {
+       "c": "PM:reservas_usd",
+       "r": "Reservas internacionais"
+      },
+      {
+       "c": "PM:cambio_kz_usd",
+       "r": "Taxa de câmbio (Kz por USD)"
+      }
+     ]
+    }
+   ],
+   "g": "Petróleo e sector externo"
+  },
+  {
+   "id": "receitas-petroleo",
+   "t": "Receitas públicas e petróleo",
+   "q": "Quanto depende a receita pública do preço e da produção de petróleo?",
+   "k": [
+    "dependencia fiscal do petroleo",
+    "receitas petroliferas",
+    "petroleo e receitas publicas",
+    "receita publica e petroleo",
+    "receitas fiscais e petroleo"
+   ],
+   "x": "Nos países exportadores de petróleo, a receita pública depende do preço e da produção de crude, o que torna o orçamento vulnerável aos choques do mercado.",
+   "sinal": "Coeficientes positivos e significativos do preço e da produção de petróleo mostram a dependência fiscal do petróleo.",
+   "propostas": [
+    {
+     "rotulo": "Receita pública, preço e produção de petróleo",
+     "metodo": "mqo",
+     "desc": "regressão da receita pública em % do PIB sobre os logaritmos do preço do Brent e da produção de petróleo (anual)",
+     "vars": [
+      {
+       "c": "AI:receita_publica",
+       "r": "Receita pública (% do PIB)",
+       "papel": "y"
+      },
+      {
+       "c": "AI:brent",
+       "r": "Preço do petróleo Brent",
+       "t": "log"
+      },
+      {
+       "c": "AI:producao_petroleo",
+       "r": "Produção de petróleo",
+       "t": "log"
+      }
+     ],
+     "chave": [
+      {
+       "c": "AI:brent",
+       "s": "+"
+      },
+      {
+       "c": "AI:producao_petroleo",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Petróleo e sector externo"
+  },
+  {
+   "id": "okun",
+   "t": "Lei de Okun",
+   "q": "Quanto desce o desemprego quando o produto cresce mais depressa?",
+   "k": [
+    "lei de okun",
+    "okun",
+    "desemprego e crescimento",
+    "crescimento e desemprego"
+   ],
+   "x": "A lei de Okun relaciona o crescimento do produto com a variação do desemprego: quando o PIB cresce acima do normal, o desemprego desce. O catálogo do Beta não tem desemprego de Angola, por isso a proposta usa os dados dos EUA.",
+   "sinal": "Um coeficiente negativo do crescimento do PIB sobre a variação do desemprego confirma a relação de Okun.",
+   "propostas": [
+    {
+     "rotulo": "Okun com os dados dos EUA",
+     "metodo": "mqo",
+     "op": {
+      "erros": "HAC"
+     },
+     "desc": "regressão da variação da taxa de desemprego dos EUA sobre o crescimento do PIB real (trimestral, 1959 a 2009)",
+     "vars": [
+      {
+       "c": "EUA:unemp",
+       "r": "Taxa de desemprego dos EUA",
+       "papel": "y",
+       "t": "diff"
+      },
+      {
+       "c": "EUA:realgdp",
+       "r": "PIB real dos EUA",
+       "t": "dlog"
+      }
+     ],
+     "chave": [
+      {
+       "c": "EUA:realgdp",
+       "s": "-"
+      }
+     ]
+    }
+   ],
+   "g": "Actividade e crescimento"
+  },
+  {
+   "id": "inflacao-crescimento",
+   "t": "Inflação e crescimento económico",
+   "q": "A inflação alta reduz o crescimento da economia angolana?",
+   "k": [
+    "inflacao e crescimento",
+    "efeito da inflacao no crescimento",
+    "inflacao alta e crescimento",
+    "custos da inflacao"
+   ],
+   "x": "A inflação alta e instável tende a prejudicar o crescimento, porque aumenta a incerteza, desincentiva o investimento e distorce os preços relativos.",
+   "sinal": "Um coeficiente negativo e significativo da inflação (em logaritmo) sobre o crescimento real é compatível com os custos da inflação.",
+   "propostas": [
+    {
+     "rotulo": "Crescimento e inflação, anual",
+     "metodo": "mqo",
+     "desc": "regressão do crescimento real do PIB sobre o logaritmo da inflação e a variação do Brent (anual)",
+     "vars": [
+      {
+       "c": "PA:cresc_pib_real",
+       "r": "Crescimento real do PIB",
+       "papel": "y"
+      },
+      {
+       "c": "AI:inflacao",
+       "r": "Inflação (preços no consumidor)",
+       "t": "log"
+      },
+      {
+       "c": "AI:brent",
+       "r": "Preço do petróleo Brent",
+       "t": "dlog"
+      }
+     ],
+     "chave": [
+      {
+       "c": "AI:inflacao",
+       "s": "-"
+      }
+     ]
+    }
+   ],
+   "g": "Actividade e crescimento"
+  },
+  {
+   "id": "ide-crescimento",
+   "t": "Investimento directo estrangeiro e crescimento",
+   "q": "O investimento directo estrangeiro acelera o crescimento?",
+   "k": [
+    "investimento directo estrangeiro e crescimento",
+    "investimento direto estrangeiro e crescimento",
+    "ide e crescimento",
+    "efeito do ide",
+    "efeito do investimento estrangeiro"
+   ],
+   "x": "O investimento directo estrangeiro pode acelerar o crescimento pelo capital, pela tecnologia e pelo acesso a mercados; numa economia petrolífera, concentra-se muitas vezes no sector do petróleo.",
+   "sinal": "Um coeficiente positivo e significativo do IDE sobre o crescimento real, controlando o petróleo, apoia o efeito do investimento estrangeiro.",
+   "propostas": [
+    {
+     "rotulo": "Crescimento e IDE, anual",
+     "metodo": "mqo",
+     "desc": "regressão do crescimento real do PIB sobre o investimento directo estrangeiro líquido em % do PIB e a variação do Brent",
+     "vars": [
+      {
+       "c": "PA:cresc_pib_real",
+       "r": "Crescimento real do PIB",
+       "papel": "y"
+      },
+      {
+       "c": "EXT:ide_liquido_pib",
+       "r": "Investimento directo estrangeiro líquido (% do PIB)"
+      },
+      {
+       "c": "AI:brent",
+       "r": "Preço do petróleo Brent",
+       "t": "dlog"
+      }
+     ],
+     "chave": [
+      {
+       "c": "EXT:ide_liquido_pib",
+       "s": "+"
+      }
+     ]
+    }
+   ],
+   "g": "Actividade e crescimento"
+  }
+ ]
+}
